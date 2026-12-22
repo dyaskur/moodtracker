@@ -15,7 +15,7 @@ Each task builds on the ones before it and ends with a checklist. If a coding ag
 After task 6 the app is already a simple, usable DailyBean.
 
 - [x] [01 Project setup](tasks/01-setup.md): an empty app that opens offline
-- [ ] [02 Data and storage](tasks/02-data.md): days, blocks and medications saved on the device
+- [x] [02 Data and storage](tasks/02-data.md): days, blocks and medications saved on the device
 - [ ] [03 Design system](tasks/03-design.md): colours, beans, icon tiles, sheets, headers
 - [ ] [04 App shell and quick log](tasks/04-shell.md): tab bar, and the centre bean that asks "How was your day?"
 - [ ] [05 Calendar](tasks/05-calendar.md): the month of beans and the day card

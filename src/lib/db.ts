@@ -1,0 +1,55 @@
+import { Dexie, type EntityTable } from 'dexie';
+import { seedBlocks } from './seed.ts';
+
+export type Mood = 1 | 2 | 3 | 4 | 5; // 5 great, 4 good, 3 okay, 2 bad, 1 awful
+export type Level = 0 | 1 | 2 | 3; // none, mild, moderate, severe
+export type Scale = 'elevated' | 'depressed' | 'irritable' | 'anxious';
+
+export interface Entry {
+	date: string; // 'YYYY-MM-DD' in the phone's own timezone; one entry per day
+	mood?: Mood;
+	scales: Partial<Record<Scale, Level>>; // strongest level that day; missing = not logged
+	sleep?: { start: string; end: string }[]; // 'HH:MM'; [] = didn't sleep; missing = not logged
+	meds?: Record<string, { dose: string; taken: number; of: number }>; // by med id; of = 0 for as needed
+	icons: string[]; // icon ids
+	note: string;
+	photos: string[]; // photo ids
+	updatedAt: number;
+}
+
+export interface Icon {
+	id: string;
+	label: string;
+	image: string; // file name in static/icons, without .svg
+	hidden?: boolean;
+}
+
+export interface Block {
+	id: string;
+	name: string;
+	kind: 'scales' | 'sleep' | 'meds' | 'icons' | 'note' | 'photos';
+	order: number;
+	hidden?: boolean;
+	collapsed?: boolean;
+	icons: Icon[]; // empty unless kind is 'icons'
+}
+
+export interface Med {
+	id: string;
+	name: string;
+	dose: string; // free text, such as '300 mg'
+	perDay: number; // 1 to 4; 0 = as needed
+	from?: string; // first day; missing = since before the app
+	until?: string; // first day without it
+	order: number;
+}
+
+export const db = new Dexie('moodtracker') as Dexie & {
+	entries: EntityTable<Entry, 'date'>;
+	blocks: EntityTable<Block, 'id'>;
+	meds: EntityTable<Med, 'id'>;
+	photos: EntityTable<{ id: string; blob: Blob }, 'id'>;
+};
+
+db.version(1).stores({ entries: 'date', blocks: 'id, order', meds: 'id, order', photos: 'id' });
+db.on('populate', (tx) => tx.table('blocks').bulkAdd(seedBlocks));

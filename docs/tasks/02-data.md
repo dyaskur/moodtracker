@@ -334,6 +334,6 @@ test('block order is saved', async () => {
 
 ## Done when
 
-- [ ] `npx vitest --run` passes.
-- [ ] `static/icons` holds 241 files, and `npm run build` still succeeds.
-- [ ] `npm run check` shows 0 errors and 0 warnings.
+- [x] `npx vitest --run` passes.
+- [x] `static/icons` holds 241 files, and `npm run build` still succeeds.
+- [x] `npm run check` shows 0 errors and 0 warnings.
