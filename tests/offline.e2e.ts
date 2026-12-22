@@ -1,9 +1,21 @@
 import { expect, test } from '@playwright/test';
 
-test('opens without a network', async ({ page, context }) => {
+test.beforeEach(async ({ page, context }) => {
 	await page.goto('/');
 	await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined)); // every file is stored now
 	await context.setOffline(true);
-	await page.goto('/');
-	await expect(page.getByRole('heading').first()).toBeVisible();
+});
+
+test('every tab opens without a network', async ({ page }) => {
+	for (const path of ['/', '/report', '/journal', '/settings']) {
+		await page.goto(path);
+		await expect(page.getByRole('navigation')).toBeVisible();
+	}
+});
+
+test('the question can be opened from a link', async ({ page }) => {
+	await page.goto('/?log');
+	await expect(page.getByRole('dialog', { name: 'How was your day?' })).toBeVisible();
+	await page.keyboard.press('Escape');
+	await expect(page.getByRole('dialog')).toHaveCount(0);
 });

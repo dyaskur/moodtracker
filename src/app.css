@@ -76,6 +76,7 @@ button { cursor: pointer; touch-action: manipulation; }
 
 .card { margin-top: 12px; padding: 16px; border-radius: 18px; background: var(--card); }
 .primary { width: 100%; min-height: 50px; border: 0; border-radius: 14px; background: var(--accent-strong); color: #fff; font-weight: 650; }
+.empty { margin: 36px 16px; color: var(--muted); font-size: 0.9rem; text-align: center; }
 .tiles { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px 6px; }
 /* A picked bean or icon grows to 1.08 and settles back: linear() overshoots the tiny step to 1.001 by 80 times.
    A transition, unlike an animation, leaves what is already picked still when a page opens. */

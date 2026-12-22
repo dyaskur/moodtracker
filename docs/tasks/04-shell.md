@@ -135,7 +135,7 @@ It loads everything before showing a page, moves to the new day when the app com
 	button { padding: 0; border: 0; background: none; }
 	.log { position: relative; justify-self: center; align-self: start; width: 64px; margin-top: -28px; filter: drop-shadow(0 3px 6px #0002); }
 	.veil { position: fixed; inset: 0; z-index: 1; background: color-mix(in srgb, var(--bg) 45%, #0000); backdrop-filter: blur(7px); animation: fade 0.15s; }
-	.pop { inset: auto 38px calc(112px + env(safe-area-inset-bottom)); max-width: 340px; padding: 18px 16px 20px; border-radius: 22px; background: var(--card); box-shadow: 0 10px 34px #0002; text-align: center; animation: rise 0.18s ease-out; }
+	.pop { inset: auto 38px calc(126px + env(safe-area-inset-bottom)); max-width: 340px; padding: 18px 16px 20px; border-radius: 22px; background: var(--card); box-shadow: 0 10px 34px #0002; text-align: center; animation: rise 0.18s ease-out; }
 	.pop::after { content: ''; position: absolute; left: 50%; bottom: -9px; width: 20px; height: 20px; border-radius: 3px; background: var(--card); transform: translateX(-50%) rotate(45deg); }
 	h2 { margin: 0 0 14px; font-size: 1rem; font-weight: 600; }
 	.beans { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; }
@@ -178,7 +178,7 @@ test('the question can be opened from a link', async ({ page }) => {
 
 ## Done when
 
-- [ ] The open and closed states match the pictures in light and dark.
-- [ ] Picking "good" opens today's entry. Going back shows the calendar with the question closed, and the next tap on the bean goes straight to the entry.
-- [ ] With the question open, the Tab key never reaches the page behind it.
-- [ ] `npm test` passes, so every tab opens without a network.
+- [x] The open and closed states match the pictures in light and dark.
+- [x] Picking "good" opens today's entry. Going back shows the calendar with the question closed, and the next tap on the bean goes straight to the entry.
+- [x] With the question open, the Tab key never reaches the page behind it.
+- [x] `npm test` passes, so every tab opens without a network.
