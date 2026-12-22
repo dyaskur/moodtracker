@@ -2,12 +2,11 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import Bean from '#lib/Bean.svelte';
-	import type { Mood } from '#lib/db.ts';
+	import { MOODS, type Mood } from '#lib/db.ts';
 	import { entries, saveEntry, store } from '#lib/store.svelte.ts';
 
 	let { open = $bindable(false) }: { open?: boolean } = $props();
 	const today = $derived(`/entry?date=${store.today}`);
-	const words = { 5: 'great', 4: 'good', 3: 'okay', 2: 'bad', 1: 'awful' };
 
 	const pick = (mood: Mood) => {
 		saveEntry(store.today, (e) => { e.mood = mood; });
@@ -35,7 +34,7 @@
 		<h2>How was your day?</h2>
 		<div class="beans">
 			{#each [5, 4, 3, 2, 1] as const as mood (mood)}
-				<button aria-label={words[mood]} onclick={() => pick(mood)}><Bean {mood} /></button>
+				<button aria-label={MOODS[mood]} onclick={() => pick(mood)}><Bean {mood} /></button>
 			{/each}
 		</div>
 	</div>

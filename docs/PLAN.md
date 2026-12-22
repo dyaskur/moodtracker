@@ -18,7 +18,7 @@ After task 6 the app is already a simple, usable DailyBean.
 - [x] [02 Data and storage](tasks/02-data.md): days, blocks and medications saved on the device
 - [x] [03 Design system](tasks/03-design.md): colours, beans, icon tiles, sheets, headers
 - [x] [04 App shell and quick log](tasks/04-shell.md): tab bar, and the centre bean that asks "How was your day?"
-- [ ] [05 Calendar](tasks/05-calendar.md): the month of beans and the day card
+- [x] [05 Calendar](tasks/05-calendar.md): the month of beans and the day card
 - [ ] [06 Entry page and icon blocks](tasks/06-entry.md): log a full day by tapping
 
 ### Track everything
@@ -109,7 +109,7 @@ src/
     settings.svelte.ts                theme, week start, conditions
     meds.ts  photos.ts                logging a dose, adding a photo
     stats.ts  levels.ts  presets.ts   calculations, level texts, symptoms per condition
-    Bean  Tile  Level  Glyph  Sheet  Header  TabBar  DayCard  Photo   (.svelte)
+    Bean  Tile  Level  Glyph  Sheet  Header  TabBar  DayCard  MonthPicker  Photo   (.svelte)
     blocks/                           one component per block on the entry page
     report/                           one component per report card
   routes/

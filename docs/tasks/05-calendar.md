@@ -83,8 +83,8 @@ export async function fillSample(days: number) {
 
 ## Done when
 
-- [ ] The calendar matches the picture in light and dark, with sample days filled in.
-- [ ] February 2026 has 4 rows with Sunday first and 5 with Monday first. August 2026 has 6 rows either way.
-- [ ] Swiping changes the month, and scrolling up and down still works when the finger starts on a bean.
-- [ ] After logging a day and going back, the same month and day are still showing.
-- [ ] At 320 px wide the seven columns fit without touching.
+- [x] The calendar matches the picture in light and dark, with sample days filled in.
+- [x] February 2026 has 4 rows with Sunday first and 5 with Monday first. August 2026 has 6 rows either way.
+- [x] Swiping changes the month, and scrolling up and down still works when the finger starts on a bean.
+- [x] After logging a day and going back, the same month and day are still showing.
+- [x] At 320 px wide the seven columns fit without touching.
