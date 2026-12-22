@@ -188,7 +188,7 @@ test('opens without a network', async ({ page, context }) => {
 
 ## Done when
 
-- [ ] `npm run check` shows 0 errors and 0 warnings.
-- [ ] `npm run test:e2e` passes.
-- [ ] After `npm run build` and `npm run preview`, Chrome offers to install the app from the address bar.
-- [ ] With "Offline" ticked in DevTools, a reload still shows the page.
+- [x] `npm run check` shows 0 errors and 0 warnings.
+- [x] `npm run test:e2e` passes.
+- [x] After `npm run build` and `npm run preview`, Chrome offers to install the app from the address bar.
+- [x] With "Offline" ticked in DevTools, a reload still shows the page.
