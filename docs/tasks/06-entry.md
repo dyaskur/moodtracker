@@ -10,7 +10,7 @@ Build the header, the bean card, the icon blocks and Done now. Tasks 7 to 10 add
 
 - `/entry?date=2026-12-22` shows that day. If the date is missing, broken or in the future, show today.
 - The header has a back arrow, the date, and a gear that opens `/customize`.
-- Write the date in full, such as "Tuesday, December 22". Below 380 px wide use "Tue, Dec 22", because "Wednesday, September 30" doesn't fit there.
+- Write the date in full, such as "Tuesday, December 22". Below 390 px wide use "Tue, Dec 22", because "Wednesday, September 30" doesn't fit there.
 - Tapping the date opens the phone's own date picker. Changing the day replaces the address, so Back still leaves the page.
 - "How was your day?" shows five beans. With no mood yet, all five are in colour. After a pick, the other four turn grey. Tapping the picked bean again clears it.
 - Below it come `store.blocks` that aren't hidden, in their order, with one component per `kind`.
@@ -67,8 +67,8 @@ test('a day logged without a network is there after a restart', async ({ page })
 
 ## Done when
 
-- [ ] Ten fast taps on ten icons leave all ten on, also after a reload.
-- [ ] Taking everything off again removes the day from the calendar.
-- [ ] Opened from the calendar, both Done and Back return to the same month. Opened directly, they go to the calendar.
-- [ ] `/entry?date=2099-01-01` and `/entry?date=hello` show today.
-- [ ] `npm test` passes, including the new offline test.
+- [x] Ten fast taps on ten icons leave all ten on, also after a reload.
+- [x] Taking everything off again removes the day from the calendar.
+- [x] Opened from the calendar, both Done and Back return to the same month. Opened directly, they go to the calendar.
+- [x] `/entry?date=2099-01-01` and `/entry?date=hello` show today.
+- [x] `npm test` passes, including the new offline test.

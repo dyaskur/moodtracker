@@ -19,7 +19,7 @@ After task 6 the app is already a simple, usable DailyBean.
 - [x] [03 Design system](tasks/03-design.md): colours, beans, icon tiles, sheets, headers
 - [x] [04 App shell and quick log](tasks/04-shell.md): tab bar, and the centre bean that asks "How was your day?"
 - [x] [05 Calendar](tasks/05-calendar.md): the month of beans and the day card
-- [ ] [06 Entry page and icon blocks](tasks/06-entry.md): log a full day by tapping
+- [x] [06 Entry page and icon blocks](tasks/06-entry.md): log a full day by tapping
 
 ### Track everything
 

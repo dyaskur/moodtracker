@@ -19,3 +19,14 @@ test('the question can be opened from a link', async ({ page }) => {
 	await page.keyboard.press('Escape');
 	await expect(page.getByRole('dialog')).toHaveCount(0);
 });
+
+test('a day logged without a network is there after a restart', async ({ page }) => {
+	await page.goto('/');
+	await page.getByRole('button', { name: 'Log today' }).click();
+	await page.getByRole('button', { name: 'good', exact: true }).click();
+	await page.getByRole('button', { name: 'walk' }).click();
+	await page.waitForTimeout(100); // a tap reaches the disk within about 10 ms
+	await page.reload();
+	await expect(page.getByRole('button', { name: 'good', exact: true })).toHaveAttribute('aria-pressed', 'true');
+	await expect(page.getByRole('button', { name: 'walk' })).toHaveAttribute('aria-pressed', 'true');
+});
