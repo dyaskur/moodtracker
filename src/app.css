@@ -1,0 +1,89 @@
+:root {
+	color-scheme: light dark;
+
+	/* Surfaces and text */
+	--bg: light-dark(#f2f3ed, #1c1c1c);
+	--card: light-dark(#ffffff, #282828);
+	--text: light-dark(#333632, #edeeea);
+	--muted: light-dark(#6b6f68, #a3a69f);
+	--faint: light-dark(#d9dbd4, #4a4b48);
+	--line: light-dark(#edeee8, #3a3b39);
+	--inset: light-dark(#f7f8f4, #313330); /* fields and hints inside a card */
+
+	/* Green. --accent is for shapes only; white text needs --accent-strong. */
+	--accent: #55ac68;
+	--accent-strong: #37844c;
+	--accent-text: light-dark(#2e7d46, #7ccb8d);
+	--soft: light-dark(#e5f2d6, #3c5744);
+	--soft-text: light-dark(#2e7d46, #b9e3c1);
+
+	/* Beans: 5 great, 4 good, 3 okay, 2 bad, 1 awful */
+	--mood-5: #fbe68d;
+	--mood-4: #b7d68a;
+	--mood-3: #60ae72;
+	--mood-2: #3b7751;
+	--mood-1: #6b7773;
+	--ink: #1e1e1e; /* faces, and marks on coloured circles */
+	--bean-off: light-dark(#f6f6f4, #3a3b39);
+	--bean-off-ink: light-dark(#d4d6d0, #777777);
+	--day-empty: light-dark(#e8eae6, #313234);
+
+	/* Icon tiles */
+	--tile: light-dark(#f0f0f0, #3a3b39);
+	--tile-off: light-dark(#f0f0f0, #a9aca6);
+	--tile-on: light-dark(#eef3e6, #e4eade);
+	--tile-ring: light-dark(#dde8cc, transparent);
+
+	/* Highs & lows: 1 mild, 2 moderate, 3 severe */
+	--elevated-1: #fbd98a;
+	--elevated-2: #f5b23d;
+	--elevated-3: #d97f0e;
+	--depressed-1: #b9d6f6;
+	--depressed-2: #72aceb;
+	--depressed-3: #3a70b5;
+	--irritable-1: #f9c9c1;
+	--irritable-2: #ef8e7f;
+	--irritable-3: #c5503f;
+	--anxious-1: #d8cef3;
+	--anxious-2: #a78fdd;
+	--anxious-3: #6d50b4;
+	--level-0: light-dark(#c6cac1, #8c9189); /* 'none', once chosen */
+
+	/* Sleep bars */
+	--sleep: light-dark(#9cc7a6, #5e9a6c);
+	--sleep-short: #f5b23d;
+	--sleep-band: light-dark(#f1f6ea, #2f3530); /* the 7 to 9 hour band */
+}
+
+[data-theme='light'] { color-scheme: light; }
+[data-theme='dark'] { color-scheme: dark; }
+
+*, ::before, ::after { box-sizing: border-box; }
+
+body {
+	max-width: 480px;
+	margin: 0 auto;
+	background: var(--bg);
+	color: var(--text);
+	font-family: system-ui, sans-serif;
+	line-height: 1.4;
+	-webkit-tap-highlight-color: transparent;
+}
+
+button, input, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; touch-action: manipulation; }
+:focus-visible { outline: 2.5px solid var(--accent-text); outline-offset: 2px; }
+
+.card { margin-top: 12px; padding: 16px; border-radius: 18px; background: var(--card); }
+.primary { width: 100%; min-height: 50px; border: 0; border-radius: 14px; background: var(--accent-strong); color: #fff; font-weight: 650; }
+.tiles { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px 6px; }
+/* A picked bean or icon grows to 1.08 and settles back: linear() overshoots the tiny step to 1.001 by 80 times.
+   A transition, unlike an animation, leaves what is already picked still when a page opens. */
+[aria-pressed] > :first-child { transition: scale 0.16s linear(0, 80, 1); }
+[aria-pressed='true'] > :first-child { scale: 1.001; }
+
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+@media (prefers-reduced-motion: reduce) {
+	*, ::before, ::after, ::backdrop { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
