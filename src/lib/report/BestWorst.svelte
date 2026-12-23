@@ -27,7 +27,7 @@
 	<div class="title"><h2>Best & Worst</h2></div>
 	{@render half('good', best)}
 	{@render half('bad', worst)}
-	{#if !best.length && !worst.length}<p class="hint">Log an icon on 3 days to see what goes with good and bad days.</p>{/if}
+	{#if !best.length && !worst.length}<p class="hint">No icon goes with better or worse days yet. Each one needs 3 rated days.</p>{/if}
 </section>
 
 <style>

@@ -21,7 +21,7 @@ Add these to `src/lib/stats.ts`. The tests below define the results.
 
 - `percentages(counts)` always adds up to 100. Round every share down, then give the missing points to the largest remainders, first one first.
 - `topIcons(days)` counts icons, most frequent first.
-- `bestAndWorst(days)` compares each icon's average mood with the average of all rated days. An icon needs 3 rated days. Best holds only icons above the overall average, worst only those below it, at most three each.
+- `bestAndWorst(days)` compares each icon's average mood with the average of all rated days. An icon needs 3 rated days. Best holds only icons at least 0.1 above the overall average, worst only those at least 0.1 below it, at most three each. A smaller difference doesn't show in the numbers on the card, and icons logged almost every day would be called good or bad for no reason.
 
 `src/lib/stats.test.ts`
 
@@ -66,6 +66,10 @@ test('best and worst need 3 rated days and must differ from the overall average'
 	expect(best).toEqual([{ id: 'walk', average: 14 / 3 }]); // party has 2 days, coffee equals the average
 	expect(worst).toEqual([{ id: 'conflict', average: 4 / 3 }]);
 	expect(bestAndWorst([])).toEqual({ best: [], worst: [] });
+
+	// 'shower' is on every day but the best one, so its average is 3 and the overall one 3.05.
+	const alike = Array.from({ length: 40 }, (_, i) => ({ mood: i ? 3 : 5, icons: i ? ['shower'] : [] }));
+	expect(bestAndWorst(alike)).toEqual({ best: [], worst: [] });
 });
 ```
 
@@ -78,7 +82,7 @@ Show the title and one line in place of the card.
 | Mood Flow | 2 rated days | "Log 2 days to see your flow." |
 | Mood Bar | 1 rated day | "Rate a day to see your mix of moods." |
 | Frequently Recorded | 1 icon | "Log an icon to see what comes up most." |
-| Best & Worst | one icon with 3 rated days and a difference | "Log an icon on 3 days to see what goes with good and bad days." |
+| Best & Worst | one icon with 3 rated days and a difference | "No icon goes with better or worse days yet. Each one needs 3 rated days." |
 
 ## Done when
 

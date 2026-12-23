@@ -38,4 +38,8 @@ test('best and worst need 3 rated days and must differ from the overall average'
 	expect(best).toEqual([{ id: 'walk', average: 14 / 3 }]); // party has 2 days, coffee equals the average
 	expect(worst).toEqual([{ id: 'conflict', average: 4 / 3 }]);
 	expect(bestAndWorst([])).toEqual({ best: [], worst: [] });
+
+	// 'shower' is on every day but the best one, so its average is 3 and the overall one 3.05.
+	const alike = Array.from({ length: 40 }, (_, i) => ({ mood: i ? 3 : 5, icons: i ? ['shower'] : [] }));
+	expect(bestAndWorst(alike)).toEqual({ best: [], worst: [] });
 });

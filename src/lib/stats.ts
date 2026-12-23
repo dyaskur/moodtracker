@@ -28,7 +28,7 @@ export function percentages(counts: number[]) {
 	return shares;
 }
 
-/** Icons whose days had a better or a worse mood than the average rated day. Icons with fewer than 3 rated days say too little. */
+/** Icons whose days had a better or a worse mood than the average rated day. Icons with fewer than 3 rated days say too little, and so does a difference under 0.1. */
 export function bestAndWorst(days: { mood?: number; icons: string[] }[]) {
 	const rated = days.flatMap(({ mood, icons }) => (mood ? { mood, icons } : []));
 	const overall = average(rated.map((day) => day.mood));
@@ -36,7 +36,7 @@ export function bestAndWorst(days: { mood?: number; icons: string[] }[]) {
 		.filter(({ count }) => count >= 3)
 		.map(({ id }) => ({ id, average: average(rated.filter((day) => day.icons.includes(id)).map((day) => day.mood)) }));
 	return {
-		best: icons.filter((icon) => icon.average > overall).sort((a, b) => b.average - a.average).slice(0, 3),
-		worst: icons.filter((icon) => icon.average < overall).sort((a, b) => a.average - b.average).slice(0, 3)
+		best: icons.filter((icon) => icon.average - overall >= 0.1).sort((a, b) => b.average - a.average).slice(0, 3),
+		worst: icons.filter((icon) => overall - icon.average >= 0.1).sort((a, b) => a.average - b.average).slice(0, 3)
 	};
 }
