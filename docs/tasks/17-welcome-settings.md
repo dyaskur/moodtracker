@@ -8,7 +8,7 @@ After this task the app starts with one short question, and the settings are com
 
 The root layout sends the person to `/welcome` while `settings.welcomed` is false. There is one screen, five choices and one button.
 
-- The choices only decide which symptoms are visible. Any number can be picked, or none.
+- The choices only decide which symptoms are visible, and whether every day shows the Symptoms block. With none picked it waits under "Log more" (`isMain()` in `store.svelte.ts`). Any number can be picked, or none.
 - "Start" saves the choice, sets `welcomed` and goes to `/?log`, so the question "How was your day?" is already open. With nothing picked, the first mood is saved after two taps.
 - Someone who already has days or medications saved never sees this screen, and opening `/welcome` later goes to the calendar. "Start" would hide symptoms they have chosen themselves. For the same reason it saves nothing if another window was first.
 - The five choices are `src/lib/Conditions.svelte`, because Settings shows them too.
@@ -88,7 +88,7 @@ The offline tests now start on this screen, so let them tap "Start" before they 
 | --- | --- |
 | Customize blocks | Opens `/customize` |
 | Medications | Opens `/medications`, with the number of current ones |
-| What I track | Opens the five conditions. Adding one calls `alsoTrack`, which also brings back a hidden Symptoms block. Removing one hides nothing |
+| What I track | Opens the five conditions. Adding one calls `alsoTrack`, which also brings back a hidden Symptoms block. Removing one hides no symptom, but without any the block waits under "Log more" |
 | Theme | System, Light or Dark |
 | Week starts on | Sunday or Monday |
 | Install the app | Added in task 18 |
@@ -102,5 +102,6 @@ Every change writes all settings at once. So when another window changes them, t
 - [x] Both screens match the pictures in light and dark.
 - [x] In a new browser profile, "Start" and one bean are enough to save the first mood.
 - [x] Picking PTSD shows 9 symptoms. Adding Anxiety later shows 17 and hides none.
+- [x] After picking a condition, the first day shows its symptoms without opening "Log more".
 - [x] A chosen dark theme on a light phone never flashes white at the start.
 - [x] `npm test` passes.

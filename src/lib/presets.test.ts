@@ -1,7 +1,8 @@
 import 'fake-indexeddb/auto';
 import { beforeAll, expect, test } from 'vitest';
 import { alsoTrack, PRESETS, startWith } from './presets.ts';
-import { load, store } from './store.svelte.ts';
+import { settings } from './settings.svelte.ts';
+import { isMain, load, store } from './store.svelte.ts';
 
 beforeAll(load);
 
@@ -22,4 +23,13 @@ test('the welcome choice hides the rest, and a later choice only adds', async ()
 	expect(shown().length).toBe(17); // 9 + 10, with panic attack and avoidance in both
 	await startWith([]);
 	expect(shown().length).toBe(8);
+});
+
+test('symptoms are on every day once a condition is picked, unless they were switched off there', () => {
+	const block = store.blocks.find((b) => b.id === 'symptoms')!;
+	expect(isMain(block)).toBe(false);
+	settings.conditions = ['PTSD'];
+	expect([isMain(block), isMain({ ...block, always: false })]).toEqual([true, false]);
+	settings.conditions = [];
+	expect([isMain(block), isMain({ ...block, always: true })]).toEqual([false, true]);
 });

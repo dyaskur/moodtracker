@@ -51,6 +51,7 @@ export function isMain({ always, kind, id }: Block) {
 	if (always !== undefined) return always;
 	if (kind === 'goals') return liveGoals.length > 0;
 	if (kind === 'meds') return meds.length > 0;
+	if (id === 'symptoms') return settings.conditions.length > 0;
 	return ['scales', 'sleep', 'emotions', 'note'].includes(id);
 }
 
