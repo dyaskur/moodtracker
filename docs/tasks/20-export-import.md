@@ -30,7 +30,7 @@ The person can save everything to a file, bring it back on another phone, and ha
 
 ## 4 Report to print
 
-- "Print the report or save it as PDF" is in the share sheet of the monthly report. The browser's own Print works too, also for the annual report.
+- "Print the report or save it as PDF" is in the share sheet of the monthly report, and behind the printer button of the other two. The browser's own Print works too, also for the annual report.
 - The paper has two columns and is always light. Buttons, the tab bar and the line for one day are left out, and no card is cut in two. A month fits on one or two A4 pages.
 - The charts were drawn for the width of the screen, so a column keeps that width and the whole page is made smaller.
 - In a Home Screen app on iOS 27, `window.print()` [does nothing and gives no error](https://bugs.webkit.org/show_bug.cgi?id=327504). It was [reported to work again in 27.3](https://tips.ojapp.app/en/ios-pwa-window-print-2/). If `beforeprint` doesn't come within a second, the report says so.

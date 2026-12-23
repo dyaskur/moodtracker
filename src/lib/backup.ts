@@ -87,6 +87,7 @@ const valid = shape({
 		date,
 		mood: maybe(whole(1, 5)),
 		scales: record(text, whole(0, 3)),
+		mixed: maybe(oneOf([true])),
 		sleep: maybe((v) => list(period)(v) || list(hours, 1, 1)(v)), // the day page shows either the times or the hours
 		meds: maybe(record(text, shape({ dose: text, taken: whole(0, 1000), of: whole(0, 1000) }))),
 		exercise: maybe(list(shape({ name: text, minutes: whole(1, 1440) }), 1)),

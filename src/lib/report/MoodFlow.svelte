@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { MOODS, type Mood } from '#lib/db.ts';
 	import { number, t } from '#lib/text.ts';
-	/** A line through the mood of each day of a month, or each month of a year. Without a mood there is no dot, and the line passes over it. */
+	/** A line through the mood of each day, or of each month of a year. Without a mood there is no dot, and the line passes over it. */
 	let { points, unit }: { points: { name: string; tick: string; mood?: number }[]; unit: 'days' | 'months' } = $props();
 
 	const rated = $derived(points.flatMap(({ name, mood }, i) => (mood ? { i, name, mood } : [])));
@@ -9,6 +9,7 @@
 
 	let width = $state(0);
 	const x = (i: number) => 28 + (i * (width - 35)) / (points.length - 1);
+	const dot = $derived(Math.min(2.6, (x(1) - x(0)) * 0.4)); // small ones for many days, or they hide the line
 	const y = (mood: number) => 12 + (5 - mood) * 19;
 </script>
 
@@ -23,7 +24,7 @@
 						{#if tick}<line x1={x(i)} x2={x(i)} y1="4" y2="98" /><text x={x(i)} y="116">{tick}</text>{/if}
 					{/each}
 					<polyline points={rated.map(({ i, mood }) => `${x(i)},${y(mood)}`).join(' ')} />
-					{#each rated as { i, mood } (i)}<circle cx={x(i)} cy={y(mood)} r="2.6" fill="var(--accent)" />{/each}
+					{#each rated as { i, mood } (i)}<circle cx={x(i)} cy={y(mood)} r={dot} fill="var(--accent)" />{/each}
 				</svg>
 			{/if}
 		</div>

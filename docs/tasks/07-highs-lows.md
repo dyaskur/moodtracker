@@ -48,11 +48,13 @@ export const SCALES: Record<Scale, { label: string; hints: [string, string, stri
 - Space does nothing on a checked radio, so let Backspace clear a level for people who use a keyboard.
 - The line under the grid explains the last tapped level, such as "Moderate: getting things done took real effort." Before the first tap it says "Pick the strongest it got today."
 - While nothing is logged, the card header shows an "All none" button that sets every row to None. A steady day then takes one tap, and the chart can tell it from a day that wasn't logged.
+- When Elevated and Depressed are both above None, a checkbox asks whether they came at the same time. It is saved as `mixed: true`, and goes away with either level.
 - The day card shows one chip per level from mild up. If everything logged is None, it shows a single chip, "Steady day".
 
 ## Done when
 
 - [x] The block matches the picture in light and dark, and the four levels are easy to tell apart in grey.
 - [x] One day can hold both Elevated mild and Depressed moderate.
+- [x] A mixed day shows in the day card, the daily chart, the spreadsheet and the backup, and stops being one when either level goes back to None.
 - [x] Clearing a level leaves no trace of it in the saved day, while None is saved as `0`.
 - [x] The whole grid works with only a keyboard.

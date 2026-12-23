@@ -140,8 +140,8 @@ button { cursor: pointer; touch-action: manipulation; }
 /* Large text needs wider columns. An em here is the text size set on the phone, so 390 px is 24em, or 12em with text twice as large. */
 @media (max-width: 17em) { .tiles { --columns: 3; } }
 @media (max-width: 11em) { .tiles { --columns: 2; } }
-/* Two views on one page, such as Monthly and Annual */
-.tabs { display: grid; grid-template-columns: 1fr 1fr; }
+/* A few views on one page, such as Monthly, Range and Annual */
+.tabs { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; }
 .tabs button { position: relative; min-height: 44px; padding: 0; border: 0; background: none; color: var(--muted); font-size: 0.906rem; }
 .tabs [aria-pressed='true'] { color: var(--accent-text); font-weight: 650; }
 .tabs [aria-pressed='true']::after { content: ''; position: absolute; inset: auto 30% 2px; height: 2.5px; border-radius: 2px; background: var(--accent); }

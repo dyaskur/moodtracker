@@ -14,6 +14,7 @@ export interface Entry {
 	date: string; // 'YYYY-MM-DD' in the phone's own timezone; one entry per day
 	mood?: Mood;
 	scales: Partial<Record<string, Level>>; // by Scale or row id, the strongest level that day; missing = not logged
+	mixed?: true; // elevated and depressed at the same time, and not one after the other
 	sleep?: Sleep[]; // [] = didn't sleep; missing = not logged
 	meds?: Record<string, { dose: string; taken: number; of: number }>; // by med id; of = 0 for as needed
 	exercise?: { name: string; minutes: number }[]; // never empty

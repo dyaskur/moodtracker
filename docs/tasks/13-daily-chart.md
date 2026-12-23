@@ -6,7 +6,7 @@ After this task the monthly report opens with one chart that lines up highs, low
 
 ## Page
 
-`src/routes/(tabs)/report/+page.svelte` has the tabs Monthly and Annual, and a month button that opens the month sheet from task 5. Keep the tab and the month in a `<script module>` block. The chart goes in `src/lib/report/DailyChart.svelte`.
+`src/routes/(tabs)/report/+page.svelte` has the tabs Monthly, Range and Annual, and a button that opens the month sheet from task 5, or for Range a sheet with the last 14, 30 or 90 days and two date fields for up to a year. `DailyChart` takes a list of days, and `split()` cuts more than 31 days into several charts. Keep the tab and the month in a `<script module>` block. The chart goes in `src/lib/report/DailyChart.svelte`.
 
 ## Rows
 
@@ -22,6 +22,8 @@ Every row is one SVG of the same width, and a day has the same x in all of them.
 
 - A day without a value draws nothing in that row, so a gap never looks like a zero.
 - The medication name includes dose and count, such as "Lithium 300 mg ×3" or "Hydroxyzine 25 mg as needed". If the dose changed during the month, show both: "Lithium 300 mg ×3 → 400 mg ×3".
+- A black triangle marks the day on which a dose changed, and a line below it names the date, also on paper. `doseChanges()` compares each logged day with the one logged before it, so the first day of the chart can have a triangle too. If the first days with the new dose weren't logged, the triangle comes later than the change.
+- A black diamond on the middle line marks a mixed day.
 - "18 of 21 days" is days with every dose taken, out of days where doses were planned. A medication that was only taken as needed says "4 days".
 - Show five symptoms, then a "Show all 9" button that turns into "Show fewer".
 - Leave out scales that are off in Settings, and rows without any value this month. Without any row, show "Log highs & lows, sleep or medications to see them side by side."
@@ -43,4 +45,5 @@ A dashed line marks the chosen day, and a line of text above the chart says what
 - [x] A day with a high and a low shows both. A day that wasn't logged is empty in every row.
 - [x] The average leaves out nights that weren't logged, and counts "didn't sleep" as 0.
 - [x] Dragging across the chart follows the finger, and scrolling the page over it still works.
+- [x] The last 14, 30 and 90 days end today, and a dose changed on the first of them shows.
 - [x] A month without any data shows "Nothing logged this month."

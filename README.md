@@ -10,10 +10,10 @@ A mood tracker and journal for people who live with bipolar disorder, depression
 
 ## What it helps with
 
-- **See highs and lows apart.** One day can have both, so the strongest elevated, depressed, irritable and anxious level each get their own mark.
+- **See highs and lows apart.** One day can have both, so the strongest elevated, depressed, irritable and anxious level each get their own mark. A day that was high and low at the same time can be marked as mixed.
 - **Spot patterns.** One chart puts mood swings, sleep, medications and symptoms under each other, so you can see what came before a bad week.
-- **Remember your medications.** Every dose is one tap, and the report shows the days when some were missed.
-- **Prepare for an appointment.** Print the monthly report or save it as PDF, or export the days as a spreadsheet, instead of telling the past month from memory.
+- **Remember your medications.** Every dose is one tap, and the report shows the days when some were missed and when a dose changed.
+- **Prepare for an appointment.** Pick the last 14, 30 or 90 days, or your own dates, and print the report or save it as PDF. You can also export the days as a spreadsheet, so you don't have to tell the past weeks from memory.
 - **Keep a journal.** Add a note with a title and tags, and up to three photos, and find the day again by searching. Six questions help when you don't know where to start.
 
 ## What you can do
@@ -30,6 +30,7 @@ A mood tracker and journal for people who live with bipolar disorder, depression
 
 - Browse the month as a calendar, and filter it by a mood or an icon
 - Read the monthly report: daily chart, sleep, mood flow, and the icons of your best and worst days
+- Get the same report for any days up to a year, such as the ones since your last appointment
 - See the whole year in the annual report
 - Share the month as a picture that shows only the moods
 
