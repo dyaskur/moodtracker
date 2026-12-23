@@ -26,6 +26,8 @@ test('sleep crosses midnight and adds naps', () => {
 });
 ```
 
+The block now asks only for the hours, and what follows is what it does after "Enter bedtime and wake-up". [PLAN.md](../PLAN.md#choices-you-may-want-to-change) says how the two go together.
+
 ## How it behaves
 
 - Sleep belongs to the day the person woke up. Say so in small text under the title: "Last night and any naps".

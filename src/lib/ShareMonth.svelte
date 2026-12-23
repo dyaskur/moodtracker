@@ -2,6 +2,7 @@
 	import { monthName } from '#lib/dates.ts';
 	import FileButtons from '#lib/FileButtons.svelte';
 	import { monthPicture } from '#lib/picture.ts';
+	import { t } from '#lib/text.ts';
 	/** Put this inside a Sheet, so the picture is drawn when it opens. */
 	let { month }: { month: string } = $props();
 
@@ -29,8 +30,8 @@
 	});
 </script>
 
-<div>{#if src}<img {src} alt="{monthName(`${month}-01`)} in beans" />{/if}</div>
-{#if picture}<FileButtons file={picture} />{:else if failed}<p role="alert">That didn't work. Close other apps, then try again.</p>{/if}
+<div>{#if src}<img {src} alt={t('{month} in beans', { month: monthName(`${month}-01`) })} />{/if}</div>
+{#if picture}<FileButtons file={picture} />{:else if failed}<p role="alert">{t("That didn't work. Close other apps, then try again.")}</p>{/if}
 
 <style>
 	div { width: min(76%, 45dvh); margin: 0 auto 16px; aspect-ratio: 480 / 660; border-radius: 14px; background: var(--tile); box-shadow: 0 2px 14px #0002; overflow: hidden; }

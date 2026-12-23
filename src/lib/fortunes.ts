@@ -1,7 +1,10 @@
 import { fromKey } from './dates.ts';
+import { settings } from './settings.svelte.ts';
+import type { Language } from './text.ts';
 
 /** Friendly on a good day and on a bad one: no orders, no luck with money, and nothing about getting well. */
-export const FORTUNES = `Something small will make you smile today.
+export const FORTUNES: Record<Language, string[]> = {
+	en: `Something small will make you smile today.
 A slow morning still counts as a morning.
 Someone is glad that you exist.
 The kettle is on your side.
@@ -100,10 +103,112 @@ A tidy corner is enough.
 The day will meet you where you are.
 What is meant to stay has comfortable shoes.
 You noticed. That already matters.
-Tonight is a good night to look up.`.split('\n');
+Tonight is a good night to look up.`.split('\n'),
+	id: `Hal kecil akan membuatmu tersenyum hari ini.
+Pagi yang lambat tetaplah pagi.
+Ada yang senang kamu ada di dunia ini.
+Air panas untuk tehmu ada di pihakmu.
+Hari ini masih ada tempat untuk satu hal yang menyenangkan.
+Lagu yang kamu lupakan sebentar lagi menemukanmu.
+Percobaan pertama boleh jelek.
+Minuman berikutnya akan pas hangatnya.
+Ada kursi dekat jendela yang menunggumu di suatu tempat.
+Teman yang baik boleh juga yang pendiam.
+Semua hari berat sampai sekarang sudah kamu lewati.
+Seorang teman lama sedang teringat padamu.
+Langit akan memperlihatkan sesuatu yang layak dipandang.
+Setengah jadi lebih jauh daripada belum mulai.
+Kamu di masa depan berterima kasih karena kamu istirahat hari ini.
+Kata yang baik sampai lebih jauh daripada yang kamu kira.
+Ada jalan sore yang tertulis atas namamu.
+Bulan pun ada liburnya.
+Bagian terbaik hari ini mungkin camilannya.
+Yang hilang akan ketemu saat kamu berhenti mencarinya.
+Langkah kecil juga meninggalkan jejak.
+Akan ada yang menahan pintu untukmu.
+Pertanyaan yang bagus sedang menuju ke arahmu.
+Tidak ada yang berbunga sepanjang tahun, dan itu wajar.
+Kamu lebih mahir dalam hal ini daripada tahun lalu.
+Kucing yang kamu temui hari ini akan menyukaimu.
+Cangkir bersih adalah awal yang baru.
+Besok belum memutuskan mau jadi seperti apa.
+Pesan itu tidak harus dibalas sekarang.
+Hari yang biasa saja juga patut disyukuri.
+Duduk di bawah sinar matahari itu rencana yang bagus.
+Tawamu adalah suara kesukaan seseorang.
+Tugas terkecil di daftarmu sedang merasa beruntung.
+Kamu boleh berubah pikiran, bahkan soal ini.
+Ada buku yang menunggu di halaman terakhir yang kamu baca.
+Hujan membuat di dalam rumah terasa lebih nyaman.
+Kamu akan dimengerti tanpa banyak menjelaskan.
+Satu tarikan napas panjang sudah termasuk pekerjaan.
+Tanaman di dekatmu diam-diam mendukungmu.
+Jalan pulang yang memutar pemandangannya lebih bagus.
+Kesalahan hari ini jadi cerita lucu tahun depan.
+Kamu membawa sesuatu yang tidak dibawa orang lain.
+Sedikit rapi itu berguna, sedikit berantakan juga.
+Kata yang tepat datang semenit terlambat. Pakai saja.
+Kaus kaki hangat adalah bentuk kebijaksanaan.
+Kejutan yang menyenangkan sedang dalam perjalanan.
+Hari ini bisa dimulai lagi jam berapa saja.
+Ada yang akan mengingat ucapan baikmu.
+Bukitnya terlihat lebih kecil dari samping.
+Langkahmu punya iramanya sendiri.
+Makanan enak lebih dekat daripada kelihatannya.
+Ada yang kangen kamu.
+Tidak semua hal butuh pendapat hari ini.
+Masih ada sisa sore untukmu.
+Kebaikan dari orang asing sedang menuju kemari.
+Awan akan lewat tanpa perlu kamu bantu.
+Si kacang percaya padamu.
+Sedikit kesabaran akan terbayar.
+Kamu boleh menikmatinya sebelum selesai.
+Kabar baik suka datang dalam amplop polos.
+Kasurmu akan terasa lebih empuk malam ini.
+Sesuatu yang kamu tanam dulu mulai tumbuh.
+Langkah pertama dihitung dua kali.
+Diam berdua pun bisa berarti banyak.
+Kamu akan melihat sesuatu yang selama ini cuma kamu lewati.
+Pulang lebih awal itu tidak apa-apa.
+Menu favorit barumu bersembunyi di daftar menu.
+Yang kamu kerjakan diam-diam juga berarti.
+Orang di dekatmu mungkin butuh istirahat yang sama.
+Daftar yang isinya satu hal adalah daftar yang bagus.
+Tehnya mau menunggumu.
+Ada ruangan yang jadi lebih hangat saat kamu masuk.
+Sebuah ide akan mampir saat kamu mandi.
+Hari ini cocok untuk bersikap lembut pada diri sendiri.
+Bintang tetap ada, meski sedang tidak terlihat.
+Terima kasih yang kecil akan kembali lebih besar.
+Waktumu lebih banyak daripada rasanya.
+Kursi terbaik adalah yang sedang kamu duduki.
+Sebuah surat, pesan, atau lambaian tangan sedang menuju kemari.
+Tidur lebih awal juga sebuah petualangan.
+Bawaanmu boleh lebih ringan daripada kemarin.
+Aroma yang kamu kenal akan membawamu ke tempat yang indah.
+Tulisan tanganmu bagian dari pesonamu.
+Cuaca tidak punya masalah denganmu.
+Ada yang ternyata lebih mudah daripada yang kamu takutkan.
+Kamu adalah kenangan indah seseorang.
+Tidak ada hadiah untuk yang terburu-buru.
+Seekor burung akan berkicau khusus untukmu.
+"Ya" berikutnya akan tepat, "tidak" berikutnya juga.
+Malam tanpa rencana juga sebuah rencana.
+Cangkir favoritmu setuju denganmu.
+Air yang pelan pun sampai ke laut.
+Ada yang sedang matang. Beri waktu sehari.
+Tidur siang adalah ide yang sangat bagus.
+Namamu akan disebut dengan ramah.
+Satu sudut yang rapi sudah cukup.
+Hari ini akan menemuimu di tempatmu berada.
+Yang ditakdirkan tinggal memakai sepatu yang nyaman.
+Kamu menyadarinya. Itu saja sudah berarti.
+Malam ini cocok untuk memandang langit.`.split('\n')
+};
 
 /** One line per day, the same all day, and every line once before the first comes back. */
 export function fortuneOf(date: string) {
 	const day = fromKey(date);
-	return FORTUNES[Math.floor(Date.UTC(day.getFullYear(), day.getMonth(), day.getDate()) / 86_400_000) % FORTUNES.length];
+	const lines = FORTUNES[settings.language];
+	return lines[Math.floor(Date.UTC(day.getFullYear(), day.getMonth(), day.getDate()) / 86_400_000) % lines.length];
 }

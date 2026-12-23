@@ -1,28 +1,29 @@
 <script lang="ts">
 	import Bean from '#lib/Bean.svelte';
 	import { weekday } from '#lib/dates.ts';
-	import { MOODS, type Entry, type Scale } from '#lib/db.ts';
+	import { MOODS, type Entry } from '#lib/db.ts';
 	import { exerciseMinutes, stepCount } from '#lib/exercise.ts';
-	import { LEVELS, SCALES } from '#lib/levels.ts';
+	import { LEVELS } from '#lib/levels.ts';
 	import { doses } from '#lib/meds.ts';
 	import Photo from '#lib/Photo.svelte';
 	import { duration, sleepMinutes } from '#lib/stats.ts';
 	import { store } from '#lib/store.svelte.ts';
+	import { t } from '#lib/text.ts';
 	let { entry }: { entry: Entry } = $props();
 
 	const chips = $derived.by(() => {
 		const list: { colour: string; text: string }[] = [];
-		for (const scale of Object.keys(SCALES) as Scale[]) {
-			const level = entry.scales[scale];
-			if (level) list.push({ colour: `${scale}-${level}`, text: `${SCALES[scale].label} · ${LEVELS[level].toLowerCase()}` });
+		for (const { id, name, colour } of store.scales) {
+			const level = entry.scales[id];
+			if (level) list.push({ colour: `${colour}-${level}`, text: `${name} · ${t(LEVELS[level]).toLowerCase()}` });
 		}
-		if (!list.length && Object.keys(entry.scales).length) list.push({ colour: 'level-0', text: 'Steady day' });
-		if (entry.sleep) list.push({ colour: 'sleep', text: entry.sleep.length ? `${duration(sleepMinutes(entry.sleep))} sleep` : 'No sleep' });
-		if (entry.exercise) list.push({ colour: 'exercise', text: `${duration(exerciseMinutes(entry.exercise))} exercise` });
+		if (!list.length && Object.keys(entry.scales).length) list.push({ colour: 'level-0', text: t('Steady day') });
+		if (entry.sleep) list.push({ colour: 'sleep', text: entry.sleep.length ? t('{time} sleep', { time: duration(sleepMinutes(entry.sleep)) }) : t('No sleep') });
+		if (entry.exercise) list.push({ colour: 'exercise', text: t('{time} exercise', { time: duration(exerciseMinutes(entry.exercise)) }) });
 		if (entry.steps !== undefined) list.push({ colour: 'steps', text: stepCount(entry.steps) });
 		if (entry.meds) {
 			const { taken, of, asNeeded } = doses(entry.meds);
-			list.push({ colour: 'accent', text: of ? `Meds ${taken}/${of}` : `Meds ×${asNeeded}` });
+			list.push({ colour: 'accent', text: t('Meds {n}', { n: of ? `${taken}/${of}` : `×${asNeeded}` }) });
 		}
 		return list;
 	});
@@ -32,13 +33,13 @@
 
 <a class="card" href="/entry?date={entry.date}">
 	<div class="left">
-		{#if entry.mood}<Bean mood={entry.mood} /><span class="visually-hidden">{MOODS[entry.mood]}</span>{/if}
+		{#if entry.mood}<Bean mood={entry.mood} /><span class="visually-hidden">{t(MOODS[entry.mood])}</span>{/if}
 		<b>{Number(entry.date.slice(8))} {weekday(entry.date)}</b>
 	</div>
-	<div class="right">
+	<div class="right" data-empty={t('Tap to add more.')}>
 		{#if chips.length}
 			<div class="chips">
-				{#each chips as { colour, text } (text)}<span><i class="dot" style:background="var(--{colour})"></i>{text}</span>{/each}
+				{#each chips as { colour, text }, i (i)}<span><i class="dot" style:background="var(--{colour})"></i>{text}</span>{/each}
 			</div>
 		{/if}
 		{#if icons.length}
@@ -58,7 +59,7 @@
 	.left :global(svg) { max-width: 52px; }
 	b { padding: 2px 6px; border-radius: 5px; background: var(--tile); font-size: 0.75rem; font-weight: 600; white-space: nowrap; }
 	.right { display: grid; align-content: start; gap: 9px; min-width: 0; padding-left: 14px; }
-	.right:not(:has(*))::after { content: 'Tap to add more.'; color: var(--muted); font-size: 0.9rem; }
+	.right:not(:has(*))::after { content: attr(data-empty); color: var(--muted); font-size: 0.9rem; }
 	.chips, .icons { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 	.chips span { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px 3px 7px; border-radius: 99px; background: var(--tile); font-size: 0.75rem; }
 	img { width: 34px; height: 34px; padding: 7px; border-radius: 50%; background: var(--tile-on); }

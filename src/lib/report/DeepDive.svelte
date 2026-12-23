@@ -10,6 +10,7 @@
 	import Sheet from '#lib/Sheet.svelte';
 	import { moodsWith, topIcons } from '#lib/stats.ts';
 	import { store } from '#lib/store.svelte.ts';
+	import { number, t } from '#lib/text.ts';
 	import Tile from '#lib/Tile.svelte';
 	/** How the moods spread over the days with one icon. */
 	let { days }: { days: Entry[] } = $props();
@@ -22,17 +23,19 @@
 	const moods = $derived(moodsWith(days, icon?.id ?? ''));
 	const most = $derived(Math.max(...moods.counts));
 	const compared = $derived(
-		Math.abs(moods.difference) < 0.1 ? 'about the same as your average' : `${Math.abs(moods.difference).toFixed(1)} ${moods.difference > 0 ? 'above' : 'below'} your average`
+		Math.abs(moods.difference) < 0.1
+			? t('were about the same as your average.')
+			: t(moods.difference > 0 ? 'were {n} above your average.' : 'were {n} below your average.', { n: number(Math.abs(moods.difference), 1) })
 	);
 	let choosing = $state(false);
 </script>
 
 <section class="card">
-	<div class="title"><h2>Icon Deep Dive</h2></div>
+	<div class="title"><h2>{t('Icon Deep Dive')}</h2></div>
 	{#if icon}
 		<button onclick={() => (choosing = true)}>
 			<img src="/icons/{icon.image}.svg" alt="" />
-			<span><b>{icon.label} <Glyph name="down" size={16} /></b>{dayCount(icon.count)}, average mood {moods.average.toFixed(1)}<i class="visually-hidden">, choose another icon</i></span>
+			<span><b>{icon.label} <Glyph name="down" size={16} /></b>{t('{days}, average mood {n}', { days: dayCount(icon.count), n: number(moods.average, 1) })}<i class="visually-hidden">{t(', choose another icon')}</i></span>
 		</button>
 		<div class="columns">
 			{#each [5, 4, 3, 2, 1] as const as mood, i (mood)}
@@ -40,17 +43,17 @@
 					<em>{moods.counts[i]}</em>
 					<i style:height="{(moods.counts[i] / most) * 72}px" style:background="var(--mood-{mood})"></i>
 					<span><Bean {mood} off={!moods.counts[i]} /></span>
-					<b class="visually-hidden">{MOODS[mood]}</b>
+					<b class="visually-hidden">{t(MOODS[mood])}</b>
 				</div>
 			{/each}
 		</div>
-		<p class="hint">Days with <b>{icon.label}</b> were {compared}.</p>
+		<p class="hint">{t('Days with')} <b>{icon.label}</b> {compared}</p>
 	{:else}
-		<p class="hint">Log an icon on a rated day to see how those days went.</p>
+		<p class="hint">{t('Log an icon on a rated day to see how those days went.')}</p>
 	{/if}
 </section>
 
-<Sheet bind:open={choosing} title="Icon Deep Dive">
+<Sheet bind:open={choosing} title={t('Icon Deep Dive')}>
 	<div class="tiles">
 		{#each icons as { id, image, label } (id)}
 			<div class={{ on: id === icon?.id }}><Tile {image} {label} on pressed={id === icon?.id} onclick={() => { chosen = id; choosing = false; }} /></div>

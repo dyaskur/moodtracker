@@ -1,8 +1,9 @@
 <script lang="ts">
 	import { liveQuery } from 'dexie';
 	import { db } from '#lib/db.ts';
+	import { t } from '#lib/text.ts';
 	/** Fills its parent. Set --fit to 'contain' to show the whole picture. */
-	let { id, alt = 'Photo' }: { id: string; alt?: string } = $props();
+	let { id, alt = t('Photo') }: { id: string; alt?: string } = $props();
 	let src = $state('');
 
 	$effect(() => {

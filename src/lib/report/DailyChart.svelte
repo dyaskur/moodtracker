@@ -1,21 +1,22 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import { dayCount, daysOf, weekday } from '#lib/dates.ts';
-	import type { Entry, Scale } from '#lib/db.ts';
+	import type { Entry } from '#lib/db.ts';
 	import { exerciseMinutes, stepCount } from '#lib/exercise.ts';
-	import { LEVELS, SCALES } from '#lib/levels.ts';
-	import { settings } from '#lib/settings.svelte.ts';
+	import { LEVELS } from '#lib/levels.ts';
 	import { average, duration, sleepMinutes, topIcons } from '#lib/stats.ts';
 	import { entries, store } from '#lib/store.svelte.ts';
+	import { named, number, t } from '#lib/text.ts';
 	/** One row per thing that was logged, all of them as wide as the card, so a day has the same x in every row. */
 	let { month, days }: { month: string; days: Entry[] } = $props();
 
 	const dates = $derived(daysOf(month));
 	const nth = (day: Entry) => Number(day.date.slice(8));
 
-	const scales = $derived(settings.scales.filter((scale) => days.some((day) => day.scales[scale] !== undefined)));
-	const poles = $derived((['elevated', 'depressed'] as const).filter((scale) => scales.includes(scale)));
-	const others = $derived((['irritable', 'anxious'] as const).filter((scale) => scales.includes(scale)));
+	const scales = $derived(store.scales.filter(({ id, hidden }) => !hidden && days.some((day) => day.scales[id] !== undefined)));
+	const isPole = ({ id }: { id: string }) => id === 'elevated' || id === 'depressed'; // these two share one row, up and down from the middle
+	const poles = $derived(scales.filter(isPole));
+	const others = $derived(scales.filter((scale) => !isPole(scale)));
 	const nights = $derived(days.flatMap((day) => (day.sleep ? { n: nth(day), minutes: sleepMinutes(day.sleep) } : [])));
 	const moves = $derived(days.flatMap((day) => (day.exercise ? { n: nth(day), value: exerciseMinutes(day.exercise) } : [])));
 	const walks = $derived(days.flatMap((day) => (day.steps === undefined ? [] : { n: nth(day), value: day.steps })));
@@ -23,10 +24,10 @@
 		store.meds.flatMap(({ id, name }) => {
 			const logged = days.flatMap((day) => (day.meds?.[id] ? { n: nth(day), ...day.meds[id] } : []));
 			if (!logged.length) return [];
-			const plans = new Set(logged.map(({ dose, of }) => `${dose} ${of ? `×${of}` : 'as needed'}`.trim())); // two when the dose changed
+			const plans = new Set(logged.map(({ dose, of }) => `${dose} ${of ? `×${of}` : t('as needed')}`.trim())); // two when the dose changed
 			const planned = logged.filter(({ of }) => of); // a day with it as needed can't miss a dose
 			const full = planned.filter(({ taken, of }) => taken >= of).length;
-			const note = planned.length ? `${full} of ${dayCount(planned.length)}` : dayCount(logged.length);
+			const note = planned.length ? t('{n} of {total}', { n: full, total: dayCount(planned.length) }) : dayCount(logged.length);
 			return { id, label: `${name} ${[...plans].join(' → ')}`, note, logged };
 		})
 	);
@@ -38,25 +39,25 @@
 
 	/** What the rows have for one day, in words. */
 	function words(day?: Entry) {
-		if (!day) return 'Not logged';
-		const levels = scales.filter((scale) => day.scales[scale] !== undefined);
-		const parts = levels.filter((scale) => day.scales[scale]).map((scale) => `${SCALES[scale].label} ${LEVELS[day.scales[scale]!].toLowerCase()}`);
-		if (levels.length && !Object.values(day.scales).some(Boolean)) parts.push('Steady day'); // also looks at scales that are off in Settings
+		if (!day) return t('Not logged');
+		const levels = scales.filter(({ id }) => day.scales[id] !== undefined);
+		const parts = levels.filter(({ id }) => day.scales[id]).map(({ id, name }) => `${name} ${t(LEVELS[day.scales[id]!]).toLowerCase()}`);
+		if (levels.length && !Object.values(day.scales).some(Boolean)) parts.push(t('Steady day')); // also looks at scales that are off in Settings
 
-		if (day.sleep) parts.push(day.sleep.length ? `${duration(sleepMinutes(day.sleep))} sleep` : 'No sleep');
+		if (day.sleep) parts.push(day.sleep.length ? t('{time} sleep', { time: duration(sleepMinutes(day.sleep)) }) : t('No sleep'));
 
-		for (const { name, minutes } of day.exercise ?? []) parts.push(`${name} ${duration(minutes)}`);
+		for (const { name, minutes } of day.exercise ?? []) parts.push(`${named(name)} ${duration(minutes)}`);
 		if (day.steps !== undefined) parts.push(stepCount(day.steps));
 
 		const doses = store.meds.flatMap(({ id, name }) => (day.meds?.[id] ? { name, ...day.meds[id] } : []));
 		const planned = doses.filter(({ of }) => of);
 		const missed = planned.filter(({ taken, of }) => taken < of);
-		if (planned.length && !missed.length) parts.push('All meds taken');
-		parts.push(...missed.map(({ name, taken, of }) => `${name} ${taken} of ${of}`));
+		if (planned.length && !missed.length) parts.push(t('All meds taken'));
+		parts.push(...missed.map(({ name, taken, of }) => `${name} ${t('{n} of {total}', { n: taken, total: of })}`));
 		parts.push(...doses.filter(({ of }) => !of).map(({ name, taken }) => `${name} ×${taken}`));
 
 		parts.push(...symptoms.filter(({ id }) => day.icons.includes(id)).map(({ id }) => store.icons.get(id)!.label));
-		return parts.map((part) => part.replaceAll(' ', '\u00a0')).join('\u00a0· ') || 'Nothing for this chart'; // lines only break between the parts
+		return parts.map((part) => part.replaceAll(' ', '\u00a0')).join('\u00a0· ') || t('Nothing for this chart'); // lines only break between the parts
 	}
 	const texts = $derived(dates.map((date) => words(entries.get(date))));
 
@@ -81,8 +82,8 @@
 	}
 </script>
 
-{#snippet label(text: string, note = '', scale?: Scale)}
-	<div class="label"><span>{#if scale}<i class="dot" style:background="var(--{scale}-2)"></i>{/if}{text}</span><span>{note}</span></div>
+{#snippet label(text: string, note = '', colour = '')}
+	<div class="label"><span>{#if colour}<i class="dot" style:background="var(--{colour}-2)"></i>{/if}{text}</span><span>{note}</span></div>
 {/snippet}
 
 {#snippet bars(list: typeof moves, full: number, colour: string)}
@@ -96,7 +97,7 @@
 {/snippet}
 
 <section class="card">
-	<div class="title"><h2>Daily chart</h2></div>
+	<div class="title"><h2>{t('Daily chart')}</h2></div>
 	{#if scales.length || nights.length || moves.length || walks.length || meds.length || symptoms.length}
 		<div class="hint readout">
 			{#each dates as date, i (date)}<p class={{ chosen: i + 1 === chosen }}><b>{weekday(date)} {i + 1}</b> {texts[i]}</p>{/each}
@@ -107,39 +108,39 @@
 			onpointermove={drag}
 			onpointerup={point}
 		>
-			<input class="visually-hidden" type="range" min="1" max={dates.length} bind:value={chosen} aria-label="Day" aria-valuetext="{weekday(dates[chosen - 1])} {chosen}, {texts[chosen - 1]}" />
+			<input class="visually-hidden" type="range" min="1" max={dates.length} bind:value={chosen} aria-label={t('Day')} aria-valuetext="{weekday(dates[chosen - 1])} {chosen}, {texts[chosen - 1]}" />
 			{#if width}
 				<div class="axis" aria-hidden="true">{#each [1, 8, 15, 22, 29].filter((n) => n <= dates.length) as n (n)}<span style:left="{x(n)}px">{n}</span>{/each}</div>
 				<div class="guide" style:left="{x(chosen)}px"></div>
 
 				{#if poles.length}
-					{#if poles.includes('elevated')}{@render label('Elevated', '', 'elevated')}{/if}
+					{#each poles.filter(({ id }) => id === 'elevated') as { id, name } (id)}{@render label(name, '', id)}{/each}
 					<svg {width} height="84" aria-hidden="true">
 						<line x2={width} y1="42" y2="42" />
 						{#each days as day (day.date)}
-							{#each poles as scale (scale)}
-								{const level = $derived(day.scales[scale])}
-								{#if level}<rect x={x(nth(day)) - bar / 2} y={scale === 'elevated' ? 42 - 13 * level : 43} width={bar} height={13 * level - 1} rx="3" fill="var(--{scale}-{level})" />{/if}
+							{#each poles as { id } (id)}
+								{const level = $derived(day.scales[id])}
+								{#if level}<rect x={x(nth(day)) - bar / 2} y={id === 'elevated' ? 42 - 13 * level : 43} width={bar} height={13 * level - 1} rx="3" fill="var(--{id}-{level})" />{/if}
 							{/each}
-							{#if poles.some((scale) => day.scales[scale] === 0) && !poles.some((scale) => day.scales[scale])}<circle cx={x(nth(day))} cy="42" r="2.4" fill="var(--accent)" />{/if}
+							{#if poles.some(({ id }) => day.scales[id] === 0) && !poles.some(({ id }) => day.scales[id])}<circle cx={x(nth(day))} cy="42" r="2.4" fill="var(--accent)" />{/if}
 						{/each}
 					</svg>
-					{#if poles.includes('depressed')}{@render label('Depressed', '', 'depressed')}{/if}
+					{#each poles.filter(({ id }) => id === 'depressed') as { id, name } (id)}{@render label(name, '', id)}{/each}
 				{/if}
 
-				{#each others as scale (scale)}
-					{@render label(SCALES[scale].label, '', scale)}
+				{#each others as { id, name, colour } (id)}
+					{@render label(name, '', colour)}
 					<svg {width} height="20" aria-hidden="true">
 						{#each days as day (day.date)}
-							{const level = $derived(day.scales[scale])}
-							{#if level}<rect x={x(nth(day)) - bar / 2} y={19 - 6 * level} width={bar} height={6 * level} rx="2.5" fill="var(--{scale}-{level})" />
+							{const level = $derived(day.scales[id])}
+							{#if level}<rect x={x(nth(day)) - bar / 2} y={19 - 6 * level} width={bar} height={6 * level} rx="2.5" fill="var(--{colour}-{level})" />
 							{:else if level === 0}<circle cx={x(nth(day))} cy="17.5" r="1.4" fill="var(--faint)" />{/if}
 						{/each}
 					</svg>
 				{/each}
 
 				{#if nights.length}
-					{@render label('Sleep', `avg ${duration(Math.round(average(nights.map(({ minutes }) => minutes))))}`)}
+					{@render label(t('Sleep'), t('avg {value}', { value: duration(Math.round(average(nights.map(({ minutes }) => minutes)))) }))}
 					<svg {width} height="46" aria-hidden="true">
 						<rect {width} y="11.8" height="7.6" fill="var(--sleep-band)" />
 						{#each nights as { n, minutes } (n)}
@@ -151,11 +152,11 @@
 				{/if}
 
 				{#if moves.length}
-					{@render label('Exercise', `${duration(moves.reduce((sum, { value }) => sum + value, 0))} in ${dayCount(moves.length)}`)}
+					{@render label(t('Exercise'), t('{time} in {days}', { time: duration(moves.reduce((sum, { value }) => sum + value, 0)), days: dayCount(moves.length) }))}
 					{@render bars(moves, 60, 'var(--exercise)')}
 				{/if}
 				{#if walks.length}
-					{@render label('Steps', `avg ${Math.round(average(walks.map(({ value }) => value))).toLocaleString('en-US')}`)}
+					{@render label(t('Steps'), t('avg {value}', { value: number(average(walks.map(({ value }) => value))) }))}
 					{@render bars(walks, 10000, 'var(--steps)')}
 				{/if}
 
@@ -183,9 +184,9 @@
 				{/each}
 			{/if}
 		</div>
-		{#if symptoms.length > 5}<button class="text no-print" onclick={() => (all = !all)}>{all ? 'Show fewer' : `Show all ${symptoms.length}`}</button>{/if}
+		{#if symptoms.length > 5}<button class="text no-print" onclick={() => (all = !all)}>{all ? t('Show fewer') : t('Show all {n}', { n: symptoms.length })}</button>{/if}
 	{:else}
-		<p class="hint">Log highs & lows, sleep or medications to see them side by side.</p>
+		<p class="hint">{t('Log highs & lows, sleep or medications to see them side by side.')}</p>
 	{/if}
 </section>
 

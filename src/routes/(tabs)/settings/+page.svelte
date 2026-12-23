@@ -5,6 +5,7 @@
 	import Glyph from '#lib/Glyph.svelte';
 	import Header from '#lib/Header.svelte';
 	import { install } from '#lib/install.svelte.ts';
+	import Languages from '#lib/Languages.svelte';
 	import PinPad from '#lib/PinPad.svelte';
 	import { alsoTrack, PRESETS } from '#lib/presets.ts';
 	import { fillSample } from '#lib/sample.ts';
@@ -12,6 +13,7 @@
 	import Sheet from '#lib/Sheet.svelte';
 	import { THEMES, type Theme } from '#lib/themes.ts';
 	import { store } from '#lib/store.svelte.ts';
+	import { named, t } from '#lib/text.ts';
 
 	let locking = $state(false);
 	let first = $state(''); // the new PIN, while it is asked for the second time
@@ -33,7 +35,7 @@
 			setPin(pin);
 		} else {
 			first = '';
-			return "That's a different PIN. Start again.";
+			return t("That's a different PIN. Start again.");
 		}
 	}
 
@@ -46,73 +48,74 @@
 	}
 </script>
 
-<Header>Settings</Header>
+<Header>{t('Settings')}</Header>
 
 <section class="card">
-	<a href="/customize">Customize blocks <span><Glyph name="right" size={18} /></span></a>
-	<a href="/medications">Medications <span>{store.meds.filter((m) => !m.until).length || ''}<Glyph name="right" size={18} /></span></a>
-	<a href="/goals">Goals <span>{store.goals.length || ''}<Glyph name="right" size={18} /></span></a>
-	<button onclick={() => (tracking = true)}>What I track <span>{settings.conditions.join(', ')}<Glyph name="right" size={18} /></span></button>
+	<a href="/customize">{t('Customize blocks')} <span><Glyph name="right" size={18} /></span></a>
+	<a href="/medications">{t('Medications')} <span>{store.meds.filter((m) => !m.until).length || ''}<Glyph name="right" size={18} /></span></a>
+	<a href="/goals">{t('Goals')} <span>{store.goals.length || ''}<Glyph name="right" size={18} /></span></a>
+	<button onclick={() => (tracking = true)}>{t('What I track')} <span>{settings.conditions.map(named).join(', ')}<Glyph name="right" size={18} /></span></button>
 </section>
 
 <section class="card">
-	<div role="radiogroup" aria-label="Theme">
-		Theme
+	<div>{t('Language')} <Languages /></div>
+	<div role="radiogroup" aria-label={t('Theme')}>
+		{t('Theme')}
 		<div class="segments">
 			{#each [['system', 'System'], ['light', 'Light'], ['dark', 'Dark']] as const as [value, text] (value)}
-				<label><input class="visually-hidden" type="radio" name="theme" bind:group={settings.theme} {value} /><b>{text}</b></label>
+				<label><input class="visually-hidden" type="radio" name="theme" bind:group={settings.theme} {value} /><b>{t(text)}</b></label>
 			{/each}
 		</div>
 	</div>
-	<button onclick={() => (decorating = true)}>Bean theme <span>{THEMES[settings.beans].name}<Glyph name="right" size={18} /></span></button>
-	<div role="radiogroup" aria-label="Week starts on">
-		Week starts on
+	<button onclick={() => (decorating = true)}>{t('Bean theme')} <span>{t(THEMES[settings.beans].name)}<Glyph name="right" size={18} /></span></button>
+	<div role="radiogroup" aria-label={t('Week starts on')}>
+		{t('Week starts on')}
 		<div class="segments">
 			{#each [[0, 'Sunday'], [1, 'Monday']] as const as [value, text] (value)}
-				<label><input class="visually-hidden" type="radio" name="week" bind:group={settings.weekStart} {value} /><b>{text}</b></label>
+				<label><input class="visually-hidden" type="radio" name="week" bind:group={settings.weekStart} {value} /><b>{t(text)}</b></label>
 			{/each}
 		</div>
 	</div>
 </section>
 
 <section class="card">
-	<a href="/backup">Backup & export <span><Glyph name="right" size={18} /></span></a>
-	<button onclick={openLock}>PIN lock <span>{settings.pin ? 'On' : 'Off'}<Glyph name="right" size={18} /></span></button>
+	<a href="/backup">{t('Backup & export')} <span><Glyph name="right" size={18} /></span></a>
+	<button onclick={openLock}>{t('PIN lock')} <span>{t(settings.pin ? 'On' : 'Off')}<Glyph name="right" size={18} /></span></button>
 </section>
 
 {#if !install.done}
 	<section class="card">
-		<button onclick={() => install.ask()}>Install the app <span><Glyph name="right" size={18} /></span></button>
+		<button onclick={() => install.ask()}>{t('Install the app')} <span><Glyph name="right" size={18} /></span></button>
 	</section>
 {/if}
 
 {#if dev}<button class="primary" onclick={() => fillSample(120)}>Fill 120 sample days</button>{/if}
 
-<Sheet bind:open={locking} title="PIN lock">
+<Sheet bind:open={locking} title={t('PIN lock')}>
 	{#if choosing}
-		<PinPad title={first ? 'Enter it once more' : 'Choose four digits'} onpin={choosePin} />
+		<PinPad title={t(first ? 'Enter it once more' : 'Choose four digits')} onpin={choosePin} />
 	{:else}
-		<p>The app asks for your PIN when it opens, and after a minute in the background.</p>
-		<button class="soft" onclick={() => (choosing = true)}>Change PIN</button>
-		<button class="quiet" onclick={() => setPin('')}>Turn off</button>
+		<p>{t('The app asks for your PIN when it opens, and after a minute in the background.')}</p>
+		<button class="soft" onclick={() => (choosing = true)}>{t('Change PIN')}</button>
+		<button class="quiet" onclick={() => setPin('')}>{t('Turn off')}</button>
 	{/if}
 </Sheet>
 
-<Sheet bind:open={decorating} title="Bean theme">
-	<div class="themes" role="radiogroup" aria-label="Bean theme">
+<Sheet bind:open={decorating} title={t('Bean theme')}>
+	<div class="themes" role="radiogroup" aria-label={t('Bean theme')}>
 		{#each Object.keys(THEMES) as Theme[] as theme (theme)}
 			<label data-beans={theme} style:--sky={THEMES[theme].scenery?.sky ?? 'var(--inset)'}>
 				<input class="visually-hidden" type="radio" name="beans" bind:group={settings.beans} value={theme} />
-				<b>{THEMES[theme].name}<i><Glyph name="tick" size={18} /></i></b>
+				<b>{t(THEMES[theme].name)}<i><Glyph name="tick" size={18} /></i></b>
 				<span>{#each [5, 4, 3, 2, 1] as const as mood (mood)}<Bean {mood} {theme} />{/each}</span>
 			</label>
 		{/each}
 	</div>
 </Sheet>
 
-<Sheet bind:open={tracking} title="What I track">
+<Sheet bind:open={tracking} title={t('What I track')}>
 	<Conditions picked={settings.conditions} ontoggle={track} />
-	<p class="note">Adding one shows its symptoms. Removing one hides nothing.</p>
+	<p class="note">{t('Adding one shows its symptoms. Removing one hides nothing.')}</p>
 </Sheet>
 
 <style>

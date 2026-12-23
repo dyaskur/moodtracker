@@ -3,6 +3,7 @@
 	import Glyph from '#lib/Glyph.svelte';
 	import { currentOn, doses, logMed, plan } from '#lib/meds.ts';
 	import { entries, saveEntry, store } from '#lib/store.svelte.ts';
+	import { t } from '#lib/text.ts';
 	let { block, date }: { block: Block; date: string } = $props();
 
 	const logged = $derived(entries.get(date)?.meds);
@@ -19,7 +20,7 @@
 <section class="card">
 	<div class="title">
 		<h2>{block.name}</h2>
-		{#if left.length}<button class="text" onclick={() => { for (const { med, of } of left) logMed(date, med, of); }}>Take all</button>{/if}
+		{#if left.length}<button class="text" onclick={() => { for (const { med, of } of left) logMed(date, med, of); }}>{t('Take all')}</button>{/if}
 	</div>
 
 	{#each rows as { med, dose, taken, of } (med.id)}
@@ -29,24 +30,24 @@
 			<span>
 				{#each { length: of }, i}
 					<button
-						class="dose" aria-label="{med.name}, dose {i + 1} of {of}" aria-pressed={i < taken}
+						class="dose" aria-label={t('{name}, dose {n} of {of}', { name: med.name, n: i + 1, of })} aria-pressed={i < taken}
 						onclick={() => logMed(date, med, taken === i + 1 ? i : i + 1)}
 					><i><Glyph name="tick" /></i></button>
 				{:else}
-					<button aria-label="One less {med.name}" disabled={!taken} onclick={() => logMed(date, med, taken - 1)}><i><Glyph name="minus" size={16} /></i></button>
+					<button aria-label={t('One less {name}', { name: med.name })} disabled={!taken} onclick={() => logMed(date, med, taken - 1)}><i><Glyph name="minus" size={16} /></i></button>
 					<output>{taken}</output>
-					<button aria-label="One more {med.name}" onclick={() => logMed(date, med, taken + 1)}><i><Glyph name="plus" size={16} /></i></button>
+					<button aria-label={t('One more {name}', { name: med.name })} onclick={() => logMed(date, med, taken + 1)}><i><Glyph name="plus" size={16} /></i></button>
 				{/each}
 			</span>
 		</div>
 	{:else}
-		<a class="soft" href="/medications">Add a medication</a>
+		<a class="soft" href="/medications">{t('Add a medication')}</a>
 	{/each}
 
 	{#if logged}
 		<footer>
-			{total.of ? `${total.taken} of ${total.of} doses taken` : 'Taken as needed'}
-			<button class="text" onclick={() => saveEntry(date, (e) => { delete e.meds; })}>Clear</button>
+			{total.of ? t('{n} of {of} doses taken', { n: total.taken, of: total.of }) : t('Taken as needed')}
+			<button class="text" onclick={() => saveEntry(date, (e) => { delete e.meds; })}>{t('Clear')}</button>
 		</footer>
 	{/if}
 </section>

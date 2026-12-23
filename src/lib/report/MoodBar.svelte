@@ -2,6 +2,7 @@
 	import Bean from '#lib/Bean.svelte';
 	import { MOODS, type Entry } from '#lib/db.ts';
 	import { percentages } from '#lib/stats.ts';
+	import { t } from '#lib/text.ts';
 	let { days }: { days: Entry[] } = $props();
 
 	const moods = [5, 4, 3, 2, 1] as const;
@@ -11,19 +12,19 @@
 </script>
 
 <section class="card">
-	<div class="title"><h2>Mood Bar</h2></div>
+	<div class="title"><h2>{t('Mood Bar')}</h2></div>
 	{#if most}
 		<div class="shares">
 			{#each moods as mood, i (mood)}
 				<div class={{ top: counts[i] === most }}>
 					<i><Bean {mood} off={!counts[i]} /></i>
-					<span class="visually-hidden">{MOODS[mood]}</span><em>{shares[i]}%</em>
+					<span class="visually-hidden">{t(MOODS[mood])}</span><em>{shares[i]}%</em>
 				</div>
 			{/each}
 		</div>
 		<div class="bar">{#each moods as mood, i (mood)}<i style:flex={counts[i]} style:background="var(--mood-{mood})"></i>{/each}</div>
 	{:else}
-		<p class="hint">Rate a day to see your mix of moods.</p>
+		<p class="hint">{t('Rate a day to see your mix of moods.')}</p>
 	{/if}
 </section>
 

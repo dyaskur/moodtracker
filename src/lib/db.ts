@@ -1,16 +1,20 @@
 import { Dexie, type EntityTable } from 'dexie';
 import { seedBlocks } from './seed.ts';
+import type { Text } from './text.ts';
 
 export type Mood = 1 | 2 | 3 | 4 | 5;
-export const MOODS: Record<Mood, string> = { 5: 'great', 4: 'good', 3: 'okay', 2: 'bad', 1: 'awful' };
+export const MOODS: Record<Mood, Text> = { 5: 'great', 4: 'good', 3: 'okay', 2: 'bad', 1: 'awful' };
 export type Level = 0 | 1 | 2 | 3; // none, mild, moderate, severe
-export type Scale = 'elevated' | 'depressed' | 'irritable' | 'anxious';
+export type Scale = 'elevated' | 'depressed' | 'irritable' | 'anxious'; // the rows of Highs & lows that come with the app
+
+export type Period = { start: string; end: string }; // 'HH:MM'
+export type Sleep = Period | { minutes: number }; // only how long, for someone who doesn't enter the times
 
 export interface Entry {
 	date: string; // 'YYYY-MM-DD' in the phone's own timezone; one entry per day
 	mood?: Mood;
-	scales: Partial<Record<Scale, Level>>; // strongest level that day; missing = not logged
-	sleep?: { start: string; end: string }[]; // 'HH:MM'; [] = didn't sleep; missing = not logged
+	scales: Partial<Record<string, Level>>; // by Scale or row id, the strongest level that day; missing = not logged
+	sleep?: Sleep[]; // [] = didn't sleep; missing = not logged
 	meds?: Record<string, { dose: string; taken: number; of: number }>; // by med id; of = 0 for as needed
 	exercise?: { name: string; minutes: number }[]; // never empty
 	steps?: number; // 0 is a value; missing = not logged
@@ -27,14 +31,25 @@ export interface Icon {
 	hidden?: boolean;
 }
 
+/** A row the person added to Highs & lows, or one that comes with the app under the name they gave it. */
+export interface Row {
+	id: string;
+	name: string;
+	colour?: (typeof COLOURS)[number]; // only on an added row, and so is 'hidden': settings.scales has the others
+	hidden?: boolean;
+}
+export const COLOURS = ['teal', 'pink', 'olive', 'brown'] as const; // of added rows, in app.css
+
 export interface Block {
 	id: string;
 	name: string;
 	kind: 'goals' | 'scales' | 'sleep' | 'exercise' | 'steps' | 'meds' | 'icons' | 'note' | 'photos';
 	order: number;
 	hidden?: boolean;
+	always?: boolean; // whether a day shows it without asking; missing = as isMain() in store.svelte.ts says
 	collapsed?: boolean;
 	icons: Icon[]; // empty unless kind is 'icons'
+	rows?: Row[]; // only when kind is 'scales'
 }
 
 export interface Med {

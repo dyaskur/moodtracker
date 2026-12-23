@@ -5,6 +5,7 @@
 	import { progress } from '#lib/goals.ts';
 	import { settings } from '#lib/settings.svelte.ts';
 	import { entries, store, toggleIcon } from '#lib/store.svelte.ts';
+	import { t } from '#lib/text.ts';
 	let { block, date }: { block: Block; date: string } = $props();
 
 	const goals = $derived(store.goals.map((goal) => {
@@ -16,16 +17,16 @@
 
 <div class={{ all: reached && reached === goals.length }}>
 	<Fold {block}>
-		{#snippet logged()}{#if goals.length}<em class={["pill", { reached: reached === goals.length }]}>{reached} of {goals.length} reached</em>{/if}{/snippet}
+		{#snippet logged()}{#if goals.length}<em class={["pill", { reached: reached === goals.length }]}>{t('{n} of {total} reached', { n: reached, total: goals.length })}</em>{/if}{/snippet}
 
 		{#each goals as { id, icon, times, period, done, reached, today } (id)}
 			<button class={{ reached, today }} aria-pressed={today} onclick={() => toggleIcon(date, id)}>
 				<i><img src="/icons/{icon.image}.svg" alt="" /></i>
-				<span>{icon.label}<small>this {period}</small></span>
-				<em class={['pill', { reached }]}>{#if reached}<Glyph name="tick" size={14} />{/if}{done}/{times}<span class="visually-hidden">{reached ? ', reached' : ''}</span></em>
+				<span>{icon.label}<small>{t(period === 'week' ? 'this week' : 'this month')}</small></span>
+				<em class={['pill', { reached }]}>{#if reached}<Glyph name="tick" size={14} />{/if}{done}/{times}<span class="visually-hidden">{reached ? t(', reached') : ''}</span></em>
 			</button>
 		{/each}
-		{#if goals.length}<a class="text" href="/goals">Edit goals</a>{:else}<a class="soft" href="/goals">Set a goal</a>{/if}
+		{#if goals.length}<a class="text" href="/goals">{t('Edit goals')}</a>{:else}<a class="soft" href="/goals">{t('Set a goal')}</a>{/if}
 	</Fold>
 </div>
 

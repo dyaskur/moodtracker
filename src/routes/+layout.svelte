@@ -9,6 +9,7 @@
 	import Restoring from '#lib/Restoring.svelte';
 	import { settings } from '#lib/settings.svelte.ts';
 	import { entries, load, refreshToday, store } from '#lib/store.svelte.ts';
+	import { t } from '#lib/text.ts';
 	import type { LayoutProps } from './$types';
 	let { children }: LayoutProps = $props();
 
@@ -32,6 +33,7 @@
 	$effect(() => { if (logged) navigator.storage?.persist(); });
 
 	const dark = new MediaQuery('prefers-color-scheme: dark');
+	$effect(() => { document.documentElement.lang = settings.language; });
 	$effect(() => {
 		document.documentElement.dataset.theme = settings.theme;
 		document.documentElement.dataset.beans = settings.beans;
@@ -46,7 +48,7 @@
 
 <svelte:document onvisibilitychange={look} />
 
-{#if store.saveFailed}<p class="banner" role="alert">Your last change wasn't saved. Free some space on this device, then try again.</p>{/if}
+{#if store.saveFailed}<p class="banner" role="alert">{t("Your last change wasn't saved. Free some space on this device, then try again.")}</p>{/if}
 
 {#await start() then}
 	{@render children()}
@@ -54,7 +56,7 @@
 	<Lock />
 	<Restoring />
 {:catch}
-	<p class="banner" role="alert">Your journal can't be opened. If this is a private window, open the app in a normal one.</p>
+	<p class="banner" role="alert">{t("Your journal can't be opened. If this is a private window, open the app in a normal one.")}</p>
 {/await}
 
 <style>

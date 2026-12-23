@@ -12,6 +12,7 @@
 	import Glyph from '#lib/Glyph.svelte';
 	import Header from '#lib/Header.svelte';
 	import { entries, store } from '#lib/store.svelte.ts';
+	import { named, t } from '#lib/text.ts';
 
 	if (navigating.type !== 'popstate') shown = STEP; // the tab bar opens the top of the list, and a long one opens slowly
 
@@ -20,7 +21,7 @@
 	const texts = $derived.by(() => {
 		const meds = new Map(store.meds.map((med) => [med.id, med.name]));
 		return days.map((day) =>
-			[day.note, ...day.icons.map((id) => store.icons.get(id)?.label), ...Object.keys(day.meds ?? {}).map((id) => meds.get(id)), ...(day.exercise ?? []).map(({ name }) => name)].join('\n').toLowerCase()
+			[day.note, ...day.icons.map((id) => store.icons.get(id)?.label), ...Object.keys(day.meds ?? {}).map((id) => meds.get(id)), ...(day.exercise ?? []).map(({ name }) => named(name))].join('\n').toLowerCase()
 		);
 	});
 	const words = $derived(query.toLowerCase().split(/\s+/).filter(Boolean));
@@ -42,20 +43,20 @@
 	}
 </script>
 
-<Header>Journal</Header>
+<Header>{t('Journal')}</Header>
 
 <div class="field">
 	<Glyph name="search" />
 	<input
 		bind:this={search} bind:value={query} oninput={() => (shown = STEP)}
-		type="search" aria-label="Search notes and icons" placeholder="Search notes and icons" enterkeyhint="search"
+		type="search" aria-label={t('Search notes and icons')} placeholder={t('Search notes and icons')} enterkeyhint="search"
 		onkeydown={(e) => { if (e.key === 'Enter') search.blur(); }}
 	/>
-	{#if query}<button class="clear" aria-label="Clear the search" onclick={clear}><Glyph name="close" /></button>{/if}
+	{#if query}<button class="clear" aria-label={t('Clear the search')} onclick={clear}><Glyph name="close" /></button>{/if}
 </div>
 
 <p role="status" class={found.length ? 'count' : 'empty'}>
-	{#if !found.length}{words.length ? `No days match '${query.trim()}'.` : 'Your days will show here.'}
+	{#if !found.length}{words.length ? t("No days match '{query}'.", { query: query.trim() }) : t('Your days will show here.')}
 	{:else if words.length}{dayCount(found.length)}{/if}
 </p>
 

@@ -5,11 +5,12 @@
 	import { addPhoto, FULL, MAX_PHOTOS, removePhoto, shrink } from '#lib/photos.ts';
 	import Sheet from '#lib/Sheet.svelte';
 	import { entries } from '#lib/store.svelte.ts';
+	import { t, type Text } from '#lib/text.ts';
 	let { block, date }: { block: Block; date: string } = $props();
 
 	const photos = $derived(entries.get(date)?.photos ?? []);
 	let adding = $state(0); // how many are still being made smaller
-	let message = $state('');
+	let message = $state<Text>();
 	let viewer: HTMLDialogElement;
 	let viewing = $state('');
 	let removing = $state(''); // the photo that the sheet asks about
@@ -20,7 +21,7 @@
 		const files = [...input.files!];
 		input.value = ''; // or picking the same picture again would do nothing
 		const fitting = files.slice(0, MAX_PHOTOS - photos.length - adding);
-		message = files.length > fitting.length ? FULL : '';
+		message = files.length > fitting.length ? FULL : undefined;
 		adding += fitting.length;
 		for (const file of fitting) {
 			const jpeg = await shrink(file).catch(() => undefined);
@@ -42,7 +43,7 @@
 <section class="card">
 	<div class="title">
 		<h2>{block.name}</h2>
-		<input id="add-photos" class="visually-hidden" type="file" accept="image/*" multiple aria-label="Add photos" disabled={photos.length + adding >= MAX_PHOTOS} onchange={(e) => add(e.currentTarget)} />
+		<input id="add-photos" class="visually-hidden" type="file" accept="image/*" multiple aria-label={t('Add photos')} disabled={photos.length + adding >= MAX_PHOTOS} onchange={(e) => add(e.currentTarget)} />
 		{#if photos.length + adding < MAX_PHOTOS}<label class="plus" for="add-photos"><Glyph name="plus" size={24} /></label>{/if}
 	</div>
 	<div class="photos">
@@ -50,26 +51,26 @@
 			{const id = $derived(photos[i])}
 			{#if id}
 				<div>
-					<button aria-label="Open photo {i + 1}" onclick={() => view(id)}><Photo {id} /></button>
-					<button class="clear" aria-label="Remove photo {i + 1}" onclick={() => (removing = id)}><Glyph name="close" /></button>
+					<button aria-label={t('Open photo {n}', { n: i + 1 })} onclick={() => view(id)}><Photo {id} /></button>
+					<button class="clear" aria-label={t('Remove photo {n}', { n: i + 1 })} onclick={() => (removing = id)}><Glyph name="close" /></button>
 				</div>
 			{:else}
 				<label for="add-photos" class={{ adding: i < photos.length + adding }}></label>
 			{/if}
 		{/each}
 	</div>
-	{#if message}<p class="hint" role="status">{message}</p>{/if}
+	{#if message}<p class="hint" role="status">{t(message)}</p>{/if}
 </section>
 
 <!-- A tap anywhere closes it, and so do Escape and Android's back button. -->
-<dialog bind:this={viewer} aria-label="Photo" onclick={() => viewer.close()} onclose={() => (viewing = '')}>
-	{#if viewing}<Photo id={viewing} /><button aria-label="Close"><Glyph name="close" size={26} /></button>{/if}
+<dialog bind:this={viewer} aria-label={t('Photo')} onclick={() => viewer.close()} onclose={() => (viewing = '')}>
+	{#if viewing}<Photo id={viewing} /><button aria-label={t('Close')}><Glyph name="close" size={26} /></button>{/if}
 </dialog>
 
-<Sheet bind:open={() => !!removing, () => (removing = '')} title="Remove this photo?">
-	<p>If you took it inside this app, there is no other copy.</p>
-	<button class="primary danger" onclick={remove}>Remove</button>
-	<button class="quiet" onclick={() => (removing = '')}>Keep it</button>
+<Sheet bind:open={() => !!removing, () => (removing = '')} title={t('Remove this photo?')}>
+	<p>{t('If you took it inside this app, there is no other copy.')}</p>
+	<button class="primary danger" onclick={remove}>{t('Remove')}</button>
+	<button class="quiet" onclick={() => (removing = '')}>{t('Keep it')}</button>
 </Sheet>
 
 <style>

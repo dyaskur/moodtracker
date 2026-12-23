@@ -1,57 +1,60 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import Fold from '#lib/blocks/Fold.svelte';
-	import type { Block, Level as Step, Scale } from '#lib/db.ts';
+	import type { Block, Level as Step } from '#lib/db.ts';
 	import Level from '#lib/Level.svelte';
-	import { LEVELS, SCALES } from '#lib/levels.ts';
-	import { settings } from '#lib/settings.svelte.ts';
-	import { entries, saveEntry } from '#lib/store.svelte.ts';
+	import { LEVELS } from '#lib/levels.ts';
+	import RowSheet from '#lib/RowSheet.svelte';
+	import { entries, saveEntry, store } from '#lib/store.svelte.ts';
+	import { t } from '#lib/text.ts';
 	let { block, date }: { block: Block; date: string } = $props();
 
 	const levels = $derived(entries.get(date)?.scales ?? {});
-	// A scale that was switched off later still shows on days that use it, like a hidden icon.
+	// A row that was switched off later still shows on days that use it, like a hidden icon.
 	const before = untrack(() => levels); // it stays after that, or the next row moves under the finger of a double tap
-	const scales = $derived((Object.keys(SCALES) as Scale[]).filter((scale) => settings.scales.includes(scale) || before[scale] !== undefined || levels[scale] !== undefined));
-	let last = $state<Scale>(); // the row tapped last; the line under the grid explains its level
-	const lastLevel = $derived(last && levels[last]);
+	const scales = $derived(store.scales.filter(({ id, hidden }) => !hidden || before[id] !== undefined || levels[id] !== undefined));
+	let tapped = $state<string>();
+	const last = $derived(scales.find(({ id }) => id === tapped)); // the line under the grid explains its level
+	const lastLevel = $derived(last && levels[last.id]);
+	let adding = $state(false);
 
 	/** Without a level, or with the one that is already set, the row goes back to 'not logged'. */
-	function set(scale: Scale, level?: Step) {
-		last = scale;
+	function set(id: string, level?: Step) {
+		tapped = id;
 		saveEntry(date, (e) => {
-			if (level === undefined || level === e.scales[scale]) delete e.scales[scale];
-			else e.scales[scale] = level;
+			if (level === undefined || level === e.scales[id]) delete e.scales[id];
+			else e.scales[id] = level;
 		});
 	}
 
-	const allNone = () => saveEntry(date, (e) => { for (const scale of settings.scales) e.scales[scale] = 0; });
+	const allNone = () => saveEntry(date, (e) => { for (const { id, hidden } of scales) if (!hidden) e.scales[id] = 0; });
 </script>
 
 <Fold {block}>
 	{#snippet logged()}
-		{#each scales as scale (scale)}
-			{const level = $derived(levels[scale])}
-			{#if level !== undefined}<i role="img" aria-label="{SCALES[scale].label} {LEVELS[level]}"><Level {scale} {level} /></i>{/if}
+		{#each scales as { id, name, colour } (id)}
+			{const level = $derived(levels[id])}
+			{#if level !== undefined}<i role="img" aria-label="{name} {t(LEVELS[level])}"><Level {colour} {level} /></i>{/if}
 		{/each}
 	{/snippet}
 
-	{#if !Object.keys(levels).length}<button class="text" onclick={allNone}>All none</button>{/if}
+	{#if !Object.keys(levels).length}<button class="text none" onclick={allNone}>{t('All none')}</button>{/if}
 
 	<div class="grid">
-		<div class="head" aria-hidden="true"><span>Strongest today</span><span>None</span><span>Mild</span><span>Mod.</span><span>Severe</span></div>
-		{#each scales as scale (scale)}
-			<div role="radiogroup" aria-label={SCALES[scale].label}>
-				<span><i class="dot" style:background="var(--{scale}-2)"></i>{SCALES[scale].label}</span>
+		<div class="head" aria-hidden="true"><span>{t('Strongest today')}</span><span>{t('None')}</span><span>{t('Mild')}</span><span>{t('Mod.')}</span><span>{t('Severe')}</span></div>
+		{#each scales as { id, name, colour } (id)}
+			<div role="radiogroup" aria-label={name}>
+				<span><i class="dot" style:background="var(--{colour}-2)"></i><b>{name}</b></span>
 				{#each [0, 1, 2, 3] as const as level (level)}
-					{const on = $derived(levels[scale] === level)}
+					{const on = $derived(levels[id] === level)}
 					<label>
 						<!-- 'click' and not 'change', because only 'click' also reports a tap on the level that is already set. -->
 						<input
-							class="visually-hidden" type="radio" name={scale} aria-label={LEVELS[level]} checked={on}
-							onclick={() => set(scale, level)}
-							onkeydown={(e) => { if (e.key === 'Backspace') { e.preventDefault(); set(scale); } }}
+							class="visually-hidden" type="radio" name={id} aria-label={t(LEVELS[level])} checked={on}
+							onclick={() => set(id, level)}
+							onkeydown={(e) => { if (e.key === 'Backspace') { e.preventDefault(); set(id); } }}
 						/>
-						<Level {scale} {level} {on} />
+						<Level {colour} {level} {on} />
 					</label>
 				{/each}
 			</div>
@@ -60,23 +63,29 @@
 
 	<p class="hint" aria-live="polite">
 		{#if last && lastLevel !== undefined}
-			<i class="dot" style:background="var(--{last}-2)"></i><b>{LEVELS[lastLevel]}:</b> {SCALES[last].hints[lastLevel]}
+			<i class="dot" style:background="var(--{last.colour}-2)"></i><b>{t(LEVELS[lastLevel])}:</b> {t(last.hints[lastLevel])}
 		{:else}
-			Pick the strongest it got today.
+			{t('Pick the strongest it got today.')}
 		{/if}
 	</p>
+	<button class="text add" onclick={() => (adding = true)}>{t('+ Add your own')}</button>
 </Fold>
+<RowSheet bind:open={adding} />
 
 <style>
 	[role='img'] { --size: 26px; }
-	button { position: absolute; top: 4px; right: 44px; }
+	.none { position: absolute; top: 4px; right: 44px; }
+	.add { display: block; margin: 2px auto -12px; }
 
-	.grid { display: grid; grid-template-columns: minmax(max-content, 1fr) repeat(4, minmax(34px, 48px)); margin-top: -8px; }
+	.grid { display: grid; grid-template-columns: 1fr repeat(4, clamp(38px, 12vw, 48px)); margin-top: -8px; }
 	.grid > div { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; }
-	.grid span { display: flex; align-items: center; gap: 8px; font-size: 0.906rem; }
+	.grid span { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 0.906rem; line-height: 1.2; }
+	.grid b { min-width: 0; font-weight: inherit; overflow-wrap: anywhere; }
 	.grid .head span { min-height: 26px; color: var(--muted); font-size: 0.72rem; font-weight: 500; }
 	.head span + span { justify-content: center; }
-	@media (max-width: 17em) { /* large text: the name goes above its circles */
+	@media (max-width: 340px) { .grid .head span { font-size: 0.64rem; } } /* 'Sedang' and 'Severe' would touch their neighbours */
+	@media (max-width: 17em) { /* large text: the name goes above its circles, and 'All none' below the title */
+		.none { position: static; margin-top: -12px; }
 		.grid { grid-template-columns: repeat(4, 1fr); }
 		.grid div > :first-child { grid-column: 1 / -1; }
 		.grid .head span { font-size: min(0.72rem, 5.5vw); }

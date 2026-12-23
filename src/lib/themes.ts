@@ -1,4 +1,5 @@
 import type { Mood } from './db.ts';
+import type { Text } from './text.ts';
 
 /** One shape. Colours are looked up where it is drawn: 'bean' is the mood's own colour, 'extra' a second one per theme.
  * Everything is a path, because the month's picture draws the same shapes on a canvas. */
@@ -50,7 +51,7 @@ interface Scenery {
 }
 
 /** A theme is five looks and what is behind the calendar. Its colours are in app.css, under [data-beans]. */
-export const THEMES: Record<'classic' | 'sky' | 'garden', { name: string; looks: Record<Mood, Look>; scenery?: Scenery }> = {
+export const THEMES: Record<'classic' | 'sky' | 'garden', { name: Text; looks: Record<Mood, Look>; scenery?: Scenery }> = {
 	classic: { name: 'Beans', looks: { 5: round, 4: round, 3: round, 2: round, 1: round } },
 	sky: {
 		name: 'Sky',

@@ -108,7 +108,8 @@ src/
   lib/
     db.ts  seed.ts  dates.ts          tables, starting blocks, local dates
     store.svelte.ts                   every day in memory, and the functions that change it
-    settings.svelte.ts                theme, week start, conditions
+    settings.svelte.ts                language, theme, week start, conditions
+    text.ts  text.id.ts               every text in the chosen language; the English text is the key
     install.svelte.ts                 whether and how this browser can install the app
     meds.ts  photos.ts                logging a dose, adding a photo
     goals.ts  exercise.ts             progress of a goal, the list of activities
@@ -130,5 +131,8 @@ src/
 - The Store tab became Journal. An MVP has nothing to sell, and a searchable list of days is more useful.
 - There is one entry per day, as in DailyBean. Mood charts used in care also record the day's extremes, so several check-ins a day can wait.
 - Highs & lows is separate from the bean. One day can be both high and low, and a single bean can't show that.
+- A day shows only the mood, Highs & lows, Sleep, Emotions and the note, plus goals and medications once there are any. The other blocks wait under "Log more", unless the day has something in them. "Always show on a day" in Customize changes that for each block (`isMain()` in `store.svelte.ts`).
+- Sleep asks only for the hours. "Enter bedtime and wake-up" switches to the times, which the chart in Sleep Analysis needs, and the next days then ask for the times too.
+- Highs & lows can have rows with your own names. They have the same four levels, and they show in the calendar, the daily chart, the spreadsheet and the backup.
 - Reminders wait until there is a server, because browsers can't schedule a notification by themselves.
-- The app is in English only.
+- The app is in English and Indonesian. The names of the blocks and icons that come with it are saved in English and shown in the chosen language, and a name you typed stays as it is.

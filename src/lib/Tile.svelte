@@ -15,7 +15,8 @@
 	img { width: 60%; filter: grayscale(1) contrast(1.3) brightness(0.75); opacity: 0.42; }
 	span { font-size: 0.7rem; line-height: 1.15; overflow-wrap: anywhere; }
 	.word { hyphens: auto; }
-	@media (max-width: 340px) { span { margin: 0 -2px; } } /* room for 'thoughts' */
+	@media (max-width: 379px) { span { margin: 0 -2px; } } /* room for 'thoughts' and 'bersyukur' */
+	@media (max-width: 340px) { span { font-size: 0.65rem; letter-spacing: -0.02em; } }
 	.on { color: var(--text); font-weight: 550; }
 	.on i { background: var(--tile-on); box-shadow: inset 0 0 0 1.5px var(--tile-ring); }
 	.on img { filter: none; opacity: 1; }

@@ -2,11 +2,12 @@
 	import type { Snippet } from 'svelte';
 	import { goBack } from '#lib/back.ts';
 	import Glyph from '#lib/Glyph.svelte';
+	import { t } from '#lib/text.ts';
 	let { children, back = false, left, right }: { children: Snippet; back?: boolean; left?: Snippet; right?: Snippet } = $props();
 </script>
 
 <header>
-	<span>{#if back}<button aria-label="Back" onclick={goBack}><Glyph name="left" size={26} /></button>{:else}{@render left?.()}{/if}</span>
+	<span>{#if back}<button aria-label={t('Back')} onclick={goBack}><Glyph name="left" size={26} /></button>{:else}{@render left?.()}{/if}</span>
 	<h1>{@render children()}</h1>
 	<span class="right">{@render right?.()}</span>
 </header>

@@ -1,13 +1,14 @@
 <script lang="ts">
 	import type { Block } from '#lib/db.ts';
 	import { entries, saveEntry } from '#lib/store.svelte.ts';
+	import { t } from '#lib/text.ts';
 	let { block, date }: { block: Block; date: string } = $props();
 </script>
 
 <section class="card">
 	<div class="title"><h2>{block.name}</h2></div>
 	<textarea
-		class="field" rows="3" aria-label={block.name} placeholder="Anything you want to remember?"
+		class="field" rows="3" aria-label={block.name} placeholder={t('Anything you want to remember?')}
 		value={entries.get(date)?.note ?? ''}
 		oninput={(e) => saveEntry(date, (entry) => { entry.note = e.currentTarget.value; })}
 	></textarea>

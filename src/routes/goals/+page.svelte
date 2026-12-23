@@ -5,6 +5,7 @@
 	import Header from '#lib/Header.svelte';
 	import Sheet from '#lib/Sheet.svelte';
 	import { saveGoals, store } from '#lib/store.svelte.ts';
+	import { t } from '#lib/text.ts';
 	import Tile from '#lib/Tile.svelte';
 
 	const taken = $derived(new Set(store.goals.map(({ id }) => id)));
@@ -40,7 +41,7 @@
 </script>
 
 <main>
-	<Header back>Goals</Header>
+	<Header back>{t('Goals')}</Header>
 
 	{#if store.goals.length}
 		<section class="card">
@@ -54,30 +55,30 @@
 			{/each}
 		</section>
 	{:else}
-		<p class="empty">Pick an icon and how often you want to log it. A small goal is a good one.</p>
+		<p class="empty">{t('Pick an icon and how often you want to log it. A small goal is a good one.')}</p>
 	{/if}
-	<button class="soft" onclick={() => edit()}>+ Add goal</button>
+	<button class="soft" onclick={() => edit()}>{t('+ Add goal')}</button>
 </main>
 
-<Sheet bind:open title={!icon ? 'What is your goal about?' : isNew ? 'New goal' : 'Edit goal'}>
+<Sheet bind:open title={t(!icon ? 'What is your goal about?' : isNew ? 'New goal' : 'Edit goal')}>
 	{#if icon}
 		<form onsubmit={save}>
 			<div class="about" tabindex="-1" {@attach (about) => about.focus()}>
 				<img src="/icons/{icon.image}.svg" alt="" />
 				<div><b>{icon.label}</b><small>{often(draft)}</small></div>
 			</div>
-			<div class="times" role="group" aria-label="How many times">
-				<button type="button" aria-label="Fewer" disabled={draft.times === 1} onclick={() => draft.times--}><Glyph name="minus" size={22} /></button>
+			<div class="times" role="group" aria-label={t('How many times')}>
+				<button type="button" aria-label={t('Fewer times')} disabled={draft.times === 1} onclick={() => draft.times--}><Glyph name="minus" size={22} /></button>
 				<output>{draft.times}</output>
-				<button type="button" aria-label="More" disabled={draft.times === MOST[draft.period]} onclick={() => draft.times++}><Glyph name="plus" size={22} /></button>
+				<button type="button" aria-label={t('More times')} disabled={draft.times === MOST[draft.period]} onclick={() => draft.times++}><Glyph name="plus" size={22} /></button>
 			</div>
-			<div class="segments" role="radiogroup" aria-label="Period">
+			<div class="segments" role="radiogroup" aria-label={t('Period')}>
 				{#each ['week', 'month'] as const as period (period)}
-					<label><input class="visually-hidden" type="radio" name="period" checked={draft.period === period} onchange={() => choose(period)} /><b>a {period}</b></label>
+					<label><input class="visually-hidden" type="radio" name="period" checked={draft.period === period} onchange={() => choose(period)} /><b>{t(period === 'week' ? 'a week' : 'a month')}</b></label>
 				{/each}
 			</div>
-			<button class="primary">Save</button>
-			{#if !isNew}<button type="button" class="quiet" onclick={remove}>Delete</button>{/if}
+			<button class="primary">{t('Save')}</button>
+			{#if !isNew}<button type="button" class="quiet" onclick={remove}>{t('Delete')}</button>{/if}
 		</form>
 	{:else}
 		{#each free as block (block.id)}

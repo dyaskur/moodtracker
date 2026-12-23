@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onDestroy } from 'svelte';
 	import Glyph from '#lib/Glyph.svelte';
+	import { t } from '#lib/text.ts';
 	/** Four dots and the digits. `onpin` gets the four digits, and returns what to say if they aren't accepted. */
 	let { title, onpin }: { title: string; onpin: (pin: string) => string | void } = $props();
 
@@ -44,12 +45,12 @@
 <div bind:this={pad} class="pad" role="group" aria-label={title}>
 	<h2 tabindex="-1" {@attach (h2) => h2.focus()}>{title}</h2>
 	{#key wrong}
-		<div class={['dots', { shake: wrong }]} role="img" aria-label="{pin.length} of {LENGTH} digits">{#each { length: LENGTH }, i}<i class={{ on: i < pin.length }}></i>{/each}</div>
+		<div class={['dots', { shake: wrong }]} role="img" aria-label={t('{n} of {total} digits', { n: pin.length, total: LENGTH })}>{#each { length: LENGTH }, i}<i class={{ on: i < pin.length }}></i>{/each}</div>
 	{/key}
 	<p role="status">{message}</p>
 	<div class="keys">
 		{#each ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'] as digit (digit)}<button type="button" onclick={() => press(digit)}>{digit}</button>{/each}
-		<button type="button" class="delete" aria-label="Delete" disabled={!pin} onclick={erase}><Glyph name="left" size={26} /></button>
+		<button type="button" class="delete" aria-label={t('Delete')} disabled={!pin} onclick={erase}><Glyph name="left" size={26} /></button>
 	</div>
 </div>
 

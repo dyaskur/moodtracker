@@ -5,6 +5,7 @@
 	import Sheet from '#lib/Sheet.svelte';
 	import { duration } from '#lib/stats.ts';
 	import { entries, saveEntry } from '#lib/store.svelte.ts';
+	import { named, t } from '#lib/text.ts';
 	import Tile from '#lib/Tile.svelte';
 	let { block, date }: { block: Block; date: string } = $props();
 
@@ -41,23 +42,23 @@
 <section class="card">
 	<div class="title">
 		<h2>{block.name}</h2>
-		{#if list.length > 1}<small>{duration(exerciseMinutes(list))} in total</small>{/if}
-		<button class="plus" aria-label="Add exercise" onclick={() => (picking = true)}><Glyph name="plus" size={24} /></button>
+		{#if list.length > 1}<small>{t('{time} in total', { time: duration(exerciseMinutes(list)) })}</small>{/if}
+		<button class="plus" aria-label={t('Add exercise')} onclick={() => (picking = true)}><Glyph name="plus" size={24} /></button>
 	</div>
 	{#each list as { name, minutes }, i (i)}
 		<div class="med">
 			<img src="/icons/{ACTIVITIES[name] ?? ACTIVITIES.Other}.svg" alt="" />
-			<div><b>{name}</b></div>
+			<div><b>{named(name)}</b></div>
 			<label class="field">
-				<input type="number" inputmode="numeric" min="1" max="1440" aria-label="Minutes of {name}" value={minutes} oninput={(e) => edit(e.currentTarget, i)} onfocus={() => (before = minutes)} onblur={(e) => leave(e.currentTarget, i)} /> min
+				<input type="number" inputmode="numeric" min="1" max="1440" aria-label={t('Minutes of {name}', { name: named(name) })} value={minutes} oninput={(e) => edit(e.currentTarget, i)} onfocus={() => (before = minutes)} onblur={(e) => leave(e.currentTarget, i)} /> {t('min')}
 			</label>
-			<button class="clear" aria-label="Remove {name}" onclick={() => remove(i)}><Glyph name="close" /></button>
+			<button class="clear" aria-label={t('Remove {name}', { name: named(name) })} onclick={() => remove(i)}><Glyph name="close" /></button>
 		</div>
 	{/each}
 </section>
 
-<Sheet bind:open={picking} title="What did you do?">
-	<div class="tiles">{#each Object.entries(ACTIVITIES) as [name, image] (name)}<Tile {image} label={name} on pressed={null} onclick={() => add(name)} />{/each}</div>
+<Sheet bind:open={picking} title={t('What did you do?')}>
+	<div class="tiles">{#each Object.entries(ACTIVITIES) as [name, image] (name)}<Tile {image} label={named(name)} on pressed={null} onclick={() => add(name)} />{/each}</div>
 </Sheet>
 
 <style>

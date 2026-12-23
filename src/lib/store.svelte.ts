@@ -1,13 +1,32 @@
 import { SvelteMap } from 'svelte/reactivity';
 import { toKey } from './dates.ts';
-import { db, type Block, type Entry, type Goal, type Med } from './db.ts';
+import { db, type Block, type Entry, type Goal, type Med, type Scale } from './db.ts';
+import { ANY_HINTS, SCALES } from './levels.ts';
 import { seedBlocks } from './seed.ts';
+import { settings } from './settings.svelte.ts';
+import { named, t } from './text.ts';
 
 /** Every logged day, by date. Screens read this; only the functions below change it. */
 export const entries = new SvelteMap<string, Entry>();
 
-let blocks = $state.raw<Block[]>([]);
+// The blocks and icons that come with the app are saved with their English names and shown in the chosen language. One that the person renamed stays as it was typed.
+const OURS = new Map(seedBlocks.flatMap((block) => [[block.id, block.name], ...block.icons.map(({ id, label }): [string, string] => [id, label])] as [string, string][]));
+const rename = (list: Block[], change: (name: string, ours: string, id: string) => string) => {
+	const to = (id: string, name: string) => change(name, OURS.get(id) ?? '', id);
+	return list.map((block) => ({ ...block, name: to(block.id, block.name), icons: block.icons.map((icon) => ({ ...icon, label: to(icon.id, icon.label) })) }));
+};
+
+let savedBlocks = $state.raw<Block[]>([]);
+const blocks = $derived(rename(savedBlocks, (name, ours) => (name === ours ? named(name) : name)));
 const icons = $derived(new Map(blocks.flatMap((block) => block.icons).map((icon) => [icon.id, icon]))); // hidden ones too: past days use them
+const scales = $derived.by(() => {
+	const rows = blocks.find(({ kind }) => kind === 'scales')?.rows ?? [];
+	const ours = (Object.keys(SCALES) as Scale[]).map((id) => {
+		const name = rows.find((row) => row.id === id)?.name;
+		return { id: id as string, name: name ?? t(SCALES[id].label), colour: id as string, hints: name ? ANY_HINTS : SCALES[id].hints, hidden: !settings.scales.includes(id) };
+	});
+	return [...ours, ...rows.flatMap(({ id, name, colour, hidden = false }) => (colour ? { id, name, colour: colour as string, hints: ANY_HINTS, hidden } : []))];
+});
 let meds = $state.raw<Med[]>([]);
 let goals = $state.raw<Goal[]>([]);
 const liveGoals = $derived(goals.filter(({ id }) => icons.has(id))); // a deleted icon takes its goal along
@@ -17,13 +36,23 @@ const failed = new SvelteMap<string, () => Promise<unknown>>(); // writes that n
 
 export const store = {
 	get blocks() { return blocks; },
+	get savedBlocks() { return savedBlocks; }, // with the English names, for a backup
 	get icons() { return icons; },
+	get scales() { return scales; }, // the rows of Highs & lows, ours and added ones, hidden ones too
 	get meds() { return meds; },
 	get goals() { return liveGoals; },
 	get today() { return today; },
 	get restoring() { return restoring; }, // here or in another window. Restoring.svelte covers the app, because a tap would save an old copy over the restored day
 	get saveFailed() { return failed.size > 0; }
 };
+
+/** Whether every day shows this block. The others wait under 'Log more', so a day starts short. */
+export function isMain({ always, kind, id }: Block) {
+	if (always !== undefined) return always;
+	if (kind === 'goals') return liveGoals.length > 0;
+	if (kind === 'meds') return meds.length > 0;
+	return ['scales', 'sleep', 'emotions', 'note'].includes(id);
+}
 
 /** Adds the special blocks that came with a later version, each after its neighbour in seed.ts. They reach the disk with the next change of the blocks. */
 export function withNew(saved: Block[]) {
@@ -43,7 +72,7 @@ export async function load() {
 	]);
 	entries.clear();
 	for (const entry of e) entries.set(entry.date, entry);
-	blocks = withNew(b);
+	savedBlocks = withNew(b);
 	meds = m;
 	goals = g;
 }
@@ -137,8 +166,10 @@ export function deleteEntry(date: string) {
 
 /** Saves the whole list, in the order given. */
 export function saveBlocks(next: Block[]) {
-	blocks = next.map((block, order) => ({ ...block, order }));
-	return write('blocks', () => db.transaction('rw', db.blocks, () => db.blocks.clear().then(() => db.blocks.bulkAdd(blocks))));
+	const before = new Map(savedBlocks.flatMap((block) => [[block.id, block.name], ...block.icons.map(({ id, label }) => [id, label])] as [string, string][]));
+	// A name that is saved as it is shown was typed by the person, also when it happens to be our translation.
+	savedBlocks = rename(next, (name, ours, id) => (ours && name === named(ours) && name !== before.get(id) ? ours : name)).map((block, order) => ({ ...block, order }));
+	return write('blocks', () => db.transaction('rw', db.blocks, () => db.blocks.clear().then(() => db.blocks.bulkAdd(savedBlocks))));
 }
 
 export function saveMeds(next: Med[]) {
