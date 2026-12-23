@@ -10,7 +10,7 @@ The root layout sends the person to `/welcome` while `settings.welcomed` is fals
 
 - The choices only decide which symptoms are visible. Any number can be picked, or none.
 - "Start" saves the choice, sets `welcomed` and goes to `/?log`, so the question "How was your day?" is already open. With nothing picked, the first mood is saved after two taps.
-- Someone who already has days saved never sees this screen, and opening `/welcome` later goes to the calendar. "Start" would hide symptoms they have chosen themselves.
+- Someone who already has days or medications saved never sees this screen, and opening `/welcome` later goes to the calendar. "Start" would hide symptoms they have chosen themselves. For the same reason it saves nothing if another window was first.
 - The five choices are `src/lib/Conditions.svelte`, because Settings shows them too.
 
 `src/lib/presets.ts`
@@ -93,6 +93,8 @@ The offline tests now start on this screen, so let them tap "Start" before they 
 | Install the app | Added in task 18 |
 
 When the theme changes, the phone's status bar has to follow. Keep `<meta name="theme-color">` equal to the page background with a `MediaQuery` from `svelte/reactivity`. The script in `app.html` sets it too, for the moment before the app has started.
+
+Every change writes all settings at once. So when another window changes them, take over its values (the `storage` event), or the next change here writes the old ones back.
 
 ## Done when
 

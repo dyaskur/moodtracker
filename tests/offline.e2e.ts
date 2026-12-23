@@ -50,3 +50,32 @@ test('a deleted day stays deleted when going back leaves the page', async ({ pag
 	await page.goto('/entry');
 	await expect(page.getByRole('button', { name: 'good', exact: true })).toHaveAttribute('aria-pressed', 'false');
 });
+
+test('changes made in two windows are all kept', async ({ page, context }) => {
+	const other = await context.newPage();
+	await page.goto('/settings');
+	await other.goto('/settings');
+	await page.getByText('Dark', { exact: true }).click();
+	await expect(other.locator('html')).toHaveAttribute('data-theme', 'dark');
+	await other.getByText('Monday', { exact: true }).click();
+
+	const icon = async (window: typeof page, name: string) => {
+		await window.locator('dialog[open]').getByLabel('Name').fill(name);
+		await window.getByRole('button', { name: 'Save' }).click();
+	};
+	await page.goto('/customize');
+	await other.goto('/customize');
+	await page.locator('#new-hobbies').click(); // this sheet stays open while the other window saves
+	await other.locator('#new-hobbies').click();
+	await icon(other, 'padel');
+	await expect(page.getByRole('button', { name: 'padel', includeHidden: true })).toBeAttached();
+	await icon(page, 'chess');
+
+	await page.waitForTimeout(100); // a tap reaches the disk within about 10 ms
+	await page.reload();
+	await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+	await expect(page.getByRole('button', { name: 'padel' })).toBeVisible();
+	await expect(page.getByRole('button', { name: 'chess' })).toBeVisible();
+	await page.goto('/settings');
+	await expect(page.getByRole('radio', { name: 'Monday' })).toBeChecked();
+});

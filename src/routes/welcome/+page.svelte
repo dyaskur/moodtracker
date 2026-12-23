@@ -6,13 +6,16 @@
 	import InstallCard from '#lib/InstallCard.svelte';
 	import { startWith } from '#lib/presets.ts';
 	import { settings } from '#lib/settings.svelte.ts';
+	import { entries } from '#lib/store.svelte.ts';
 
 	let picked = $state<string[]>([]);
 
 	async function start() {
-		settings.conditions = picked;
-		settings.welcomed = true;
-		await startWith(picked);
+		if (!settings.welcomed && !entries.size) { // or another window was first, and this would undo its choices
+			settings.conditions = picked;
+			settings.welcomed = true;
+			await startWith(picked);
+		}
 		goto('/?log', { replace: true });
 	}
 </script>

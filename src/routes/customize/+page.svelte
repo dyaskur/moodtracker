@@ -1,9 +1,10 @@
 <script lang="ts">
+	import { tick } from 'svelte';
 	import { flip } from 'svelte/animate';
 	import { fromAction } from 'svelte/attachments';
 	import { prefersReducedMotion } from 'svelte/motion';
 	import { SvelteSet } from 'svelte/reactivity';
-	import { dndzone, dragHandle, dragHandleZone, SOURCES } from 'svelte-dnd-action';
+	import { dndzone, dragHandle, dragHandleZone, SOURCES, TRIGGERS } from 'svelte-dnd-action';
 	import { newId, type Block, type Icon, type Scale } from '#lib/db.ts';
 	import Glyph from '#lib/Glyph.svelte';
 	import Header from '#lib/Header.svelte';
@@ -23,14 +24,29 @@
 	// On touch, the library also sends a click of its own before the real one, which would then close the sheet that just opened.
 	const flipDurationMs = $derived(prefersReducedMotion.current ? 0 : 150);
 	let draggedBlocks = $state.raw<Block[]>();
+	let lastOrder: string[] | undefined; // as last shown during the drag: above the first card is outside the list, where the library puts the block back
 	const inUse = $derived(draggedBlocks ?? store.blocks.filter((b) => !b.hidden));
 	const hidden = $derived(store.blocks.filter((b) => b.hidden));
 
 	let draggedIcons = $state.raw<{ block: string; icons: Icon[] }>();
 	const iconsOf = (b: Block) => (draggedIcons?.block === b.id ? draggedIcons.icons : b.icons.filter((i) => !i.hidden));
 
-	const change = (id: string, fields: Partial<Block>) => saveBlocks(store.blocks.map((b) => (b.id === id ? { ...b, ...fields } : b)));
-	const changeIcon = (b: Block, id: string, fields: Partial<Icon>) => change(b.id, { icons: b.icons.map((i) => (i.id === id ? { ...i, ...fields } : i)) });
+	/** The list as it is now, in the order of `moved`. Another window may have changed it during the drag. What isn't in `moved`, such as hidden ones, goes last. */
+	function inOrder<Item extends { id: string }>(list: Item[], moved: string[]) {
+		const place = ({ id }: Item) => (moved.includes(id) ? moved.indexOf(id) : moved.length);
+		return list.toSorted((a, b) => place(a) - place(b));
+	}
+	/** After a move or a hidden icon nothing has the focus, and the next Tab would start at the top of the page. */
+	const refocus = (moved?: HTMLElement | null) => { if (document.activeElement === document.body) moved?.focus(); };
+
+	/** Closes the sheet of an icon that is gone. With the keyboard (a click without a count), the focus goes to 'New icon' in the same block. */
+	function leave(event: MouseEvent) {
+		drawing = false;
+		if (!event.detail) tick().then(() => refocus(document.getElementById(`new-${block.id}`)));
+	}
+
+	const change = (id: string, fields: Partial<Block> | ((b: Block) => Partial<Block>)) => saveBlocks(store.blocks.map((b) => (b.id === id ? { ...b, ...(typeof fields === 'function' ? fields(b) : fields) } : b)));
+	const changeIcon = (b: Block, id: string, fields: Partial<Icon>) => change(b.id, ({ icons }) => ({ icons: icons.map((i) => (i.id === id ? { ...i, ...fields } : i)) }));
 
 	// What the sheets are about. Without an id it is a new one.
 	let block = $state.raw(store.blocks[0]);
@@ -65,13 +81,16 @@
 		event.preventDefault();
 		const fields = { label: icon.label.trim(), image: icon.image };
 		if (icon.id) changeIcon(block, icon.id, fields);
-		else change(block.id, { icons: [...block.icons, { id: newId(), ...fields }] });
+		else change(block.id, (b) => ({ icons: [...b.icons, { id: newId(), ...fields }] }));
 		drawing = false;
 	}
 
 	const scales = Object.keys(SCALES) as Scale[];
 	const toggle = (scale: Scale) => { settings.scales = scales.filter((s) => (s === scale) !== settings.scales.includes(s)); };
 </script>
+
+<!-- The library doesn't listen for a touch that the phone cancels, for a call for example, and the card would stay in the air. -->
+<svelte:window ontouchcancel={() => { if (draggedBlocks || draggedIcons) dispatchEvent(new Event('touchend')); }} />
 
 <main>
 	<Header back>Customize</Header>
@@ -85,8 +104,17 @@
 		<div
 			aria-label="Blocks"
 			{@attach fromAction(dragHandleZone, () => ({ items: inUse, type: 'blocks', flipDurationMs, dropTargetStyle: {}, useCursorForDetection: true }))}
-			onconsider={(e) => { if (e.detail.info.source === SOURCES.POINTER) draggedBlocks = e.detail.items; }}
-			onfinalize={(e) => { saveBlocks([...e.detail.items, ...hidden]); draggedBlocks = undefined; }}
+			onconsider={(e) => {
+				const { source, trigger, id } = e.detail.info;
+				if (source === SOURCES.POINTER) draggedBlocks = e.detail.items;
+				else if (trigger === TRIGGERS.DRAG_STOPPED) refocus(e.currentTarget.children[inUse.findIndex((b) => b.id === id)]?.querySelector<HTMLElement>('.grab'));
+				if (trigger === TRIGGERS.DRAGGED_OVER_INDEX) lastOrder = e.detail.items.map((b) => b.id);
+			}}
+			onfinalize={(e) => {
+				const shown = e.detail.info.trigger === TRIGGERS.DROPPED_OUTSIDE_OF_ANY && lastOrder;
+				saveBlocks(inOrder(store.blocks, shown || e.detail.items.map((b) => b.id)));
+				draggedBlocks = lastOrder = undefined;
+			}}
 		>
 			{#each inUse as b (b.id)}
 				{const icons = $derived(iconsOf(b))}
@@ -106,14 +134,18 @@
 								class="zone" aria-label="Icons of {b.name}"
 								{@attach fromAction(dndzone, () => ({ items: icons, type: b.id, flipDurationMs, dropTargetStyle: {}, delayTouchStart: 250 }))}
 								onclickcapture={(e) => { if (!e.isTrusted) e.stopPropagation(); }}
-								onconsider={(e) => { if (e.detail.info.source === SOURCES.POINTER) draggedIcons = { block: b.id, icons: e.detail.items }; }}
-								onfinalize={(e) => { change(b.id, { icons: [...e.detail.items, ...b.icons.filter((i) => i.hidden)] }); draggedIcons = undefined; }}
+								onconsider={(e) => {
+									const { source, trigger, id } = e.detail.info;
+									if (source === SOURCES.POINTER) draggedIcons = { block: b.id, icons: e.detail.items };
+									else if (trigger === TRIGGERS.DRAG_STOPPED) refocus(e.currentTarget.children[icons.findIndex((i) => i.id === id)] as HTMLElement);
+								}}
+								onfinalize={(e) => { const moved = e.detail.items.map((i) => i.id); change(b.id, (now) => ({ icons: inOrder(now.icons, moved) })); draggedIcons = undefined; }}
 							>
 								{#each icons as i (i.id)}
 									<div aria-label={i.label} animate:flip={{ duration: flipDurationMs }}><Tile image={i.image} label={i.label} on pressed={null} onclick={() => openIcon(b, i)} /></div>
 								{/each}
 							</div>
-							<button class="new" onclick={() => openIcon(b)}><i><Glyph name="plus" size={24} /></i>New icon</button>
+							<button class="new" id="new-{b.id}" onclick={() => openIcon(b)}><i><Glyph name="plus" size={24} /></i>New icon</button>
 						</div>
 					{/if}
 				</div>
@@ -154,7 +186,7 @@
 		{/each}
 	{/if}
 	<button class="soft" onclick={() => { change(block.id, { hidden: true }); menu = false; }}>Hide</button>
-	{#if block.kind === 'icons' && block.id !== 'symptoms' && !block.icons.some((i) => used.has(i.id))}
+	{#if block.kind === 'icons' && block.id !== 'symptoms' && !store.blocks.find((b) => b.id === block.id)?.icons.some((i) => used.has(i.id))}
 		<button class="quiet" onclick={() => { saveBlocks(store.blocks.filter((b) => b.id !== block.id)); menu = false; }}>Delete</button>
 	{:else}
 		<p class="note">Days that use it keep it.</p>
@@ -185,9 +217,9 @@
 		<button class="primary">Save</button>
 		{#if icon.id}
 			<div class="actions">
-				<button type="button" class="quiet" onclick={() => { changeIcon(block, icon.id, { hidden: true }); drawing = false; }}>Hide</button>
+				<button type="button" class="quiet" onclick={(e) => { changeIcon(block, icon.id, { hidden: true }); leave(e); }}>Hide</button>
 				{#if !used.has(icon.id)}
-					<button type="button" class="quiet" onclick={() => { change(block.id, { icons: block.icons.filter((i) => i.id !== icon.id) }); drawing = false; }}>Delete</button>
+					<button type="button" class="quiet" onclick={(e) => { change(block.id, (b) => ({ icons: b.icons.filter((i) => i.id !== icon.id) })); leave(e); }}>Delete</button>
 				{/if}
 			</div>
 		{/if}
@@ -219,6 +251,7 @@
 	.new { display: grid; grid-area: calc(round(down, var(--count) / var(--columns), 1) + 1) / calc(mod(var(--count), var(--columns)) + 1); justify-items: center; align-content: start; gap: 5px; padding: 0; border: 0; background: none; color: var(--accent-text); font-size: 0.7rem; font-weight: 600; line-height: 1.15; }
 	.new i { display: grid; place-items: center; width: min(50px, 100%); aspect-ratio: 1; border-radius: 50%; background: var(--soft); }
 
+	.card > .med div { min-width: 0; overflow-wrap: anywhere; }
 	.card > .med b { font-size: 0.97rem; }
 	.card > .med + .med { border-top: 1px solid var(--line); }
 	.card > .med { padding: 8px 0; }

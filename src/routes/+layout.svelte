@@ -12,7 +12,7 @@
 	/** A new person first sees /welcome, and nobody else does: its button would hide symptoms they have chosen. */
 	async function start() {
 		await load();
-		if (entries.size) settings.welcomed = true;
+		if (entries.size || store.meds.length) settings.welcomed = true;
 		const welcome = page.url.pathname === '/welcome';
 		if (settings.welcomed === welcome) await goto(welcome ? '/' : '/welcome', { replace: true });
 	}

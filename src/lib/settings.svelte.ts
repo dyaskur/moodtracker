@@ -11,6 +11,9 @@ const defaults = {
 
 export const settings: typeof defaults = $state({ ...defaults, ...JSON.parse(localStorage.getItem('settings') ?? '{}') });
 
+// Another window changed them. Without this, the next change here would write the old ones back.
+addEventListener('storage', (e) => { if (e.key === 'settings' && e.newValue) Object.assign(settings, JSON.parse(e.newValue)); });
+
 $effect.root(() => {
 	$effect(() => localStorage.setItem('settings', JSON.stringify(settings)));
 });

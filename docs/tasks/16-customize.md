@@ -20,7 +20,7 @@ In Use lists the visible blocks in order. Each card has a grab bar for moving it
 
 Hidden lists hidden blocks with a "Show" button, and hidden icons grouped by block. Tapping one brings it back. A hidden block names its icons, so it is clear what "Other" holds.
 
-Hiding never takes anything off a day. The entry page still shows a hidden block, icon or scale on a day that uses it, so it can be read, changed or taken off there. An icon block without icons links back to this page.
+Hiding never takes anything off a day. The entry page still shows a hidden block, icon or scale on a day that uses it, so it can be read, changed or taken off there. Once taken off, it stays in place until the day is opened again. If it vanished at once, the second tap of a double tap would land on its neighbour and change another answer. An icon block without icons links back to this page.
 
 "Delete" appears only for an icon, or a block of icons, that no day has ever used. Highs & lows, Sleep, Medications, the note and the photos can only be hidden, because "New block" couldn't bring them back, and so can Symptoms, which the daily chart and task 17 look up. Whatever a day has used can also only be hidden, because past days still need its name and picture. New ids come from `newId()` in `db.ts`, because `crypto.randomUUID()` is missing over plain http.
 
@@ -55,15 +55,19 @@ declare module 'svelte/elements' {
 
 	// While a finger drags, the library needs its own list with a placeholder in it. Save once, on release.
 	// The keyboard saves after each step instead, and ends with a 'consider' event that must not bring this list back.
+	// Only the order is taken from it: another window may have changed the blocks during the drag.
 	let draggedBlocks = $state.raw<Block[]>();
 	const inUse = $derived(draggedBlocks ?? store.blocks.filter((b) => !b.hidden));
-	const hidden = $derived(store.blocks.filter((b) => b.hidden));
+	function inOrder<Item extends { id: string }>(list: Item[], moved: string[]) {
+		const place = ({ id }: Item) => (moved.includes(id) ? moved.indexOf(id) : moved.length); // hidden ones go last
+		return list.toSorted((a, b) => place(a) - place(b));
+	}
 
 	let draggedIcons = $state.raw<{ block: string; icons: Icon[] }>();
 	const iconsOf = (b: Block) => (draggedIcons?.block === b.id ? draggedIcons.icons : b.icons.filter((i) => !i.hidden));
 
-	function saveIcons(block: Block, icons: Icon[]) {
-		saveBlocks(store.blocks.map((b) => (b.id === block.id ? { ...b, icons: [...icons, ...b.icons.filter((i) => i.hidden)] } : b)));
+	function saveIcons(block: Block, moved: string[]) {
+		saveBlocks(store.blocks.map((b) => (b.id === block.id ? { ...b, icons: inOrder(b.icons, moved) } : b)));
 		draggedIcons = undefined;
 	}
 </script>
@@ -71,7 +75,7 @@ declare module 'svelte/elements' {
 <div
 	{@attach fromAction(dragHandleZone, () => ({ items: inUse, type: 'blocks', flipDurationMs: 150, dropTargetStyle: {}, useCursorForDetection: true }))}
 	onconsider={(e) => { if (e.detail.info.source === SOURCES.POINTER) draggedBlocks = e.detail.items; }}
-	onfinalize={(e) => { saveBlocks([...e.detail.items, ...hidden]); draggedBlocks = undefined; }}
+	onfinalize={(e) => { saveBlocks(inOrder(store.blocks, e.detail.items.map((b) => b.id))); draggedBlocks = undefined; }}
 >
 	{#each inUse as block (block.id)}
 		<div class="card">
@@ -82,7 +86,7 @@ declare module 'svelte/elements' {
 				{@attach fromAction(dndzone, () => ({ items: iconsOf(block), type: block.id, flipDurationMs: 150, dropTargetStyle: {}, delayTouchStart: 250 }))}
 				onclickcapture={(e) => { if (!e.isTrusted) e.stopPropagation(); }}
 				onconsider={(e) => { if (e.detail.info.source === SOURCES.POINTER) draggedIcons = { block: block.id, icons: e.detail.items }; }}
-				onfinalize={(e) => saveIcons(block, e.detail.items)}
+				onfinalize={(e) => saveIcons(block, e.detail.items.map((i) => i.id))}
 			>
 				{#each iconsOf(block) as icon (icon.id)}<div><Tile image={icon.image} label={icon.label} on /></div>{/each}
 			</div>
@@ -92,6 +96,14 @@ declare module 'svelte/elements' {
 ```
 
 Keep the "New icon" tile outside the drag area. The library expects that area to hold only its own items. To still show it right after the last icon, both share one grid: the drag area is a subgrid over all rows, and the tile lies on its first free cell.
+
+Three more things the library leaves to the page:
+
+- A block dropped above the first card is outside the list, and the library puts it back where it was. The page remembers the order it showed last and saves that.
+- After a move with the keyboard nothing has the focus. The page gives it back to the block's grab bar or the icon.
+- It doesn't listen for `touchcancel`, which a phone sends when a call comes in, and the card would stay in the air. The page passes it on as `touchend`.
+
+The sheets change the block as it is in `store.blocks` at that moment, and not the copy they opened with. Otherwise a sheet left open in one window undoes what another window saved.
 
 The page adds `animate:flip` to both lists, so the others slide out of the way. With "reduce motion" on, they jump.
 
