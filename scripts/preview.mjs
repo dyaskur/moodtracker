@@ -88,6 +88,7 @@ await Promise.all(Object.entries(SIZES).map(async ([size, options]) => {
 	for (const [screen, path] of Object.entries(SCREENS)) {
 		where = `${screen}, ${size}`;
 		await page.goto(site + path, { waitUntil: 'networkidle' });
+		await page.addStyleTag({ content: 'body { font-family: Roboto, system-ui }' }); // as on Android; the font of GitHub's machines is wider and breaks labels
 		// The host answers a missing file with the calendar page, so a broken picture gives no other sign.
 		for (const src of await page.evaluate(() => [...document.images].filter((image) => !image.naturalWidth).map((image) => image.src))) errors.push(`${where}: no picture at ${src}`);
 		// The window grows to the page, because in a picture of a longer page the Done button would cover the middle.
@@ -133,8 +134,8 @@ writeFileSync('shots/comment.md', [
 	'',
 	[
 		errors.length ? `❌ ${errors.length} errors` : `✅ ${Object.keys(SCREENS).length} screens in ${Object.keys(SIZES).length} sizes, no errors`,
-		`📦 ${kb(bytes)} to download${growth ? ` (${growth > 0 ? '+' : '−'}${kb(Math.abs(growth))})` : ''}`
-	].filter(Boolean).join(' · '),
+		`📦 ${kb(bytes)} to download${Math.abs(growth) >= 100 ? ` (${growth > 0 ? '+' : '−'}${kb(Math.abs(growth))})` : ''}`
+	].join(' · '),
 	'',
 	...(errors.length ? ['```', ...errors.slice(0, 20), '```', ''] : []),
 	...(!hasMain ? ['Nothing to compare with yet: `main` has no screenshots.', '']
