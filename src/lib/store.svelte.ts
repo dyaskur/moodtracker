@@ -1,6 +1,7 @@
 import { SvelteMap } from 'svelte/reactivity';
 import { toKey } from './dates.ts';
-import { db, type Block, type Entry, type Med } from './db.ts';
+import { db, type Block, type Entry, type Goal, type Med } from './db.ts';
+import { seedBlocks } from './seed.ts';
 
 /** Every logged day, by date. Screens read this; only the functions below change it. */
 export const entries = new SvelteMap<string, Entry>();
@@ -8,6 +9,8 @@ export const entries = new SvelteMap<string, Entry>();
 let blocks = $state.raw<Block[]>([]);
 const icons = $derived(new Map(blocks.flatMap((block) => block.icons).map((icon) => [icon.id, icon]))); // hidden ones too: past days use them
 let meds = $state.raw<Med[]>([]);
+let goals = $state.raw<Goal[]>([]);
+const liveGoals = $derived(goals.filter(({ id }) => icons.has(id))); // a deleted icon takes its goal along
 let today = $state(toKey(new Date()));
 const failed = new SvelteMap<string, () => Promise<unknown>>(); // writes that never reached the disk, by what they save
 
@@ -15,21 +18,32 @@ export const store = {
 	get blocks() { return blocks; },
 	get icons() { return icons; },
 	get meds() { return meds; },
+	get goals() { return liveGoals; },
 	get today() { return today; },
 	get saveFailed() { return failed.size > 0; }
 };
 
+/** Adds the special blocks that came with a later version, each after its neighbour in seed.ts. They reach the disk with the next change of the blocks. */
+function withNew(saved: Block[]) {
+	const list = [...saved];
+	for (const [i, block] of seedBlocks.entries())
+		if (block.kind !== 'icons' && !list.some(({ id }) => id === block.id)) list.splice(list.findIndex(({ id }) => id === seedBlocks[i - 1]?.id) + 1, 0, block);
+	return list;
+}
+
 /** Call once, from the root layout, and wait for it before showing any page. */
 export async function load() {
-	const [e, b, m] = await Promise.all([
+	const [e, b, m, g] = await Promise.all([
 		db.entries.toArray(),
 		db.blocks.orderBy('order').toArray(),
-		db.meds.orderBy('order').toArray()
+		db.meds.orderBy('order').toArray(),
+		db.goals.orderBy('order').toArray()
 	]);
 	entries.clear();
 	for (const entry of e) entries.set(entry.date, entry);
-	blocks = b;
+	blocks = withNew(b);
 	meds = m;
+	goals = g;
 }
 
 /** Call when the app comes back to the front, and every minute: a phone left open overnight must move to the new day. */
@@ -81,6 +95,10 @@ export function saveEntry(date: string, change: (entry: Entry) => void, photo?: 
 	return write(photo.id, () => db.transaction('rw', db.entries, db.photos, () => Promise.all([save(), photo.save()])));
 }
 
+export const toggleIcon = (date: string, id: string) => saveEntry(date, (e) => {
+	e.icons = e.icons.includes(id) ? e.icons.filter((i) => i !== id) : [...e.icons, id];
+});
+
 /** When a day was last deleted. A photo picked before that must not bring the day back. */
 export const deletedAt = new Map<string, number>();
 
@@ -103,4 +121,9 @@ export function saveBlocks(next: Block[]) {
 export function saveMeds(next: Med[]) {
 	meds = next.map((med, order) => ({ ...med, order }));
 	return write('meds', () => db.transaction('rw', db.meds, () => db.meds.clear().then(() => db.meds.bulkAdd(meds))));
+}
+
+export function saveGoals(next: Goal[]) {
+	goals = next.map((goal, order) => ({ ...goal, order }));
+	return write('goals', () => db.transaction('rw', db.goals, () => db.goals.clear().then(() => db.goals.bulkAdd(goals))));
 }

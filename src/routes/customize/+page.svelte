@@ -188,7 +188,7 @@
 	<button class="soft" onclick={() => { change(block.id, { hidden: true }); menu = false; }}>Hide</button>
 	{#if block.kind === 'icons' && block.id !== 'symptoms' && !store.blocks.find((b) => b.id === block.id)?.icons.some((i) => used.has(i.id))}
 		<button class="quiet" onclick={() => { saveBlocks(store.blocks.filter((b) => b.id !== block.id)); menu = false; }}>Delete</button>
-	{:else}
+	{:else if block.kind !== 'goals'}
 		<p class="note">Days that use it keep it.</p>
 	{/if}
 </Sheet>

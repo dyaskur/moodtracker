@@ -23,6 +23,7 @@
 <section class="card">
 	<a href="/customize">Customize blocks <span><Glyph name="right" size={18} /></span></a>
 	<a href="/medications">Medications <span>{store.meds.filter((m) => !m.until).length || ''}<Glyph name="right" size={18} /></span></a>
+	<a href="/goals">Goals <span>{store.goals.length || ''}<Glyph name="right" size={18} /></span></a>
 	<button onclick={() => (tracking = true)}>What I track <span>{settings.conditions.join(', ')}<Glyph name="right" size={18} /></span></button>
 </section>
 

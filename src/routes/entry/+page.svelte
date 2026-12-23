@@ -5,6 +5,7 @@
 	import { page } from '$app/state';
 	import { goBack } from '#lib/back.ts';
 	import Bean from '#lib/Bean.svelte';
+	import Goals from '#lib/blocks/Goals.svelte';
 	import Icons from '#lib/blocks/Icons.svelte';
 	import Meds from '#lib/blocks/Meds.svelte';
 	import Note from '#lib/blocks/Note.svelte';
@@ -25,7 +26,7 @@
 
 	/** Whether the day has something in this block. */
 	function uses({ kind, icons }: Block) {
-		if (!entry) return false;
+		if (!entry || kind === 'goals') return false;
 		if (kind === 'icons') return icons.some(({ id }) => entry.icons.includes(id));
 		if (kind === 'scales') return Object.keys(entry.scales).length > 0;
 		return kind === 'note' || kind === 'photos' ? entry[kind].length > 0 : !!entry[kind];
@@ -76,7 +77,8 @@
 
 	{#key date}
 		{#each blocks as block (block.id)}
-			{#if block.kind === 'scales'}<Scales {block} {date} />
+			{#if block.kind === 'goals'}<Goals {block} {date} />
+			{:else if block.kind === 'scales'}<Scales {block} {date} />
 			{:else if block.kind === 'sleep'}<Sleep {block} {date} />
 			{:else if block.kind === 'meds'}<Meds {block} {date} />
 			{:else if block.kind === 'icons'}<Icons {block} {date} />

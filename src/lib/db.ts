@@ -28,7 +28,7 @@ export interface Icon {
 export interface Block {
 	id: string;
 	name: string;
-	kind: 'scales' | 'sleep' | 'meds' | 'icons' | 'note' | 'photos';
+	kind: 'goals' | 'scales' | 'sleep' | 'meds' | 'icons' | 'note' | 'photos';
 	order: number;
 	hidden?: boolean;
 	collapsed?: boolean;
@@ -46,6 +46,13 @@ export interface Med {
 	order: number;
 }
 
+export interface Goal {
+	id: string; // of the icon to log, so an icon has one goal
+	times: number;
+	period: 'week' | 'month';
+	order: number;
+}
+
 /** For new medications and photos. crypto.randomUUID() doesn't exist when a phone opens the app over plain http on the same Wi-Fi. */
 export const newId = () => crypto.getRandomValues(new Uint32Array(4)).join('-');
 
@@ -53,8 +60,10 @@ export const db = new Dexie('moodtracker') as Dexie & {
 	entries: EntityTable<Entry, 'date'>;
 	blocks: EntityTable<Block, 'id'>;
 	meds: EntityTable<Med, 'id'>;
+	goals: EntityTable<Goal, 'id'>;
 	photos: EntityTable<{ id: string; jpeg: ArrayBuffer }, 'id'>; // not a Blob: Safari can't store one in a private window
 };
 
 db.version(1).stores({ entries: 'date', blocks: 'id, order', meds: 'id, order', photos: 'id' });
+db.version(2).stores({ goals: 'id, order' });
 db.on('populate', (tx) => tx.table('blocks').bulkAdd(seedBlocks));

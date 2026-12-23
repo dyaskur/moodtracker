@@ -49,6 +49,11 @@
 	--anxious-3: #6d50b4;
 	--level-0: light-dark(#c6cac1, #8c9189); /* 'none', once chosen */
 
+	/* A reached goal */
+	--gold: light-dark(#f2c14b, #d9a93a);
+	--gold-soft: light-dark(#fdf2d3, #4b4126);
+	--gold-text: light-dark(#855d00, #f5cf6b);
+
 	/* Sleep bars */
 	--sleep: light-dark(#9cc7a6, #5e9a6c);
 	--sleep-short: #f5b23d;
