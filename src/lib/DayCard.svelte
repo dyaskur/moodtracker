@@ -4,6 +4,7 @@
 	import { MOODS, type Entry } from '#lib/db.ts';
 	import { exerciseMinutes, stepCount } from '#lib/exercise.ts';
 	import { LEVELS } from '#lib/levels.ts';
+	import { plain } from '#lib/markdown.ts';
 	import { doses } from '#lib/meds.ts';
 	import Photo from '#lib/Photo.svelte';
 	import { duration, sleepMinutes } from '#lib/stats.ts';
@@ -48,7 +49,9 @@
 				{#if icons.length > 10}<span>+{icons.length - 10}</span>{/if}
 			</div>
 		{/if}
-		{#if entry.note.trim()}<p>{entry.note}</p>{/if}
+		{#if entry.title?.trim()}<h3>{entry.title}</h3>{/if}
+		{#if entry.note.trim()}<p>{plain(entry.note)}</p>{/if}
+		{#if entry.tags}<small>{entry.tags.map((tag) => `#${tag}`).join('  ')}</small>{/if}
 		{#if entry.photos.length}<div class="photo"><Photo id={entry.photos[0]} /></div>{/if}
 	</div>
 </a>
@@ -64,6 +67,8 @@
 	.chips span { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px 3px 7px; border-radius: 99px; background: var(--tile); font-size: 0.75rem; }
 	img { width: 34px; height: 34px; padding: 7px; border-radius: 50%; background: var(--tile-on); }
 	.icons span { color: var(--muted); font-size: 0.8rem; }
+	h3 { margin: 0 0 -5px; font-size: 0.94rem; font-weight: 650; overflow-wrap: anywhere; }
+	small { color: var(--accent-text); font-size: 0.78rem; font-weight: 550; white-space: pre-wrap; overflow-wrap: anywhere; }
 	.photo { height: 130px; border-radius: 12px; background: var(--tile); }
 	p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; line-clamp: 4; margin: 0; overflow: hidden; font-size: 0.9rem; line-height: 1.45; white-space: pre-line; overflow-wrap: anywhere; }
 </style>

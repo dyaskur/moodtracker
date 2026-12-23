@@ -10,6 +10,7 @@ const defaults = {
 	conditions: [] as string[],
 	scales: ['elevated', 'depressed', 'irritable', 'anxious'] as Scale[], // which of our rows Highs & lows shows
 	sleepTimes: false, // whether a new day asks when the person slept, instead of how long
+	noteFont: 'sans' as 'sans' | 'serif', // of the note on the day page
 	fortune: '', // the day a fortune cookie was last opened
 	backedUp: '', // the day of the last backup
 	pin: '', // four digits; empty = no lock

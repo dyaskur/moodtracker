@@ -6,7 +6,7 @@ import { seedBlocks } from './seed.ts';
 
 test('one row per day, where empty means not logged and 0 is an answer', () => {
 	const days: Entry[] = [
-		{ date: '2026-12-02', scales: { energy: 2 }, sleep: [{ minutes: 450 }], icons: [], note: '- slept, "badly"\nagain', photos: [], updatedAt: 0 },
+		{ date: '2026-12-02', scales: { energy: 2 }, sleep: [{ minutes: 450 }], icons: [], title: 'Bad, really', tags: ['night', 'work'], note: '- slept, "badly"\nagain', photos: [], updatedAt: 0 },
 		{
 			date: '2026-12-01', mood: 4, scales: { elevated: 0, anxious: 3 }, sleep: [{ start: '23:30', end: '06:15' }], steps: 0, exercise: [{ name: 'Yoga', minutes: 30 }, { name: 'Walking', minutes: 15 }],
 			meds: { a: { dose: '', taken: 2, of: 3 }, b: { dose: '', taken: 1, of: 0 } }, icons: ['weather.sunny', 'symptoms.brain-fog', 'symptoms.crying'], note: '', photos: [], updatedAt: 0
@@ -14,9 +14,9 @@ test('one row per day, where empty means not logged and 0 is an answer', () => {
 	];
 	const scales = [{ id: 'elevated', name: 'Elevated' }, { id: 'anxious', name: 'Anxious' }, { id: 'energy', name: 'Energy, mine' }];
 	expect(toCsv(days, seedBlocks, scales).slice(1).split('\r\n')).toEqual([
-		'Date,Mood (1-5),Elevated (0-3),Anxious (0-3),"Energy, mine (0-3)",Hours of sleep,Doses taken,Doses planned,Doses as needed,Exercise (min),Steps,Symptoms,Other icons,Note',
-		'2026-12-01,4,0,3,,6.75,2,3,1,45,0,crying; brain fog,sunny,',
-		'2026-12-02,,,,2,7.5,,,,,,,,"\'- slept, ""badly""\nagain"',
+		'Date,Mood (1-5),Elevated (0-3),Anxious (0-3),"Energy, mine (0-3)",Hours of sleep,Doses taken,Doses planned,Doses as needed,Exercise (min),Steps,Symptoms,Other icons,Title,Note,Tags',
+		'2026-12-01,4,0,3,,6.75,2,3,1,45,0,crying; brain fog,sunny,,,',
+		'2026-12-02,,,,2,7.5,,,,,,,,"Bad, really","\'- slept, ""badly""\nagain",night; work',
 		''
 	]);
 });

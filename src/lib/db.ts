@@ -19,7 +19,9 @@ export interface Entry {
 	exercise?: { name: string; minutes: number }[]; // never empty
 	steps?: number; // 0 is a value; missing = not logged
 	icons: string[]; // icon ids
+	title?: string; // of the note; never empty
 	note: string;
+	tags?: string[]; // without the #; never empty
 	photos: string[]; // photo ids
 	updatedAt: number;
 }

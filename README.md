@@ -14,7 +14,7 @@ A mood tracker and journal for people who live with bipolar disorder, depression
 - **Spot patterns.** One chart puts mood swings, sleep, medications and symptoms under each other, so you can see what came before a bad week.
 - **Remember your medications.** Every dose is one tap, and the report shows the days when some were missed.
 - **Prepare for an appointment.** Print the monthly report or save it as PDF, or export the days as a spreadsheet, instead of telling the past month from memory.
-- **Keep a journal.** Add a note and up to three photos to a day, and find it again by searching.
+- **Keep a journal.** Add a note with a title and tags, and up to three photos, and find the day again by searching. Six questions help when you don't know where to start.
 
 ## What you can do
 
@@ -24,6 +24,7 @@ A mood tracker and journal for people who live with bipolar disorder, depression
 - Record how long you slept, or when, and your medications, exercise and steps
 - Start with a short page: what you use less waits under "Log more"
 - Set goals, such as a walk three times a week
+- Write the note in a sans or serif font, use simple Markdown such as `**bold**` and `- lists`, and preview the result
 
 **Look back**
 

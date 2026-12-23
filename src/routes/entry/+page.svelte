@@ -33,7 +33,8 @@
 		if (!entry || kind === 'goals') return false;
 		if (kind === 'icons') return icons.some(({ id }) => entry.icons.includes(id));
 		if (kind === 'scales') return Object.keys(entry.scales).length > 0;
-		return kind === 'note' || kind === 'photos' ? entry[kind].length > 0 : entry[kind] !== undefined;
+		if (kind === 'note') return !!(entry.note || entry.title || entry.tags);
+		return kind === 'photos' ? entry.photos.length > 0 : entry[kind] !== undefined;
 	}
 	// A block that was hidden later still shows on days that use it. One the day had when it opened stays, so emptying a note doesn't take its field away.
 	const before = $derived.by(() => {

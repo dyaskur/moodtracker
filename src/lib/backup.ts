@@ -92,7 +92,9 @@ const valid = shape({
 		exercise: maybe(list(shape({ name: text, minutes: whole(1, 1440) }), 1)),
 		steps: maybe(whole(0, 999_999)),
 		icons: list(text),
+		title: maybe(text),
 		note: text,
+		tags: maybe(list(text, 1)),
 		photos: list(text, 0, MAX_PHOTOS),
 		updatedAt: whole(0, Number.MAX_SAFE_INTEGER)
 	})),
