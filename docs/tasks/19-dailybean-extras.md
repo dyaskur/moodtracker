@@ -29,3 +29,10 @@ A theme is five looks and something behind the calendar, as in [dailybean-themes
 - The faces are the same in every theme, and each look has an outline of its own. So a mood can be told without its colour.
 - The colours are in `app.css` under `[data-beans]`, and the root element carries the chosen name. The charts use the same `--mood` variables, so they follow the theme. The dots for medications are now `--accent`, because "taken" has nothing to do with a mood.
 - To add a theme, add it to `THEMES` and give it colours and a `--notch`, the colour of its ground.
+
+## 3 More report cards
+
+- Sleep Analysis is in the monthly report. Every day is a column from 6 PM the evening before to 6 PM, so a night is one piece, and naps stand below it. Above the chart are the usual bedtime, the usual wake-up time and the average length.
+- The usual times are averages on a circle, or 23:00 and 01:00 would give noon. The night is the longest period of a day, so a nap doesn't count as a bedtime.
+- Bars are orange under 6 hours, as in the daily chart, green from 6 to 9, and darker above 9. The length of the bar says the same without colour.
+- Icon Deep Dive is in both reports. It shows how many days with one icon had each mood, and compares their average with that of all rated days. It opens on the most frequent icon, and a tap on it lists the others. Under 0.1 it says "about the same", like Best & Worst.

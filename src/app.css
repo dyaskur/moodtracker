@@ -52,6 +52,7 @@
 	/* Sleep bars */
 	--sleep: light-dark(#9cc7a6, #5e9a6c);
 	--sleep-short: #f5b23d;
+	--sleep-long: light-dark(#4d8f62, #a5d3b0);
 	--sleep-band: light-dark(#f1f6ea, #2f3530); /* the 7 to 9 hour band */
 }
 

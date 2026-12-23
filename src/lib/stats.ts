@@ -40,3 +40,33 @@ export function bestAndWorst(days: { mood?: number; icons: string[] }[]) {
 		worst: icons.filter((icon) => overall - icon.average >= 0.1).sort((a, b) => a.average - b.average).slice(0, 3)
 	};
 }
+
+/** The usual time of day. Times lie on a circle: 23:00 and 01:00 give midnight, not noon. */
+export function averageTime(times: string[]) {
+	const angles = times.map((time) => (minutes(time) * Math.PI) / 720);
+	const middle = Math.atan2(average(angles.map(Math.sin)), average(angles.map(Math.cos)));
+	const total = Math.round((middle * 720) / Math.PI + 1440) % 1440;
+	return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
+}
+
+/** The night of a day is its longest period, and the others are naps. */
+export const night = (periods: { start: string; end: string }[]) =>
+	periods.reduce<{ start: string; end: string } | undefined>((longest, period) => (longest && sleepMinutes([longest]) >= sleepMinutes([period]) ? longest : period), undefined);
+
+/** Where a period lies on a day that runs from 6 PM to 6 PM, in minutes. One that is still going at 6 PM continues at the start. */
+export function sleepSpans(period: { start: string; end: string }) {
+	const from = (minutes(period.start) - 1080 + 1440) % 1440;
+	const to = from + sleepMinutes([period]);
+	return to > 1440 ? [{ from, to: 1440 }, { from: 0, to: to - 1440 }] : [{ from, to }];
+}
+
+/** How the rated days with an icon went: how many had each mood from 5 to 1, their average, and how far that is from the average of all rated days. */
+export function moodsWith(days: { mood?: number; icons: string[] }[], id: string) {
+	const rated = days.flatMap(({ mood, icons }) => (mood ? { mood, icons } : []));
+	const moods = rated.filter(({ icons }) => icons.includes(id)).map(({ mood }) => mood);
+	return {
+		counts: [5, 4, 3, 2, 1].map((mood) => moods.filter((m) => m === mood).length),
+		average: average(moods),
+		difference: average(moods) - average(rated.map(({ mood }) => mood))
+	};
+}

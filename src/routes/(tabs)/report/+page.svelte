@@ -11,9 +11,11 @@
 	import MonthPicker from '#lib/MonthPicker.svelte';
 	import BestWorst from '#lib/report/BestWorst.svelte';
 	import DailyChart from '#lib/report/DailyChart.svelte';
+	import DeepDive from '#lib/report/DeepDive.svelte';
 	import Frequent from '#lib/report/Frequent.svelte';
 	import MoodBar from '#lib/report/MoodBar.svelte';
 	import MoodFlow from '#lib/report/MoodFlow.svelte';
+	import SleepAnalysis from '#lib/report/SleepAnalysis.svelte';
 	import YearInBeans from '#lib/report/YearInBeans.svelte';
 	import Sheet from '#lib/Sheet.svelte';
 	import { average } from '#lib/stats.ts';
@@ -57,11 +59,13 @@
 		<YearInBeans {months} onpick={(month) => { show(month); annual = false; when.focus(); scrollTo(0, 0); }} />
 	{:else}
 		<DailyChart {month} {days} />
+		<SleepAnalysis {month} {days} />
 	{/if}
 	<MoodFlow points={flow} unit={annual ? 'months' : 'days'} />
 	<MoodBar {days} />
 	<Frequent {days} />
 	<BestWorst {days} />
+	<DeepDive {days} />
 {:else}
 	<p class="empty">Nothing logged this {annual ? 'year' : 'month'}.</p>
 {/if}
