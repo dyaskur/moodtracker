@@ -5,12 +5,33 @@
 	import Glyph from '#lib/Glyph.svelte';
 	import Header from '#lib/Header.svelte';
 	import { install } from '#lib/install.svelte.ts';
+	import PinPad from '#lib/PinPad.svelte';
 	import { alsoTrack, PRESETS } from '#lib/presets.ts';
 	import { fillSample } from '#lib/sample.ts';
 	import { settings } from '#lib/settings.svelte.ts';
 	import Sheet from '#lib/Sheet.svelte';
 	import { THEMES, type Theme } from '#lib/themes.ts';
 	import { store } from '#lib/store.svelte.ts';
+
+	let locking = $state(false);
+	let first = $state(''); // the new PIN, while it is asked for the second time
+	let choosing = $state(false); // the sheet asks for a new PIN
+
+	function openLock() {
+		first = '';
+		choosing = !settings.pin;
+		locking = true;
+	}
+	function choosePin(pin: string) {
+		if (!first) first = pin;
+		else if (first === pin) {
+			settings.pin = pin;
+			locking = false;
+		} else {
+			first = '';
+			return "That's a different PIN. Start again.";
+		}
+	}
 
 	let decorating = $state(false);
 	let tracking = $state(false);
@@ -50,6 +71,10 @@
 	</div>
 </section>
 
+<section class="card">
+	<button onclick={openLock}>PIN lock <span>{settings.pin ? 'On' : 'Off'}<Glyph name="right" size={18} /></span></button>
+</section>
+
 {#if !install.done}
 	<section class="card">
 		<button onclick={() => install.ask()}>Install the app <span><Glyph name="right" size={18} /></span></button>
@@ -57,6 +82,16 @@
 {/if}
 
 {#if dev}<button class="primary" onclick={() => fillSample(120)}>Fill 120 sample days</button>{/if}
+
+<Sheet bind:open={locking} title="PIN lock">
+	{#if choosing}
+		<PinPad title={first ? 'Enter it once more' : 'Choose four digits'} onpin={choosePin} />
+	{:else}
+		<p>The app asks for your PIN when it opens, and after a minute in the background.</p>
+		<button class="soft" onclick={() => (choosing = true)}>Change PIN</button>
+		<button class="quiet" onclick={() => { settings.pin = ''; locking = false; }}>Turn off</button>
+	{/if}
+</Sheet>
 
 <Sheet bind:open={decorating} title="Bean theme">
 	<div class="themes" role="radiogroup" aria-label="Bean theme">

@@ -36,3 +36,13 @@ A theme is five looks and something behind the calendar, as in [dailybean-themes
 - The usual times are averages on a circle, or 23:00 and 01:00 would give noon. The night is the longest period of a day, so a nap doesn't count as a bedtime.
 - Bars are orange under 6 hours, as in the daily chart, green from 6 to 9, and darker above 9. The length of the bar says the same without colour.
 - Icon Deep Dive is in both reports. It shows how many days with one icon had each mood, and compares their average with that of all rated days. It opens on the most frequent icon, and a tap on it lists the others. Under 0.1 it says "about the same", like Best & Worst.
+
+## 4 PIN lock
+
+A four-digit code keeps curious people out. It doesn't encrypt anything: someone who can open the browser's developer tools can read the days and the PIN.
+
+- "PIN lock" in Settings asks for the digits twice. When there is a PIN, the same row changes it or turns it off.
+- The app locks when it opens and after a minute in the background. A shorter visit to another app, or picking a photo, doesn't lock it.
+- The lock is a modal `<dialog>`, so it lies above an open sheet or photo. The page below stays as it was.
+- There is no server that could reset a forgotten PIN, and deleting the journal would be too high a price. So "Forgot your PIN?" removes it after 24 hours. Entering the right PIN before then calls that off.
+- The PIN is `settings.pin`. A backup file (task 20) leaves it out.

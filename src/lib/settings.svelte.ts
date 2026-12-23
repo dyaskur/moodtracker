@@ -7,6 +7,8 @@ const defaults = {
 	weekStart: 0 as 0 | 1, // 0 Sunday, 1 Monday
 	conditions: [] as string[],
 	scales: ['elevated', 'depressed', 'irritable', 'anxious'] as Scale[], // rows shown in Highs & lows
+	pin: '', // four digits; empty = no lock
+	pinEnds: 0, // when a forgotten PIN stops working; 0 = it wasn't forgotten
 	welcomed: false,
 	installDismissed: false // the card on the calendar
 };
