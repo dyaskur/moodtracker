@@ -17,6 +17,7 @@
 	import MoodFlow from '#lib/report/MoodFlow.svelte';
 	import SleepAnalysis from '#lib/report/SleepAnalysis.svelte';
 	import YearInBeans from '#lib/report/YearInBeans.svelte';
+	import ShareMonth from '#lib/ShareMonth.svelte';
 	import Sheet from '#lib/Sheet.svelte';
 	import { average } from '#lib/stats.ts';
 	import { entries, store } from '#lib/store.svelte.ts';
@@ -40,13 +41,19 @@
 
 	let when: HTMLButtonElement;
 	let choosing = $state(false);
+	let sharing = $state(false);
 	function show(next: string) {
 		choosing = false;
 		chosen = next < thisMonth ? next : undefined;
 	}
 </script>
 
-<Header>Report</Header>
+<Header>
+	Report
+	{#snippet right()}
+		{#if !annual && days.length}<button class="share" aria-label="Share this month" onclick={() => (sharing = true)}><Glyph name="share" size={22} /></button>{/if}
+	{/snippet}
+</Header>
 
 <div class="tabs">
 	<button aria-pressed={!annual} onclick={() => (annual = false)}>Monthly</button>
@@ -80,8 +87,11 @@
 	{/if}
 </Sheet>
 
+<Sheet bind:open={sharing} title={monthName(`${month}-01`)}><ShareMonth {month} /></Sheet>
+
 <style>
 	button { min-height: 44px; padding: 0; border: 0; background: none; }
+	.share { display: grid; place-items: center end; width: 44px; color: var(--muted); }
 	.when { display: flex; justify-content: center; align-items: center; gap: 4px; width: 100%; margin-bottom: -8px; font-size: 0.97rem; font-weight: 600; }
 	.when :global(svg) { color: var(--muted); }
 	.years { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }

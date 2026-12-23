@@ -46,3 +46,11 @@ A four-digit code keeps curious people out. It doesn't encrypt anything: someone
 - The lock is a modal `<dialog>`, so it lies above an open sheet or photo. The page below stays as it was.
 - There is no server that could reset a forgotten PIN, and deleting the journal would be too high a price. So "Forgot your PIN?" removes it after 24 hours. Entering the right PIN before then calls that off.
 - The PIN is `settings.pin`. A backup file (task 20) leaves it out.
+
+## 5 Share the month
+
+- The share button is at the top of the monthly report. It opens a sheet with the picture, "Share" and "Save to this device".
+- `src/lib/picture.ts` draws the beans, the theme and the number of days per mood on a canvas of 1080 by 1485 pixels. It has no icons and no notes, so nothing private goes along by accident.
+- A canvas doesn't know CSS variables, so every colour is read from the page. The picture has the theme, dark mode and first weekday that the app has.
+- The picture is ready before "Share" can be tapped. Browsers refuse to share when more than a moment passes between the tap and the call.
+- In an iPhone's Home Screen app, a download opens a preview without a way back. So an iPhone only gets the share menu, where "Save Image" is one of the choices.
