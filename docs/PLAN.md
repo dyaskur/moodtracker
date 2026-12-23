@@ -23,7 +23,7 @@ After task 6 the app is already a simple, usable DailyBean.
 
 ### Track everything
 
-- [ ] [07 Highs & lows](tasks/07-highs-lows.md): the strongest elevated, depressed, irritable and anxious level of the day
+- [x] [07 Highs & lows](tasks/07-highs-lows.md): the strongest elevated, depressed, irritable and anxious level of the day
 - [ ] [08 Sleep](tasks/08-sleep.md): bedtime, wake time and naps
 - [ ] [09 Medications](tasks/09-medications.md): a medication list and one tap per dose
 - [ ] [10 Note and photos](tasks/10-note-photos.md): today's note and up to three photos

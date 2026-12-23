@@ -5,6 +5,7 @@
 	import { goBack } from '#lib/back.ts';
 	import Bean from '#lib/Bean.svelte';
 	import Icons from '#lib/blocks/Icons.svelte';
+	import Scales from '#lib/blocks/Scales.svelte';
 	import { fromKey, longDate, shortDate, toKey } from '#lib/dates.ts';
 	import { MOODS, type Mood } from '#lib/db.ts';
 	import Glyph from '#lib/Glyph.svelte';
@@ -53,9 +54,12 @@
 		</div>
 	</section>
 
-	{#each store.blocks.filter((b) => !b.hidden) as block (block.id)}
-		{#if block.kind === 'icons'}<Icons {block} {date} />{/if}
-	{/each}
+	{#key date}
+		{#each store.blocks.filter((b) => !b.hidden) as block (block.id)}
+			{#if block.kind === 'scales'}<Scales {block} {date} />
+			{:else if block.kind === 'icons'}<Icons {block} {date} />{/if}
+		{/each}
+	{/key}
 
 	{#if entry}<button class="quiet" onclick={() => (deleting = true)}>Delete this day</button>{/if}
 	<footer><button class="primary" onclick={goBack}>Done</button></footer>

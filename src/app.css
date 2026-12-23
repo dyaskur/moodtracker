@@ -78,10 +78,12 @@ button { cursor: pointer; touch-action: manipulation; }
 .primary { width: 100%; min-height: 50px; border: 0; border-radius: 14px; background: var(--accent-strong); color: #fff; font-weight: 650; }
 .empty { margin: 36px 16px; color: var(--muted); font-size: 0.9rem; text-align: center; }
 .tiles { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px 6px; }
-/* A picked bean or icon grows to 1.08 and settles back: linear() overshoots the tiny step to 1.001 by 80 times.
+.dot { flex: none; display: inline-block; width: 9px; height: 9px; border-radius: 50%; }
+.text { min-height: 44px; padding: 0; border: 0; background: none; color: var(--accent-text); font-size: 0.875rem; font-weight: 600; }
+/* A picked bean, icon or level grows to 1.08 and settles back: linear() overshoots the tiny step to 1.001 by 80 times.
    A transition, unlike an animation, leaves what is already picked still when a page opens. */
-[aria-pressed] > :first-child { transition: scale 0.16s linear(0, 80, 1); }
-[aria-pressed='true'] > :first-child { scale: 1.001; }
+[aria-pressed] > :first-child, .level { transition: scale 0.16s linear(0, 80, 1); }
+[aria-pressed='true'] > :first-child, .level.on { scale: 1.001; }
 
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
