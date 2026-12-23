@@ -4,6 +4,8 @@ test.beforeEach(async ({ page, context }) => {
 	await page.goto('/');
 	await page.waitForFunction(() => navigator.serviceWorker.controller); // every file is stored, and this first visit uses them
 	await context.setOffline(true);
+	await page.getByRole('button', { name: 'Start' }).click(); // a new person sees the welcome screen first
+	await page.waitForURL('/?log');
 });
 
 test('every tab opens without a network', async ({ page }) => {
@@ -21,7 +23,6 @@ test('the question can be opened from a link', async ({ page }) => {
 });
 
 test('a day logged without a network is there after a restart', async ({ page }) => {
-	await page.getByRole('button', { name: 'Log today' }).click();
 	await page.getByRole('button', { name: 'good', exact: true }).click();
 	await page.getByRole('button', { name: 'walk' }).click();
 	await page.waitForTimeout(100); // a tap reaches the disk within about 10 ms
@@ -45,7 +46,7 @@ test('a deleted day stays deleted when going back leaves the page', async ({ pag
 		return new Promise((done) => { open.addEventListener('success', done); });
 	});
 	await page.getByRole('button', { name: 'Delete', exact: true }).click();
-	await page.waitForURL('/');
+	await page.waitForURL((url) => url.pathname === '/');
 	await page.goto('/entry');
 	await expect(page.getByRole('button', { name: 'good', exact: true })).toHaveAttribute('aria-pressed', 'false');
 });

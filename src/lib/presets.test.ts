@@ -1,0 +1,24 @@
+import 'fake-indexeddb/auto';
+import { expect, test } from 'vitest';
+import { alsoTrack, PRESETS, startWith } from './presets.ts';
+import { load, store } from './store.svelte.ts';
+
+const symptoms = () => store.blocks.find((b) => b.id === 'symptoms')!.icons;
+const shown = () => symptoms().filter((i) => !i.hidden).map((i) => i.id.split('.')[1]);
+
+test('presets only name symptoms that exist, and together cover all of them', async () => {
+	await load();
+	const all = symptoms().map((i) => i.id.split('.')[1]);
+	const named = new Set(Object.values(PRESETS).join(' ').split(' '));
+	expect([...named].filter((id) => !all.includes(id))).toEqual([]);
+	expect(all.filter((id) => !named.has(id))).toEqual([]);
+});
+
+test('the welcome choice hides the rest, and a later choice only adds', async () => {
+	await startWith(['PTSD']);
+	expect(shown().length).toBe(9);
+	await alsoTrack('Anxiety');
+	expect(shown().length).toBe(17); // 9 + 10, with panic attack and avoidance in both
+	await startWith([]);
+	expect(shown().length).toBe(8);
+});

@@ -108,6 +108,15 @@ button.clear svg { padding: 3px; border-radius: 50%; background: var(--faint); c
 .med b { display: block; font-size: 0.906rem; font-weight: 600; }
 .med small { color: var(--muted); font-size: 0.78rem; }
 .dot { flex: none; display: inline-block; width: 9px; height: 9px; border-radius: 50%; }
+/* A few answers next to each other, as radio buttons */
+.segments { display: grid; grid-auto-flow: column; padding: 3px; border-radius: 10px; background: var(--tile); }
+.segments label { position: relative; color: var(--muted); font-size: 0.81rem; cursor: pointer; }
+.segments b { display: grid; place-items: center; min-height: 38px; border-radius: 8px; font-weight: 550; }
+.segments :checked + b { background: var(--card); color: var(--text); box-shadow: 0 1px 3px #0002; }
+.segments :focus-visible + b { outline: 2px solid var(--accent-text); }
+/* A page with one button at the bottom, which stays in view */
+.with-button { display: flex; flex-direction: column; min-height: 100dvh; padding: env(safe-area-inset-top) 16px 0; }
+.with-button > footer { position: sticky; bottom: 0; margin: auto -16px 0; padding: 20px 16px calc(16px + env(safe-area-inset-bottom)); background: linear-gradient(#0000, var(--bg) 26%); }
 .text { min-height: 44px; padding: 0; border: 0; background: none; color: var(--accent-text); font-size: 0.875rem; font-weight: 600; }
 /* A picked bean, icon or level grows to 1.08 and settles back: linear() overshoots the tiny step to 1.001 by 80 times.
    A transition, unlike an animation, leaves what is already picked still when a page opens. */

@@ -39,7 +39,7 @@ After task 6 the app is already a simple, usable DailyBean.
 ### Make it yours and finish
 
 - [x] [16 Customize](tasks/16-customize.md): add, rename, hide and reorder blocks and icons
-- [ ] [17 Welcome and settings](tasks/17-welcome-settings.md): choose conditions, theme and week start
+- [x] [17 Welcome and settings](tasks/17-welcome-settings.md): choose conditions, theme and week start
 - [ ] [18 Install and polish](tasks/18-install-polish.md): Home Screen install, empty states, speed and accessibility
 
 ## Later, after the MVP
@@ -109,7 +109,7 @@ src/
     settings.svelte.ts                theme, week start, conditions
     meds.ts  photos.ts                logging a dose, adding a photo
     stats.ts  levels.ts  presets.ts   calculations, level texts, symptoms per condition
-    Bean  Tile  Level  Glyph  Sheet  Header  TabBar  DayCard  MonthPicker  Photo   (.svelte)
+    Bean  Tile  Level  Glyph  Sheet  Header  TabBar  DayCard  MonthPicker  Photo  Conditions   (.svelte)
     blocks/                           one component per block on the entry page
     report/                           one component per report card
   routes/

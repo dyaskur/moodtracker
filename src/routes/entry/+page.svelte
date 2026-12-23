@@ -49,7 +49,7 @@
 	}
 </script>
 
-<main>
+<main class="with-button">
 	<Header back>
 		<label class="date">
 			{title} <Glyph name="down" size={16} />
@@ -95,7 +95,6 @@
 </Sheet>
 
 <style>
-	main { display: flex; flex-direction: column; min-height: 100dvh; padding: env(safe-area-inset-top) 16px 0; }
 	.date { position: relative; display: inline-flex; align-items: center; gap: 4px; min-height: 44px; }
 	.date input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
 
@@ -104,6 +103,4 @@
 	h2 { margin: 0; font-size: 1rem; font-weight: 600; text-align: center; }
 	.beans { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin-top: 14px; }
 	.beans button { padding: 0; border: 0; background: none; }
-
-	footer { position: sticky; bottom: 0; margin: auto -16px 0; padding: 20px 16px calc(16px + env(safe-area-inset-bottom)); background: linear-gradient(#0000, var(--bg) 26%); }
 </style>
