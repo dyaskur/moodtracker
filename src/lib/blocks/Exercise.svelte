@@ -17,7 +17,7 @@
 		saveEntry(date, (e) => { (e.exercise ??= []).push({ name, minutes: last?.minutes ?? 30 }); });
 		picking = false;
 	}
-	let removed = 0;
+	let removed = -Infinity;
 	function remove(i: number) {
 		if (performance.now() - removed < 500) return; // the second tap of a double tap: the next row has moved under the finger
 		removed = performance.now();

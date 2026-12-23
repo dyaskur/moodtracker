@@ -22,7 +22,7 @@
 	const moods = $derived(moodsWith(days, icon?.id ?? ''));
 	const most = $derived(Math.max(...moods.counts));
 	const compared = $derived(
-		Math.abs(moods.difference) < 0.1 ? 'about the same as your other days' : `${Math.abs(moods.difference).toFixed(1)} ${moods.difference > 0 ? 'above' : 'below'} your average`
+		Math.abs(moods.difference) < 0.1 ? 'about the same as your average' : `${Math.abs(moods.difference).toFixed(1)} ${moods.difference > 0 ? 'above' : 'below'} your average`
 	);
 	let choosing = $state(false);
 </script>

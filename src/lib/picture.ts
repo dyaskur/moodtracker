@@ -106,5 +106,6 @@ export async function monthPicture(month: string) {
 	done();
 
 	const png = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve));
-	return new File([png!], `moodtracker-${month}.png`, { type: 'image/png' });
+	if (!png) throw new Error('The browser could not make the picture.');
+	return new File([png], `moodtracker-${month}.png`, { type: 'image/png' });
 }

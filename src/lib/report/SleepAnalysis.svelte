@@ -9,8 +9,10 @@
 	const logged = $derived(days.flatMap(({ date, sleep }) => (sleep ? { n: Number(date.slice(8)), sleep, total: sleepMinutes(sleep) } : [])));
 	const nights = $derived(logged.flatMap(({ sleep }) => night(sleep) ?? []));
 	const facts = $derived([
-		['Bedtime', clock(averageTime(nights.map(({ start }) => start)))],
-		['Wake-up', clock(averageTime(nights.map(({ end }) => end)))],
+		...(nights.length ? [
+			['Bedtime', clock(averageTime(nights.map(({ start }) => start)))],
+			['Wake-up', clock(averageTime(nights.map(({ end }) => end)))]
+		] : []), // a month can have only naps and days without sleep
 		['Sleep', duration(Math.round(average(logged.map(({ total }) => total))))]
 	]);
 	const text = $derived(logged.map(({ n, sleep }) => `${n} ${sleep.map(({ start, end }) => `${clock(start)} to ${clock(end)}`).join(' and ') || 'no sleep'}`).join(', '));
@@ -27,9 +29,9 @@
 
 <section class="card">
 	<div class="title"><h2>Sleep Analysis</h2></div>
-	{#if nights.length}
+	{#if logged.length}
 		<dl>{#each facts as [name, value] (name)}<div><dt>{name}</dt><dd>{value}</dd></div>{/each}</dl>
-		<p>Average of {logged.length} logged {logged.length === 1 ? 'night' : 'nights'}</p>
+		<p>Average of {logged.length} logged {logged.length === 1 ? 'day' : 'days'}</p>
 		<div class="chart" bind:clientWidth={width}>
 			{#if width}
 				<svg {width} height="186" role="img" aria-label="When you slept: {text}">
