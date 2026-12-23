@@ -21,25 +21,26 @@ Every row is one SVG of the same width, and a day has the same x in all of them.
 | Each icon of the Symptoms block used this month, most frequent first | Filled dot | "6 days" |
 
 - A day without a value draws nothing in that row, so a gap never looks like a zero.
-- The medication name includes dose and count, such as "Lithium 300 mg ×3". If the dose changed during the month, show both: "Lithium 300 mg ×3 → 400 mg ×3".
+- The medication name includes dose and count, such as "Lithium 300 mg ×3" or "Hydroxyzine 25 mg as needed". If the dose changed during the month, show both: "Lithium 300 mg ×3 → 400 mg ×3".
 - "18 of 21 days" is days with every dose taken, out of days where that medication was logged.
 - Show five symptoms, then a "Show all 9" button.
-- Leave out scales that are off in Settings, and rows without any value this month.
+- Leave out scales that are off in Settings, and rows without any value this month. Without any row, show "Log highs & lows, sleep or medications to see them side by side."
 
 ## Reading one day
 
 A dashed line marks the chosen day, and a line of text above the chart says what it holds: "Mon 14 Depressed severe · Anxious severe · 10h 30m sleep · Lithium 0 of 3".
 
+- The text names the levels above None, the sleep, missed doses and symptoms. If every level is None it says "Steady day", and if every dose was taken "All meds taken".
 - It starts on the last logged day of the month.
-- A tap or a sideways drag anywhere on the chart moves it. Use pointer events with `touch-action: pan-y`, so the page still scrolls up and down.
-- For keyboards and screen readers, add a visually hidden `<input type="range">` from 1 to the last day, tied to the same value. Mark the text with `aria-live="polite"`.
-- Reserve two lines of height for the text, so the chart doesn't jump.
+- A tap or a sideways drag anywhere on the chart moves it. Use pointer events with `touch-action: pan-y`, so the page still scrolls up and down. Chrome sends one or two moves before it knows that a finger is scrolling, so follow a finger only once it goes sideways.
+- For keyboards and screen readers, add a visually hidden `<input type="range">` from 1 to the last day, tied to the same value, with the text as its `aria-valuetext`.
+- Put the texts of all days on top of each other and show one of them. The box is then as tall as the longest, and the chart doesn't jump.
 
 ## Done when
 
-- [ ] With sample days, the chart matches the picture in light and dark.
-- [ ] February with 28 days and December with 31 both fill the full width.
-- [ ] A day with a high and a low shows both. A day that wasn't logged is empty in every row.
-- [ ] The average leaves out nights that weren't logged, and counts "didn't sleep" as 0.
-- [ ] Dragging across the chart follows the finger, and scrolling the page over it still works.
-- [ ] A month without any data shows "Nothing logged this month."
+- [x] With sample days, the chart matches the picture in light and dark.
+- [x] February with 28 days and December with 31 both fill the full width.
+- [x] A day with a high and a low shows both. A day that wasn't logged is empty in every row.
+- [x] The average leaves out nights that weren't logged, and counts "didn't sleep" as 0.
+- [x] Dragging across the chart follows the finger, and scrolling the page over it still works.
+- [x] A month without any data shows "Nothing logged this month."
