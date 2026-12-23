@@ -16,7 +16,7 @@ Installing matters most on iPhone. In Safari, [a website's data is deleted after
 
 ## Try it on a phone
 
-Service workers need HTTPS. Every pull request gets such an address from CI, `https://pr-NUMBER.moodtracker-39h.pages.dev`, and `main` is at https://moodtracker.gj.lc. Each address keeps its own days. For Android there is a way without a host: run `npm run preview`, then `adb reverse tcp:4173 tcp:4173`, and open `http://localhost:4173` on the phone.
+Service workers need HTTPS. Every pull request from a branch of this repository gets such an address from CI, `https://pr-NUMBER.moodtracker-39h.pages.dev`, and `main` is at https://moodtracker.gj.lc. Each address keeps its own days. For Android there is a way without a host: run `npm run preview`, then `adb reverse tcp:4173 tcp:4173`, and open `http://localhost:4173` on the phone.
 
 ## Check every screen
 
@@ -29,7 +29,7 @@ Service workers need HTTPS. Every pull request gets such an address from CI, `ht
 
 ## Large text
 
-`<meta name="text-scale">` in `app.html` makes the app follow the phone's text size. An `em` in a media query is that size too, so a 390 px phone is 24em wide, and 12em with text twice as large. Below 17em the icons go from five to three in a row, the report boxes from three to two, and in Highs & lows the name stands above its circles. Below 11em, a 320 px phone with text twice as large, two icons fit in a row. Labels that can't wrap, such as the tab bar, the weekdays and the Mood Bar percentages, stop growing at a share of the screen's width.
+`<meta name="text-scale">` in `app.html` makes the app follow the phone's text size on Android, in Chrome 146 and later. [Safari doesn't support it](https://caniuse.com/mdn-html_elements_meta_name_text-scale), so on an iPhone the text keeps its size for now. An `em` in a media query is that size too, so a 390 px phone is 24em wide, and 12em with text twice as large. Below 17em the icons go from five to three in a row, the report boxes from three to two, and in Highs & lows the name stands above its circles. Below 11em, a 320 px phone with text twice as large, two icons fit in a row. Labels that can't wrap, such as the tab bar, the weekdays and the Mood Bar percentages, stop growing at a share of the screen's width.
 
 ## Done when
 
