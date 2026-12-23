@@ -81,7 +81,7 @@
 		</label>
 		<fieldset>
 			<legend>How often</legend>
-			<div>
+			<div class="segments">
 				{#each ['As needed', '1 a day', '2', '3', '4'] as text, perDay (perDay)}
 					<label><input class="visually-hidden" type="radio" bind:group={draft.perDay} value={perDay} aria-label={perDay > 1 ? `${text} a day` : text} /><b>{text}</b></label>
 				{/each}
@@ -116,9 +116,5 @@
 	.unset { color: var(--muted); }
 
 	fieldset { min-width: 0; margin-inline: 0; padding: 0; border: 0; }
-	fieldset div { display: grid; grid-template-columns: 1.6fr 1.3fr 1fr 1fr 1fr; padding: 3px; border-radius: 10px; background: var(--tile); }
-	fieldset label { position: relative; cursor: pointer; }
-	fieldset b { display: grid; place-items: center; min-height: 38px; border-radius: 8px; font-weight: 550; }
-	:checked + b { background: var(--card); color: var(--text); box-shadow: 0 1px 3px #0002; }
-	:focus-visible + b { outline: 2px solid var(--accent-text); }
+	.segments { grid-template-columns: 1.6fr 1.3fr 1fr 1fr 1fr; }
 </style>

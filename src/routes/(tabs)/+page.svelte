@@ -13,6 +13,8 @@
 	import { MOODS, type Entry, type Scale } from '#lib/db.ts';
 	import Glyph from '#lib/Glyph.svelte';
 	import Header from '#lib/Header.svelte';
+	import { iPhone } from '#lib/install.svelte.ts';
+	import InstallCard from '#lib/InstallCard.svelte';
 	import Level from '#lib/Level.svelte';
 	import { LEVELS, SCALES } from '#lib/levels.ts';
 	import MonthPicker from '#lib/MonthPicker.svelte';
@@ -98,6 +100,8 @@
 	<button class="month" onclick={() => (choosing = true)}>{title} <Glyph name="down" size={16} /></button>
 </Header>
 
+{#if iPhone || entries.size >= 3}<InstallCard />{/if}
+
 <div role="group" aria-label={title} ontouchstart={(e) => (finger = e.touches.length === 1 ? e.touches[0] : undefined)} ontouchend={(e) => swipe(e.changedTouches[0])}>
 	<div class="week" aria-hidden="true">
 		{#each WEEKDAYS as day, i (day)}<span>{WEEKDAYS[(i + settings.weekStart) % 7]}</span>{/each}
@@ -173,7 +177,7 @@
 	.lens img { width: 22px; }
 	.lens b { width: 18px; height: 18px; border-radius: 50%; }
 	.week, .grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
-	.week { margin-top: 10px; color: var(--muted); font-size: 0.75rem; text-align: center; }
+	.week { margin-top: 10px; color: var(--muted); font-size: min(0.75rem, 5vw); text-align: center; }
 	.grid { row-gap: 10px; margin-top: 12px; }
 	.slide { animation: slide 0.18s ease-out; }
 	@keyframes slide { from { opacity: 0; transform: translateX(calc(var(--direction) * 32px)); } }
@@ -199,6 +203,6 @@
 	.lenses [aria-pressed='true'], .tiles .on { background: var(--soft); }
 	.lenses [aria-pressed='true'] { color: var(--soft-text); font-weight: 600; }
 	@media (max-width: 340px) { .lenses { margin: 0 -8px; } } /* room for 'Depressed' */
-	h3 { margin: 18px 0 12px; font-size: 0.875rem; font-weight: 650; }
+	h3 { margin: 18px 0 12px; overflow-wrap: anywhere; font-size: 0.875rem; font-weight: 650; }
 	.tiles .on { margin: -6px -3px; padding: 6px 3px; border-radius: 12px; }
 </style>

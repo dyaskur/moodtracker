@@ -26,7 +26,7 @@
 	summary { display: flex; align-items: center; gap: 8px; padding: 16px; border-radius: 18px; color: var(--muted); list-style: none; cursor: pointer; }
 	summary::-webkit-details-marker { display: none; }
 	[open] summary { padding-bottom: 12px; }
-	h2 { margin: 0; color: var(--text); font-size: 0.97rem; font-weight: 650; }
+	h2 { min-width: 0; margin: 0; overflow-wrap: anywhere; color: var(--text); font-size: 0.97rem; font-weight: 650; }
 	span { flex: 1; display: flex; flex-wrap: wrap; justify-content: end; gap: 4px; margin: -2px 0; }
 	div { padding: 0 16px 16px; }
 </style>

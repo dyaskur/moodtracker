@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import Fold from '#lib/blocks/Fold.svelte';
 	import type { Block, Level as Step, Scale } from '#lib/db.ts';
 	import Level from '#lib/Level.svelte';
@@ -8,6 +9,9 @@
 	let { block, date }: { block: Block; date: string } = $props();
 
 	const levels = $derived(entries.get(date)?.scales ?? {});
+	// A scale that was switched off later still shows on days that use it, like a hidden icon.
+	const before = untrack(() => levels); // it stays after that, or the next row moves under the finger of a double tap
+	const scales = $derived((Object.keys(SCALES) as Scale[]).filter((scale) => settings.scales.includes(scale) || before[scale] !== undefined || levels[scale] !== undefined));
 	let last = $state<Scale>(); // the row tapped last; the line under the grid explains its level
 	const lastLevel = $derived(last && levels[last]);
 
@@ -25,7 +29,7 @@
 
 <Fold {block}>
 	{#snippet logged()}
-		{#each settings.scales as scale (scale)}
+		{#each scales as scale (scale)}
 			{const level = $derived(levels[scale])}
 			{#if level !== undefined}<i role="img" aria-label="{SCALES[scale].label} {LEVELS[level]}"><Level {scale} {level} /></i>{/if}
 		{/each}
@@ -35,7 +39,7 @@
 
 	<div class="grid">
 		<div class="head" aria-hidden="true"><span>Strongest today</span><span>None</span><span>Mild</span><span>Mod.</span><span>Severe</span></div>
-		{#each settings.scales as scale (scale)}
+		{#each scales as scale (scale)}
 			<div role="radiogroup" aria-label={SCALES[scale].label}>
 				<span><i class="dot" style:background="var(--{scale}-2)"></i>{SCALES[scale].label}</span>
 				{#each [0, 1, 2, 3] as const as level (level)}
@@ -72,6 +76,11 @@
 	.grid span { display: flex; align-items: center; gap: 8px; font-size: 0.906rem; }
 	.grid .head span { min-height: 26px; color: var(--muted); font-size: 0.72rem; font-weight: 500; }
 	.head span + span { justify-content: center; }
+	@media (max-width: 17em) { /* large text: the name goes above its circles */
+		.grid { grid-template-columns: repeat(4, 1fr); }
+		.grid div > :first-child { grid-column: 1 / -1; }
+		.grid .head span { font-size: min(0.72rem, 5.5vw); }
+	}
 	label { position: relative; display: grid; place-items: center; height: 44px; cursor: pointer; }
 	:focus-visible + :global(.level) { outline: 2.5px solid var(--accent-text); outline-offset: 2px; }
 

@@ -78,10 +78,6 @@
 
 <style>
 	button { min-height: 44px; padding: 0; border: 0; background: none; }
-	.tabs { display: grid; grid-template-columns: 1fr 1fr; }
-	.tabs button { position: relative; color: var(--muted); font-size: 0.906rem; }
-	.tabs [aria-pressed='true'] { color: var(--accent-text); font-weight: 650; }
-	.tabs [aria-pressed='true']::after { content: ''; position: absolute; inset: auto 30% 2px; height: 2.5px; border-radius: 2px; background: var(--accent); }
 	.when { display: flex; justify-content: center; align-items: center; gap: 4px; width: 100%; margin-bottom: -8px; font-size: 0.97rem; font-weight: 600; }
 	.when :global(svg) { color: var(--muted); }
 	.years { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }

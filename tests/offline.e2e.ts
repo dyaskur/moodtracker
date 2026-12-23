@@ -4,6 +4,8 @@ test.beforeEach(async ({ page, context }) => {
 	await page.goto('/');
 	await page.waitForFunction(() => navigator.serviceWorker.controller); // every file is stored, and this first visit uses them
 	await context.setOffline(true);
+	await page.getByRole('button', { name: 'Start' }).click(); // a new person sees the welcome screen first
+	await page.waitForURL('/?log');
 });
 
 test('every tab opens without a network', async ({ page }) => {
@@ -21,7 +23,6 @@ test('the question can be opened from a link', async ({ page }) => {
 });
 
 test('a day logged without a network is there after a restart', async ({ page }) => {
-	await page.getByRole('button', { name: 'Log today' }).click();
 	await page.getByRole('button', { name: 'good', exact: true }).click();
 	await page.getByRole('button', { name: 'walk' }).click();
 	await page.waitForTimeout(100); // a tap reaches the disk within about 10 ms
@@ -45,7 +46,36 @@ test('a deleted day stays deleted when going back leaves the page', async ({ pag
 		return new Promise((done) => { open.addEventListener('success', done); });
 	});
 	await page.getByRole('button', { name: 'Delete', exact: true }).click();
-	await page.waitForURL('/');
+	await page.waitForURL((url) => url.pathname === '/');
 	await page.goto('/entry');
 	await expect(page.getByRole('button', { name: 'good', exact: true })).toHaveAttribute('aria-pressed', 'false');
+});
+
+test('changes made in two windows are all kept', async ({ page, context }) => {
+	const other = await context.newPage();
+	await page.goto('/settings');
+	await other.goto('/settings');
+	await page.getByText('Dark', { exact: true }).click();
+	await expect(other.locator('html')).toHaveAttribute('data-theme', 'dark');
+	await other.getByText('Monday', { exact: true }).click();
+
+	const icon = async (window: typeof page, name: string) => {
+		await window.locator('dialog[open]').getByLabel('Name').fill(name);
+		await window.getByRole('button', { name: 'Save' }).click();
+	};
+	await page.goto('/customize');
+	await other.goto('/customize');
+	await page.locator('#new-hobbies').click(); // this sheet stays open while the other window saves
+	await other.locator('#new-hobbies').click();
+	await icon(other, 'padel');
+	await expect(page.getByRole('button', { name: 'padel', includeHidden: true })).toBeAttached();
+	await icon(page, 'chess');
+
+	await page.waitForTimeout(100); // a tap reaches the disk within about 10 ms
+	await page.reload();
+	await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+	await expect(page.getByRole('button', { name: 'padel' })).toBeVisible();
+	await expect(page.getByRole('button', { name: 'chess' })).toBeVisible();
+	await page.goto('/settings');
+	await expect(page.getByRole('radio', { name: 'Monday' })).toBeChecked();
 });

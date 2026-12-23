@@ -74,18 +74,17 @@ rmSync('shots', { recursive: true, force: true });
 for (const folder of ['shots/before', 'shots/difference']) mkdirSync(folder, { recursive: true });
 const browser = await chromium.launch({ channel: 'chrome' }); // the same browser as the tests; GitHub's machines have it
 
+const FIRST = 'welcome'; // only shows while there are no days
+
 const errors = [];
 await Promise.all(Object.entries(SIZES).map(async ([size, options]) => {
 	const context = await browser.newContext({ ...options, locale: 'en-US', timezoneId: 'Asia/Jakarta', reducedMotion: 'reduce', serviceWorkers: 'block' });
 	await context.clock.setFixedTime(new Date('2026-12-22T10:00:00+07:00'));
 	const page = await context.newPage();
-	let where = `calendar, ${size}`;
+	let where = `${FIRST}, ${size}`;
 	page.on('pageerror', (error) => errors.push(`${where}: ${error.message}`));
 	page.on('console', (message) => { if (message.type() === 'error') errors.push(`${where}: ${message.text()}`); });
-	await page.goto(site);
-	await page.locator('nav').waitFor();
-	await page.evaluate(fill);
-	for (const [screen, path] of Object.entries(SCREENS)) {
+	const shoot = async (screen, path) => {
 		where = `${screen}, ${size}`;
 		await page.goto(site + path, { waitUntil: 'networkidle' });
 		await page.addStyleTag({ content: 'body { font-family: Roboto, system-ui }' }); // as on Android; the font of GitHub's machines is wider and breaks labels
@@ -95,7 +94,10 @@ await Promise.all(Object.entries(SIZES).map(async ([size, options]) => {
 		await page.setViewportSize({ ...options.viewport, height: await page.evaluate(() => document.documentElement.scrollHeight) });
 		await page.screenshot({ path: `shots/${screen}-${size}.png` });
 		await page.setViewportSize(options.viewport);
-	}
+	};
+	await shoot(FIRST, SCREENS[FIRST]);
+	await page.evaluate(fill);
+	for (const [screen, path] of Object.entries(SCREENS)) if (screen !== FIRST) await shoot(screen, path);
 	await context.close();
 }));
 

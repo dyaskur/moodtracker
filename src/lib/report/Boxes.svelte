@@ -21,8 +21,9 @@
 
 <style>
 	ol { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 10px 0 0; padding: 0; list-style: none; }
-	li { position: relative; display: grid; grid-template-rows: auto 1fr auto; justify-items: center; gap: 5px; padding: 14px 4px 10px; border: 1px solid var(--line); border-radius: 10px; font-size: 0.78rem; line-height: 1.2; text-align: center; overflow-wrap: anywhere; }
+	li { position: relative; display: grid; grid-template-rows: auto 1fr auto; justify-items: center; gap: 5px; padding: 14px 4px 10px; border: 1px solid var(--line); border-radius: 10px; font-size: 0.78rem; line-height: 1.2; text-align: center; overflow-wrap: anywhere; hyphens: auto; }
 	b { position: absolute; top: 7px; left: 10px; font-size: 0.81rem; }
+	@media (max-width: 17em) { ol { grid-template-columns: repeat(2, minmax(0, 1fr)); } } /* large text */
 	img { width: 44px; height: 44px; padding: 8.5px; border-radius: 50%; background: var(--tile-on); }
 	em { display: flex; align-items: center; gap: 4px; color: var(--muted); font-style: normal; font-weight: 600; }
 </style>

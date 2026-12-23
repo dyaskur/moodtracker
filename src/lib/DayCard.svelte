@@ -50,8 +50,9 @@
 </a>
 
 <style>
-	a { display: grid; grid-template-columns: 64px 1fr; color: inherit; text-decoration: none; }
+	a { display: grid; grid-template-columns: max(64px, 2.8rem + 12px) 1fr; color: inherit; text-decoration: none; }
 	.left { display: grid; grid-template-columns: 100%; justify-items: center; align-content: start; gap: 8px; padding-right: 12px; border-right: 1px solid var(--line); }
+	.left :global(svg) { max-width: 52px; }
 	b { padding: 2px 6px; border-radius: 5px; background: var(--tile); font-size: 0.75rem; font-weight: 600; white-space: nowrap; }
 	.right { display: grid; align-content: start; gap: 9px; min-width: 0; padding-left: 14px; }
 	.right:not(:has(*))::after { content: 'Tap to add more.'; color: var(--muted); font-size: 0.9rem; }
