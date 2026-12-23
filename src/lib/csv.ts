@@ -1,7 +1,7 @@
 import type { Block, Entry } from './db.ts';
 import { exerciseMinutes } from './exercise.ts';
 import { doses } from './meds.ts';
-import { sleepMinutes } from './stats.ts';
+import { isMixed, sleepMinutes } from './stats.ts';
 import { t } from './text.ts';
 
 type Scales = { id: string; name: string }[];
@@ -25,7 +25,7 @@ export function toCsv(days: Entry[], blocks: Block[], scales: Scales) {
 			day.date,
 			day.mood,
 			...scales.map(({ id }) => day.scales[id]),
-			day.mixed && 1,
+			isMixed(day) ? 1 : undefined,
 			day.sleep && Math.round((sleepMinutes(day.sleep) / 60) * 100) / 100,
 			...(day.meds ? [taken, of, asNeeded] : [undefined, undefined, undefined]),
 			day.exercise && exerciseMinutes(day.exercise),

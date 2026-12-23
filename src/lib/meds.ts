@@ -27,9 +27,15 @@ const same = (dose: string) => dose.replace(/\s/g, '').toLowerCase(); // '300mg'
 
 /** The days on which a medication was logged with another dose or count than the time before, which can be earlier than `days`. Writing down a dose that was missing is no change. */
 export function doseChanges(id: string, days: Entry[], all: Iterable<Entry>) {
-	let earlier: Entry | undefined;
-	for (const day of all) if (day.meds?.[id] && day.date < days[0]?.date && !(earlier && earlier.date > day.date)) earlier = day;
-	let last: { dose: string; of: number } | undefined = earlier?.meds?.[id];
+	let last: { dose: string; of: number } | undefined;
+	let [counted, dosed] = ['', '']; // the latest day before these, and the latest one with a dose
+	for (const { date, meds } of all) {
+		const then = meds?.[id];
+		if (!then || !(date < days[0]?.date)) continue;
+		last ??= { dose: '', of: 0 };
+		if (date > counted) [counted, last.of] = [date, then.of];
+		if (then.dose && date > dosed) [dosed, last.dose] = [date, then.dose];
+	}
 	return days.filter((day) => {
 		const now = day.meds?.[id];
 		if (!now) return false;

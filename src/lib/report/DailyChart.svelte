@@ -5,7 +5,7 @@
 	import { exerciseMinutes, stepCount } from '#lib/exercise.ts';
 	import { LEVELS } from '#lib/levels.ts';
 	import { doseChanges } from '#lib/meds.ts';
-	import { average, duration, sleepMinutes, topIcons } from '#lib/stats.ts';
+	import { average, duration, isMixed, sleepMinutes, topIcons } from '#lib/stats.ts';
 	import { entries, store } from '#lib/store.svelte.ts';
 	import { named, number, t } from '#lib/text.ts';
 	/** One row per thing that was logged, all of them as wide as the card, so a day has the same x in every row. */
@@ -16,7 +16,7 @@
 	const scales = $derived(store.scales.filter(({ id, hidden }) => !hidden && days.some((day) => day.scales[id] !== undefined)));
 	const isPole = ({ id }: { id: string }) => id === 'elevated' || id === 'depressed'; // these two share one row, up and down from the middle
 	const poles = $derived(scales.filter(isPole));
-	const mixed = $derived(poles.length === 2 ? days.filter((day) => day.mixed) : []);
+	const mixed = $derived(poles.length === 2 ? days.filter(isMixed) : []);
 	const others = $derived(scales.filter((scale) => !isPole(scale)));
 	const nights = $derived(days.flatMap((day) => (day.sleep ? { n: nth(day), minutes: sleepMinutes(day.sleep) } : [])));
 	const moves = $derived(days.flatMap((day) => (day.exercise ? { n: nth(day), value: exerciseMinutes(day.exercise) } : [])));
@@ -222,7 +222,7 @@
 	.label .dot { margin-right: 6px; }
 	svg { display: block; background: repeating-linear-gradient(90deg, var(--line) 0 1px, #0000 1px calc(7 * var(--step))) calc(var(--step) / 2 - 0.5px) 0; } /* a line every week, from day 1 */
 	.title small { color: var(--muted); font-size: 0.75rem; }
-	.label span.muted { color: var(--muted); font-weight: 400; }
+	.label span.muted { flex: auto; color: var(--muted); font-weight: 400; }
 	.both { fill: var(--text); stroke: var(--card); stroke-width: 1.5; paint-order: stroke; }
 	.new { fill: var(--text); }
 	line { stroke: var(--faint); stroke-width: 1.2; }

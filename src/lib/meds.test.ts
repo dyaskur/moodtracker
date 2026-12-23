@@ -35,6 +35,7 @@ test('a dose changes on the first day it was logged that way', () => {
 	const from = (first: string) => all.filter(({ date }) => date >= first).sort((a, b) => (a.date < b.date ? -1 : 1));
 	expect(doseChanges('li', from('2026-12-01'), all)).toEqual(['2026-12-01', '2026-12-08', '2026-12-09', '2026-12-10']); // the 1st differs from November
 	expect(doseChanges('li', from('2026-12-02'), all)).toEqual(['2026-12-08', '2026-12-09', '2026-12-10']);
+	expect(doseChanges('li', from('2026-12-08'), all)).toEqual(['2026-12-08', '2026-12-09', '2026-12-10']); // the day before has no dose, and the one before that has
 	expect(doseChanges('li', from('2026-11-02'), all)).toEqual(['2026-11-30', '2026-12-01', '2026-12-08', '2026-12-09', '2026-12-10']); // the first one ever is no change
 	expect(doseChanges('li', [], all)).toEqual([]);
 });

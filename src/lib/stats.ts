@@ -1,4 +1,4 @@
-import type { Period, Sleep } from './db.ts';
+import type { Entry, Period, Sleep } from './db.ts';
 import { t } from './text.ts';
 
 const minutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
@@ -21,6 +21,9 @@ export const duration = (total: number) =>
 	[total >= 60 && t('{n}h', { n: Math.floor(total / 60) }), (total % 60 || !total) && t('{n}m', { n: total % 60 })].filter(Boolean).join(' ');
 
 export const average = (list: number[]) => list.reduce((sum, n) => sum + n, 0) / list.length;
+
+/** Whether a high and a low came at the same time. An older app can take one of them back and leave the mark. */
+export const isMixed = ({ mixed, scales }: Entry) => !!(mixed && scales.elevated && scales.depressed);
 
 /** How many of the days have each icon, most frequent first. */
 export function topIcons(days: { icons: string[] }[]) {
