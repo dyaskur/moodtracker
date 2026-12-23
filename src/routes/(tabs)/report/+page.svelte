@@ -36,6 +36,7 @@
 			: daysOf(month).map((day, i) => ({ name: `${i + 1}`, tick: i % 5 ? '' : `${i + 1}`, mood: entries.get(day)?.mood }))
 	);
 
+	let when: HTMLButtonElement;
 	let choosing = $state(false);
 	function show(next: string) {
 		choosing = false;
@@ -49,11 +50,11 @@
 	<button aria-pressed={!annual} onclick={() => (annual = false)}>Monthly</button>
 	<button aria-pressed={annual} onclick={() => (annual = true)}>Annual</button>
 </div>
-<button class="when" onclick={() => (choosing = true)}>{annual ? year : monthName(`${month}-01`)} <Glyph name="down" size={16} /></button>
+<button bind:this={when} class="when" onclick={() => (choosing = true)}>{annual ? year : monthName(`${month}-01`)} <Glyph name="down" size={16} /></button>
 
 {#if days.length}
 	{#if annual}
-		<YearInBeans {months} onpick={(month) => { show(month); annual = false; scrollTo(0, 0); }} />
+		<YearInBeans {months} onpick={(month) => { show(month); annual = false; when.focus(); scrollTo(0, 0); }} />
 	{:else}
 		<DailyChart {month} {days} />
 	{/if}

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import { dayCount, daysOf, weekday } from '#lib/dates.ts';
 	import type { Entry, Scale } from '#lib/db.ts';
 	import { LEVELS, SCALES } from '#lib/levels.ts';
@@ -20,8 +21,9 @@
 			const logged = days.flatMap((day) => (day.meds?.[id] ? { n: nth(day), ...day.meds[id] } : []));
 			if (!logged.length) return [];
 			const plans = new Set(logged.map(({ dose, of }) => `${dose} ${of ? `×${of}` : 'as needed'}`.trim())); // two when the dose changed
-			const full = logged.filter(({ taken, of }) => taken >= of).length;
-			const note = logged.some(({ of }) => of) ? `${full} of ${dayCount(logged.length)}` : dayCount(full);
+			const planned = logged.filter(({ of }) => of); // a day with it as needed can't miss a dose
+			const full = planned.filter(({ taken, of }) => taken >= of).length;
+			const note = planned.length ? `${full} of ${dayCount(planned.length)}` : dayCount(logged.length);
 			return { id, label: `${name} ${[...plans].join(' → ')}`, note, logged };
 		})
 	);
@@ -36,7 +38,7 @@
 		if (!day) return 'Not logged';
 		const levels = scales.filter((scale) => day.scales[scale] !== undefined);
 		const parts = levels.filter((scale) => day.scales[scale]).map((scale) => `${SCALES[scale].label} ${LEVELS[day.scales[scale]!].toLowerCase()}`);
-		if (levels.length && !parts.length) parts.push('Steady day');
+		if (levels.length && !Object.values(day.scales).some(Boolean)) parts.push('Steady day'); // also looks at scales that are off in Settings
 
 		if (day.sleep) parts.push(day.sleep.length ? `${duration(sleepMinutes(day.sleep))} sleep` : 'No sleep');
 
@@ -57,14 +59,17 @@
 	const bar = $derived(step - 3);
 	const x = (n: number) => (n - 0.5) * step;
 
-	let chosen = $derived(Number(days.at(-1)?.date.slice(8)));
+	let chosen = $derived.by(() => {
+		month; // only another month starts over, and not a day saved in another window
+		return untrack(() => Number(days.at(-1)?.date.slice(8)));
+	});
 	function point(e: PointerEvent & { currentTarget: HTMLElement }) {
 		const from = e.currentTarget.getBoundingClientRect().left;
 		chosen = Math.min(dates.length, Math.max(1, Math.ceil((e.clientX - from) / step)));
 	}
 	let down: PointerEvent | undefined; // the start of a drag, until it goes sideways: up or down is a finger that scrolls the page
 	function drag(e: PointerEvent & { currentTarget: HTMLElement }) {
-		if (!e.buttons || (down && Math.abs(e.clientX - down.clientX) <= Math.abs(e.clientY - down.clientY))) return;
+		if (!e.buttons || (down && Math.abs(e.clientX - down.clientX) <= Math.max(8, Math.abs(e.clientY - down.clientY)))) return;
 		down = undefined;
 		point(e);
 	}
@@ -153,7 +158,7 @@
 				{/each}
 			{/if}
 		</div>
-		{#if symptoms.length > 5 && !all}<button class="text" onclick={() => (all = true)}>Show all {symptoms.length}</button>{/if}
+		{#if symptoms.length > 5}<button class="text" onclick={() => (all = !all)}>{all ? 'Show fewer' : `Show all ${symptoms.length}`}</button>{/if}
 	{:else}
 		<p class="hint">Log highs & lows, sleep or medications to see them side by side.</p>
 	{/if}
@@ -172,7 +177,7 @@
 	.guide { position: absolute; inset: 1.25rem auto 0; border-left: 1.5px dashed var(--accent); translate: -50%; }
 	.label { display: flex; justify-content: space-between; gap: 12px; margin: 9px 0 3px; color: var(--muted); font-size: 0.75rem; }
 	.label span { position: relative; background: var(--card); } /* the dashed line passes behind the words */
-	.label span:first-child { color: var(--text); font-weight: 550; }
+	.label span:first-child { color: var(--text); font-weight: 550; overflow-wrap: anywhere; }
 	.label span:last-child { flex: none; }
 	.label .dot { margin-right: 6px; }
 	svg { display: block; background: repeating-linear-gradient(90deg, var(--line) 0 1px, #0000 1px calc(7 * var(--step))) calc(var(--step) / 2 - 0.5px) 0; } /* a line every week, from day 1 */
