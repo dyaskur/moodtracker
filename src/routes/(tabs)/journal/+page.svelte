@@ -11,6 +11,7 @@
 	import DayCard from '#lib/DayCard.svelte';
 	import Glyph from '#lib/Glyph.svelte';
 	import Header from '#lib/Header.svelte';
+	import { plain } from '#lib/markdown.ts';
 	import { entries, store } from '#lib/store.svelte.ts';
 	import { named, t } from '#lib/text.ts';
 
@@ -21,7 +22,7 @@
 	const texts = $derived.by(() => {
 		const meds = new Map(store.meds.map((med) => [med.id, med.name]));
 		return days.map((day) =>
-			[day.note, ...day.icons.map((id) => store.icons.get(id)?.label), ...Object.keys(day.meds ?? {}).map((id) => meds.get(id)), ...(day.exercise ?? []).map(({ name }) => named(name))].join('\n').toLowerCase()
+			[day.title, day.note, plain(day.note), ...(day.tags ?? []).map((tag) => `#${tag}`), ...day.icons.map((id) => store.icons.get(id)?.label), ...Object.keys(day.meds ?? {}).map((id) => meds.get(id)), ...(day.exercise ?? []).map(({ name }) => named(name))].join('\n').toLowerCase()
 		);
 	});
 	const words = $derived(query.toLowerCase().split(/\s+/).filter(Boolean));

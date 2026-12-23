@@ -14,7 +14,7 @@ beforeEach(async () => {
 	await db.delete();
 	await db.open();
 	await db.entries.bulkAdd([
-		day('2026-12-01', 100, { mood: 4, sleep: [], steps: 0, note: 'line one\nline two "quoted" 🫘', photos: ['p1'] }),
+		day('2026-12-01', 100, { mood: 4, sleep: [], steps: 0, title: 'A title', tags: ['work'], note: 'line one\nline two "quoted" 🫘', photos: ['p1'] }),
 		day('2026-12-02', 100, { scales: { anxious: 0, energy: 2 }, sleep: [{ minutes: 450 }], icons: ['mine.tea'], exercise: [{ name: 'Yoga', minutes: 30 }], photos: ['p2'], meds: { m1: { dose: '5 mg', taken: 1, of: 2 } } })
 	]);
 	await db.photos.bulkAdd([{ id: 'p1', jpeg: jpeg(100_001) }, { id: 'p2', jpeg: jpeg(3) }]); // longer than one piece of the encoder, and no multiple of 3
@@ -127,11 +127,13 @@ test('a file with anything wrong in it is refused', async () => {
 		'a goal out of reach': good.replace('"period":"month"', '"period":"week"'),
 		'a photo without its id': good.replace('{"id":"p1","jpeg"', '{"jpeg"'),
 		'a photo that is no base64': good.replace('"jpeg":"', '"jpeg":"!'),
+		'a tag that is no text': good.replace('"tags":["work"]', '"tags":[1]'),
+		'the same tag twice': good.replace('"tags":["work"]', '"tags":["work","work"]'),
 		'sleep of no length': good.replace('{"minutes":450}', '{"minutes":0}'),
 		'sleep of a whole day, which has no bedtime': good.replace('{"minutes":450}', '{"minutes":1440}'),
 		'sleep that is hours and times at once': good.replace('{"minutes":450}', '{"minutes":450,"start":null}'),
 		'sleep with hours next to times': good.replace('{"minutes":450}', '{"minutes":450},{"start":"23:00","end":"07:00"}'),
-		'a newer version': good.replace('"version":2', '"version":3'),
+		'a newer version': good.replace('"version":3', '"version":4'),
 		'another file': '{"app":"other"}'
 	};
 	for (const [what, text] of Object.entries(broken)) {
@@ -139,7 +141,7 @@ test('a file with anything wrong in it is refused', async () => {
 		await expect(readBackup(new Blob([text])), what).rejects.toThrow(what === 'another file' ? "isn't a Moodtracker" : what === 'a newer version' ? 'newer version' : 'damaged');
 	}
 	expect((await readBackup(new Blob([good]))).entries.length).toBe(2);
-	expect((await readBackup(new Blob([good.replace('"version":2', '"version":1')]))).entries.length).toBe(2); // files from before stay good
+	for (const old of [1, 2]) expect((await readBackup(new Blob([good.replace('"version":3', `"version":${old}`)]))).entries.length).toBe(2); // files from before stay good
 	const withPin = good.replace('"settings":{', '"settings":{"pin":"",');
 	expect(withPin).not.toBe(good);
 	expect((await readBackup(new Blob([withPin]))).settings).toEqual(settings);

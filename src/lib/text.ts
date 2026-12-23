@@ -17,6 +17,9 @@ export function t(text: Text, values: Record<string, string | number> = {}) {
 	return words.replace(/\{(\w+)\}/g, (_, name) => `${values[name]}`);
 }
 
+/** A text in every language, to recognise one that was saved before the language changed. */
+export const inEvery = (text: Text): string[] => [text, ID[text]];
+
 /** For a name that can be one of ours, such as 'walk' or 'Running'. Any other stays as it is. */
 export const named = (name: string) => (Object.hasOwn(ID, name) ? t(name as Text) : name);
 

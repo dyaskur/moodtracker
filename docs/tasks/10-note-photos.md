@@ -73,7 +73,13 @@ In the test, a 4000 × 3000 photo of 750 KB became 1600 × 1200 and 166 KB, and 
 
 ## Build
 
-1. `src/lib/blocks/Note.svelte` is one text area that saves on every `input` event. Give it `field-sizing: content` so it grows with the text, and a minimum of three lines for browsers without it. The placeholder is "Anything you want to remember?"
+1. `src/lib/blocks/Note.svelte` is one text area that saves on every `input` event. Give it `field-sizing: content` so it grows with the text, and a minimum of three lines for browsers without it. The placeholder is "Anything you want to remember?" Around it are:
+   - the date, with the levels of Elevated (↑) and Depressed (↓) and the hours of sleep
+   - "Need an idea?", with six questions. A tap puts the question below the text as `> question`, and it takes the place of one that has no answer yet
+   - a switch between a sans and a serif font, and a preview of the Markdown
+   - an optional title, and tags (`blocks/Tags.svelte`). Both are in the journal search, the day card, the spreadsheet and the backup
+   - the number of words, and whether the note is saved
+   - the J key, which starts writing. The hint is hidden on touch screens
 2. `src/lib/blocks/Photos.svelte` shows three squares. "+" opens `<input type="file" accept="image/*" multiple>`, which offers the camera and the photo library on phones. Take only as many files as there are free squares.
 3. A tap on a photo opens it full screen in a `<dialog>`. The × on a square asks first, then removes it: a photo taken inside the app has no other copy.
 4. Show the first photo on the day card, full width and 130 px high.
@@ -84,4 +90,6 @@ In the test, a 4000 × 3000 photo of 750 KB became 1600 × 1200 and 166 KB, and 
 - [x] A photo added offline is still there after a reload offline.
 - [x] Removing a photo, or deleting the day, also removes it from the `photos` table (DevTools, Application, IndexedDB).
 - [x] Picking five photos on an empty day keeps three.
+- [x] Two questions in a row leave only the second one, unless the first has an answer.
+- [x] Searching the journal for `#tag` or a word of the title finds the day.
 - [ ] A portrait photo from a real phone stands upright.

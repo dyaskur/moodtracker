@@ -8,7 +8,7 @@ import { changeEverything, entries, store, withNew } from './store.svelte.ts';
 import { t } from './text.ts';
 import { THEMES, type Theme } from './themes.ts';
 
-const VERSION = 2; // raise it when an older app would read a new file wrongly. 2: added rows in Highs & lows, and sleep with only the hours
+const VERSION = 3; // raise it when an older app would read a new file wrongly. 2: added rows in Highs & lows, and sleep with only the hours. 3: a day can have only a title or tags, which an older app deletes as empty
 const START = '{"app":"moodtracker",';
 
 /** The settings that belong to the person. The PIN and what this device was told or asked stay out. */
@@ -92,7 +92,9 @@ const valid = shape({
 		exercise: maybe(list(shape({ name: text, minutes: whole(1, 1440) }), 1)),
 		steps: maybe(whole(0, 999_999)),
 		icons: list(text),
+		title: maybe(text),
 		note: text,
+		tags: maybe((v) => list(text, 1)(v) && new Set(v as string[]).size === (v as string[]).length), // the day page can't show one twice
 		photos: list(text, 0, MAX_PHOTOS),
 		updatedAt: whole(0, Number.MAX_SAFE_INTEGER)
 	})),

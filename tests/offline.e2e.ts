@@ -32,6 +32,23 @@ test('a day logged without a network is there after a restart', async ({ page })
 	await expect(page.getByRole('button', { name: 'walk' })).toHaveAttribute('aria-pressed', 'true');
 });
 
+test('a question goes below what is written, and takes the place of one without an answer', async ({ page }) => {
+	await page.goto('/entry');
+	const note = page.getByRole('textbox', { name: "Today's note" });
+	const ask = async (question: string) => {
+		await page.getByRole('button', { name: 'Need an idea?' }).click();
+		await page.getByRole('button', { name: question }).click();
+	};
+	await note.fill('Slept badly.');
+	await ask('What helped me');
+	await ask('What changed my mood');
+	await page.keyboard.type('A long walk.'); // the cursor waits below the question
+	await ask('What helped me');
+	await page.waitForTimeout(100); // a tap reaches the disk within about 10 ms
+	await page.reload();
+	await expect(note).toHaveValue('Slept badly.\n\n> What changed my mood or energy today?\nA long walk.\n\n> What helped me today, even a little?\n');
+});
+
 test('a deleted day stays deleted when going back leaves the page', async ({ page }) => {
 	await page.goto('/entry'); // opened by its address, so the page before it is a separate one
 	await page.getByRole('button', { name: 'good', exact: true }).click();

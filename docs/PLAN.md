@@ -112,12 +112,13 @@ src/
     text.ts  text.id.ts               every text in the chosen language; the English text is the key
     install.svelte.ts                 whether and how this browser can install the app
     meds.ts  photos.ts                logging a dose, adding a photo
+    markdown.ts                       the few Markdown signs a note can use, and its word count
     goals.ts  exercise.ts             progress of a goal, the list of activities
     themes.ts  picture.ts             the shapes of the beans, the month as a picture
     backup.ts  csv.ts  files.ts       backup and restore, the spreadsheet, sharing and saving a file
     lock.svelte.ts  fortunes.ts       the PIN lock, a line for every day
     stats.ts  levels.ts  presets.ts   calculations, level texts, symptoms per condition
-    Bean  Tile  Level  Glyph  Sheet  Header  TabBar  DayCard  MonthPicker  Photo  Conditions  InstallCard  InstallSheet
+    Bean  Tile  Level  Glyph  Sheet  Header  TabBar  DayCard  MonthPicker  Photo  Conditions  InstallCard  InstallSheet  Markdown
     Backdrop  Cookie  Fortune  Lock  PinPad  ShareMonth  FileButtons  Restore   (.svelte)
     blocks/                           one component per block on the entry page
     report/                           one component per report card
@@ -134,5 +135,6 @@ src/
 - A day shows only the mood, Highs & lows, Sleep, Emotions and the note, plus goals and medications once there are any. The other blocks wait under "Log more", unless the day has something in them. "Always show on a day" in Customize changes that for each block (`isMain()` in `store.svelte.ts`).
 - Sleep asks only for the hours. "Enter bedtime and wake-up" switches to the times, which the chart in Sleep Analysis needs, and the next days then ask for the times too.
 - Highs & lows can have rows with your own names. They have the same four levels, and they show in the calendar, the daily chart, the spreadsheet and the backup.
+- A note can have a title and tags, and it understands only headings, quotes, lists, bold and italic. `markdown.ts` reads those into plain data, so a note can never add HTML to the page.
 - Reminders wait until there is a server, because browsers can't schedule a notification by themselves.
 - The app is in English and Indonesian. The names of the blocks and icons that come with it are saved in English and shown in the chosen language, and a name you typed stays as it is.
