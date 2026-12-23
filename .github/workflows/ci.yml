@@ -1,0 +1,70 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  pull-requests: write # the preview comment
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  BRANCH: ${{ github.event.pull_request && format('pr-{0}', github.event.pull_request.number) || 'main' }}
+  COMMIT: ${{ github.event.pull_request.head.sha }} # empty on main, where deploy.sh takes the one that is checked out
+
+jobs:
+  test-and-deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event_name == 'push' && 'main' || '' }} # the newest main, so running an old run again can't put an old version online
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - run: npm test # also makes the build
+
+      - name: Deploy to Cloudflare Pages
+        id: site
+        if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository # forks get no secrets
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: scripts/deploy.sh build moodtracker "$BRANCH"
+
+      - name: Open every screen and compare with main
+        if: steps.site.outputs.url
+        env:
+          LINK: ${{ steps.site.outputs.alias }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          sudo apt-get install -y fonts-roboto > /dev/null
+          node scripts/preview.mjs "${{ steps.site.outputs.url }}" https://moodtracker-shots-1du.pages.dev
+
+      # On main these become the pictures that the next pull requests are compared with, so there they must be without errors.
+      # preview.mjs writes comment.md after the last picture, so without that file some are missing.
+      - name: Publish the screenshots
+        id: shots
+        if: ${{ hashFiles('shots/comment.md') && (success() || failure() && github.event.pull_request) }}
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: scripts/deploy.sh shots moodtracker-shots "$BRANCH"
+
+      - name: Comment on the pull request
+        if: ${{ !cancelled() && github.event.pull_request && steps.shots.outputs.url }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sed -i 's|SHOTS|${{ steps.shots.outputs.url }}|g' shots/comment.md
+          gh pr comment ${{ github.event.pull_request.number }} --edit-last --create-if-none --body-file shots/comment.md
