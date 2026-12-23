@@ -9,13 +9,19 @@
 	import Glyph from '#lib/Glyph.svelte';
 	import Header from '#lib/Header.svelte';
 	import MonthPicker from '#lib/MonthPicker.svelte';
+	import BestWorst from '#lib/report/BestWorst.svelte';
 	import DailyChart from '#lib/report/DailyChart.svelte';
+	import Frequent from '#lib/report/Frequent.svelte';
+	import MoodBar from '#lib/report/MoodBar.svelte';
+	import MoodFlow from '#lib/report/MoodFlow.svelte';
 	import Sheet from '#lib/Sheet.svelte';
 	import { entries, store } from '#lib/store.svelte.ts';
 
 	const thisMonth = $derived(store.today.slice(0, 7));
 	const month = $derived(chosen ?? thisMonth);
-	const days = $derived(daysOf(month).flatMap((day) => entries.get(day) ?? []));
+	const dates = $derived(daysOf(month));
+	const days = $derived(dates.flatMap((day) => entries.get(day) ?? []));
+	const flow = $derived(dates.map((day, i) => ({ name: `${i + 1}`, tick: i % 5 ? '' : `${i + 1}`, mood: entries.get(day)?.mood })));
 
 	let choosing = $state(false);
 	function show(next: string) {
@@ -34,6 +40,10 @@
 
 {#if days.length}
 	<DailyChart {month} {days} />
+	<MoodFlow points={flow} unit="days" />
+	<MoodBar {days} />
+	<Frequent {days} />
+	<BestWorst {days} />
 {:else}
 	<p class="empty">Nothing logged this month.</p>
 {/if}

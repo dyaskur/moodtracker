@@ -71,11 +71,18 @@ test('best and worst need 3 rated days and must differ from the overall average'
 
 ## Too little data
 
-Show the title and one line in place of the card. Mood Flow needs 2 rated days: "Log 2 days to see your flow." Best & Worst needs one icon with 3 rated days and a difference: "Log an icon on 3 days to see what goes with good and bad days."
+Show the title and one line in place of the card.
+
+| Card | Needs | Line |
+| --- | --- | --- |
+| Mood Flow | 2 rated days | "Log 2 days to see your flow." |
+| Mood Bar | 1 rated day | "Rate a day to see your mix of moods." |
+| Frequently Recorded | 1 icon | "Log an icon to see what comes up most." |
+| Best & Worst | one icon with 3 rated days and a difference | "Log an icon on 3 days to see what goes with good and bad days." |
 
 ## Done when
 
-- [ ] `npm test` passes.
-- [ ] The four cards match the picture in light and dark.
-- [ ] A month with one logged day, and a month with none, show no broken chart and no "NaN".
-- [ ] An icon renamed in Customize shows its new name, and a hidden one still appears.
+- [x] `npm test` passes.
+- [x] The four cards match the picture in light and dark.
+- [x] A month with one logged day, and a month with none, show no broken chart and no "NaN".
+- [x] An icon renamed in Customize shows its new name, and a hidden one still appears.
