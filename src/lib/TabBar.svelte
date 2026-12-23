@@ -6,6 +6,11 @@
 	import { entries, saveEntry, store } from '#lib/store.svelte.ts';
 
 	let { open = $bindable(false) }: { open?: boolean } = $props();
+	let log: HTMLButtonElement;
+	function close() {
+		open = false;
+		log.focus();
+	}
 	const today = $derived(`/entry?date=${store.today}`);
 
 	const pick = (mood: Mood) => {
@@ -26,12 +31,12 @@
 	</a>
 {/snippet}
 
-<svelte:window onkeydown={(e) => { if (e.key === 'Escape') open = false; }} />
+<svelte:window onkeydown={(e) => { if (open && e.key === 'Escape') close(); }} />
 
 {#if open}
-	<button class="veil" aria-label="Close" onclick={() => (open = false)}></button>
+	<button class="veil" aria-label="Close" onclick={close}></button>
 	<div class="pop" role="dialog" aria-label="How was your day?">
-		<h2>How was your day?</h2>
+		<h2 tabindex="-1" {@attach (h2) => h2.focus()}>How was your day?</h2>
 		<div class="beans">
 			{#each [5, 4, 3, 2, 1] as const as mood (mood)}
 				<button aria-label={MOODS[mood]} onclick={() => pick(mood)}><Bean {mood} /></button>
@@ -44,7 +49,7 @@
 	<div class="bar"></div>
 	{@render tab('/', 'Calendar', 'calendar')}
 	{@render tab('/report', 'Report', 'report')}
-	<button class="log" aria-label="Log today" aria-expanded={open} onclick={() => (entries.get(store.today)?.mood ? goto(today) : (open = !open))}><Bean mood={4} /></button>
+	<button bind:this={log} class="log" aria-label="Log today" aria-expanded={open} onclick={() => (entries.get(store.today)?.mood ? goto(today) : (open = !open))}><Bean mood={4} /></button>
 	{@render tab('/journal', 'Journal', 'journal')}
 	{@render tab('/settings', 'Settings', 'settings')}
 </nav>
@@ -63,7 +68,7 @@
 	.veil { position: fixed; inset: 0; z-index: 1; background: color-mix(in srgb, var(--bg) 45%, #0000); backdrop-filter: blur(7px); animation: fade 0.15s; }
 	.pop { inset: auto 38px calc(126px + env(safe-area-inset-bottom)); max-width: 340px; padding: 18px 16px 20px; border-radius: 22px; background: var(--card); box-shadow: 0 10px 34px #0002; text-align: center; animation: rise 0.18s ease-out; }
 	.pop::after { content: ''; position: absolute; left: 50%; bottom: -9px; width: 20px; height: 20px; border-radius: 3px; background: var(--card); transform: translateX(-50%) rotate(45deg); }
-	h2 { margin: 0 0 14px; font-size: 1rem; font-weight: 600; }
+	h2 { margin: 0 0 14px; outline: none; font-size: 1rem; font-weight: 600; }
 	.beans { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; }
 	@keyframes fade { from { opacity: 0; } }
 	@keyframes rise { from { opacity: 0; transform: translateY(12px) scale(0.96); } }
