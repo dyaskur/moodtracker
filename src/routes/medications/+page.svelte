@@ -83,7 +83,7 @@
 			<legend>How often</legend>
 			<div class="segments">
 				{#each ['As needed', '1 a day', '2', '3', '4'] as text, perDay (perDay)}
-					<label><input class="visually-hidden" type="radio" bind:group={draft.perDay} value={perDay} aria-label={perDay > 1 ? `${text} a day` : text} /><b>{text}</b></label>
+					<label><input class="visually-hidden" type="radio" name="often" bind:group={draft.perDay} value={perDay} aria-label={perDay > 1 ? `${text} a day` : text} /><b>{text}</b></label>
 				{/each}
 			</div>
 		</fieldset>
