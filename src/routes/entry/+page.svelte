@@ -23,9 +23,9 @@
 
 	const rate = (mood: Mood) => saveEntry(date, (e) => { e.mood = e.mood === mood ? undefined : mood; });
 
-	function remove() {
-		deleteEntry(date);
+	async function remove() {
 		deleting = false;
+		await deleteEntry(date); // going back can leave the document, and then the browser cancels a deletion that is still running
 		goBack();
 	}
 </script>
