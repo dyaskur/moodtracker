@@ -76,6 +76,8 @@ button { cursor: pointer; touch-action: manipulation; }
 
 .card { margin-top: 12px; padding: 16px; border-radius: 18px; background: var(--card); }
 .primary { width: 100%; min-height: 50px; border: 0; border-radius: 14px; background: var(--accent-strong); color: #fff; font-weight: 650; }
+.soft { display: grid; place-items: center; width: 100%; min-height: 46px; margin-top: 12px; border: 0; border-radius: 12px; background: var(--soft); color: var(--soft-text); font-size: 0.94rem; font-weight: 600; text-decoration: none; }
+.quiet { width: 100%; min-height: 44px; margin-top: 12px; border: 0; background: none; color: var(--muted); font-size: 0.9rem; }
 .empty { margin: 36px 16px; color: var(--muted); font-size: 0.9rem; text-align: center; }
 .tiles { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px 6px; }
 /* The parts of an entry block. Buttons are 44 px to tap, and the negative margin keeps the title row as low as its text. */
@@ -86,9 +88,16 @@ button { cursor: pointer; touch-action: manipulation; }
 .clear { place-items: center; }
 button.clear svg { padding: 3px; border-radius: 50%; background: var(--faint); color: var(--card); stroke-width: 3.4; }
 .field { display: flex; align-items: center; min-height: 46px; padding: 0 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--inset); }
-.field input { outline: none; }
+.field input { min-height: 44px; padding: 0; border: 0; outline: none; background: none; appearance: none; }
+@media (pointer: coarse) { .field input::-webkit-calendar-picker-indicator { display: none; } } /* phones open their own wheel on a tap */
 .field:focus-visible, .field:has(input:focus) { outline: 2px solid var(--accent-text); outline-offset: -1px; }
 .hint { margin: 8px 0 0; padding: 8px 10px; border-radius: 10px; background: var(--inset); font-size: 0.81rem; line-height: 1.35; }
+/* One medication: picture, name and dose, then whatever can be done with it */
+.med { display: flex; align-items: center; gap: 10px; min-height: 52px; }
+.med img { width: 34px; padding: 7px; border-radius: 50%; background: var(--tile-on); }
+.med div { flex: 1; }
+.med b { display: block; font-size: 0.906rem; font-weight: 600; }
+.med small { color: var(--muted); font-size: 0.78rem; }
 .dot { flex: none; display: inline-block; width: 9px; height: 9px; border-radius: 50%; }
 .text { min-height: 44px; padding: 0; border: 0; background: none; color: var(--accent-text); font-size: 0.875rem; font-weight: 600; }
 /* A picked bean, icon or level grows to 1.08 and settles back: linear() overshoots the tiny step to 1.001 by 80 times.

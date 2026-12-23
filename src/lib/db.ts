@@ -45,6 +45,9 @@ export interface Med {
 	order: number;
 }
 
+/** For new medications and photos. crypto.randomUUID() doesn't exist when a phone opens the app over plain http on the same Wi-Fi. */
+export const newId = () => crypto.getRandomValues(new Uint32Array(4)).join('-');
+
 export const db = new Dexie('moodtracker') as Dexie & {
 	entries: EntityTable<Entry, 'date'>;
 	blocks: EntityTable<Block, 'id'>;

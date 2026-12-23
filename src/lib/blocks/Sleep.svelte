@@ -69,6 +69,5 @@
 	.field { gap: 6px; padding-right: 0; }
 	.field + .field, .hint + .field { margin-top: 8px; }
 	.field .clear { margin-left: auto; }
-	input { min-height: 44px; padding: 0; border: 0; background: none; appearance: none; font-variant-numeric: tabular-nums; text-align: center; }
-	@media (pointer: coarse) { input::-webkit-calendar-picker-indicator { display: none; } } /* phones open their time wheel on a tap */
+	input { font-variant-numeric: tabular-nums; text-align: center; }
 </style>

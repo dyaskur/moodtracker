@@ -5,6 +5,7 @@
 	import { goBack } from '#lib/back.ts';
 	import Bean from '#lib/Bean.svelte';
 	import Icons from '#lib/blocks/Icons.svelte';
+	import Meds from '#lib/blocks/Meds.svelte';
 	import Scales from '#lib/blocks/Scales.svelte';
 	import Sleep from '#lib/blocks/Sleep.svelte';
 	import { fromKey, longDate, shortDate, toKey } from '#lib/dates.ts';
@@ -59,6 +60,7 @@
 		{#each store.blocks.filter((b) => !b.hidden) as block (block.id)}
 			{#if block.kind === 'scales'}<Scales {block} {date} />
 			{:else if block.kind === 'sleep'}<Sleep {block} {date} />
+			{:else if block.kind === 'meds'}<Meds {block} {date} />
 			{:else if block.kind === 'icons'}<Icons {block} {date} />{/if}
 		{/each}
 	{/key}
@@ -82,7 +84,6 @@
 	.beans { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin-top: 14px; }
 	.beans button { padding: 0; border: 0; background: none; }
 
-	.quiet { width: 100%; min-height: 44px; margin-top: 12px; border: 0; background: none; color: var(--muted); font-size: 0.9rem; }
 	footer { position: sticky; bottom: 0; margin: auto -16px 0; padding: 20px 16px calc(16px + env(safe-area-inset-bottom)); background: linear-gradient(#0000, var(--bg) 26%); }
 	p { margin: 0 0 16px; text-align: center; text-wrap: balance; }
 	.danger { background: var(--irritable-3); }
