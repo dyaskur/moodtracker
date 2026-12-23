@@ -1,7 +1,9 @@
 import type { Scale } from './db.ts';
+import type { Theme } from './themes.ts';
 
 const defaults = {
 	theme: 'system' as 'system' | 'light' | 'dark',
+	beans: 'classic' as Theme, // how the beans and the calendar look
 	weekStart: 0 as 0 | 1, // 0 Sunday, 1 Monday
 	conditions: [] as string[],
 	scales: ['elevated', 'depressed', 'irritable', 'anxious'] as Scale[], // rows shown in Highs & lows

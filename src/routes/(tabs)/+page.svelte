@@ -7,6 +7,7 @@
 
 <script lang="ts">
 	import { goto } from '$app/navigation';
+	import Backdrop from '#lib/Backdrop.svelte';
 	import Bean from '#lib/Bean.svelte';
 	import { dayCount, daysOf, longDate, monthName, toKey } from '#lib/dates.ts';
 	import DayCard from '#lib/DayCard.svelte';
@@ -88,6 +89,7 @@
 	}
 </script>
 
+<Backdrop />
 <Header>
 	{#snippet left()}
 		<button class="lens" aria-label="Show on calendar: {icon?.label ?? (scale ? SCALES[scale].label : 'Mood')}" onclick={() => (looking = true)}>

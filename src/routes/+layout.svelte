@@ -24,6 +24,7 @@
 	const dark = new MediaQuery('prefers-color-scheme: dark');
 	$effect(() => {
 		document.documentElement.dataset.theme = settings.theme;
+		document.documentElement.dataset.beans = settings.beans;
 		void dark.current; // the page changes its colour by itself, and the phone's status bar has to follow
 		document.querySelector<HTMLMetaElement>('[name=theme-color]')!.content = getComputedStyle(document.body).backgroundColor;
 	});

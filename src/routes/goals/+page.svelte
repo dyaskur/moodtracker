@@ -8,9 +8,9 @@
 	import Tile from '#lib/Tile.svelte';
 
 	const taken = $derived(new Set(store.goals.map(({ id }) => id)));
-	const free = $derived(store.blocks.flatMap((b) => {
-		const icons = b.hidden || b.id === 'symptoms' ? [] // nobody aims for a symptom
-			 : b.icons.filter((i) => !i.hidden && !taken.has(i.id));
+	/** What a new goal can be about. Nobody aims for a symptom. */
+	const free = $derived(store.blocks.filter((b) => !b.hidden && b.id !== 'symptoms').flatMap((b) => {
+		const icons = b.icons.filter((i) => !i.hidden && !taken.has(i.id));
 		return icons.length ? [{ id: b.id, name: b.name, icons }] : [];
 	}));
 

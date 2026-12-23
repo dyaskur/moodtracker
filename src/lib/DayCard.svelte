@@ -19,7 +19,7 @@
 		if (entry.sleep) list.push({ colour: 'sleep', text: entry.sleep.length ? `${duration(sleepMinutes(entry.sleep))} sleep` : 'No sleep' });
 		if (entry.meds) {
 			const { taken, of, asNeeded } = doses(entry.meds);
-			list.push({ colour: 'mood-3', text: of ? `Meds ${taken}/${of}` : `Meds ×${asNeeded}` });
+			list.push({ colour: 'accent', text: of ? `Meds ${taken}/${of}` : `Meds ×${asNeeded}` });
 		}
 		return list;
 	});

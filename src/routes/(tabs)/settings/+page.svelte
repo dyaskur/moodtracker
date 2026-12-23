@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { dev } from '$app/env';
+	import Bean from '#lib/Bean.svelte';
 	import Conditions from '#lib/Conditions.svelte';
 	import Glyph from '#lib/Glyph.svelte';
 	import Header from '#lib/Header.svelte';
@@ -8,8 +9,10 @@
 	import { fillSample } from '#lib/sample.ts';
 	import { settings } from '#lib/settings.svelte.ts';
 	import Sheet from '#lib/Sheet.svelte';
+	import { THEMES, type Theme } from '#lib/themes.ts';
 	import { store } from '#lib/store.svelte.ts';
 
+	let decorating = $state(false);
 	let tracking = $state(false);
 	function track(condition: string) {
 		const on = settings.conditions.includes(condition);
@@ -36,6 +39,7 @@
 			{/each}
 		</div>
 	</div>
+	<button onclick={() => (decorating = true)}>Bean theme <span>{THEMES[settings.beans].name}<Glyph name="right" size={18} /></span></button>
 	<div role="radiogroup" aria-label="Week starts on">
 		Week starts on
 		<div class="segments">
@@ -54,6 +58,18 @@
 
 {#if dev}<button class="primary" onclick={() => fillSample(120)}>Fill 120 sample days</button>{/if}
 
+<Sheet bind:open={decorating} title="Bean theme">
+	<div class="themes" role="radiogroup" aria-label="Bean theme">
+		{#each Object.keys(THEMES) as Theme[] as theme (theme)}
+			<label data-beans={theme} style:--sky={THEMES[theme].scenery?.sky ?? 'var(--inset)'}>
+				<input class="visually-hidden" type="radio" name="beans" bind:group={settings.beans} value={theme} />
+				<b>{THEMES[theme].name}<i><Glyph name="tick" size={18} /></i></b>
+				<span>{#each [5, 4, 3, 2, 1] as const as mood (mood)}<Bean {mood} {theme} />{/each}</span>
+			</label>
+		{/each}
+	</div>
+</Sheet>
+
 <Sheet bind:open={tracking} title="What I track">
 	<Conditions picked={settings.conditions} ontoggle={track} />
 	<p class="note">Adding one shows its symptoms. Removing one hides nothing.</p>
@@ -67,6 +83,14 @@
 	.segments { margin: 4px 0 4px auto; }
 	.segments b { padding: 0 11px; }
 	@media (max-width: 340px) { .segments b { padding: 0 7px; } } /* room for 'Week starts on' */
+	.themes { display: grid; gap: 10px; }
+	.themes label { position: relative; padding: 12px 14px 14px; border-radius: 16px; background: var(--sky); cursor: pointer; }
+	.themes label:has(:checked) { box-shadow: 0 0 0 2.5px var(--accent-strong); }
+	.themes label:has(:focus-visible) { outline: 2.5px solid var(--accent-text); outline-offset: 4px; }
+	.themes b { display: flex; justify-content: space-between; min-height: 24px; font-size: 0.906rem; font-weight: 600; }
+	.themes b i { display: none; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--accent-strong); color: #fff; }
+	.themes :checked + b i { display: grid; }
+	.themes span { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin: 8px 0 0; }
 	.primary { margin-top: 12px; }
 	.note { margin: 14px 0 0; color: var(--muted); font-size: 0.81rem; }
 </style>

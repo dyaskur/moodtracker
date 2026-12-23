@@ -14,3 +14,18 @@ New blocks on the entry page are only added to the list in `src/lib/seed.ts`. `l
 - A reached goal turns gold and gets a tick. The card gets a gold edge when all of them are reached.
 - `/goals` has the list. Symptoms aren't offered there, because nobody aims for one.
 - An icon that is deleted takes its goal along.
+
+## 2 Themes
+
+A theme is five looks and something behind the calendar, as in [dailybean-themes.jpg](../ref/dailybean-themes.jpg). Besides the beans there are two, both our own drawings:
+
+| Theme | Great to awful | Behind the calendar |
+| --- | --- | --- |
+| Sky | sun, sun behind a cloud, cloud, rain, thunder | hills and two balloons, with stars in the dark |
+| Garden | sunflower, blossom, leaf, bellflower, acorn | a meadow with flowers |
+
+- "Bean theme" in Settings opens a sheet that shows all three. The choice is `settings.beans`.
+- `src/lib/themes.ts` has every shape as a path, because the month's picture (part 5) draws the same ones on a canvas. `Bean.svelte` is still the only place in the app that draws a bean.
+- The faces are the same in every theme, and each look has an outline of its own. So a mood can be told without its colour.
+- The colours are in `app.css` under `[data-beans]`, and the root element carries the chosen name. The charts use the same `--mood` variables, so they follow the theme. The dots for medications are now `--accent`, because "taken" has nothing to do with a mood.
+- To add a theme, add it to `THEMES` and give it colours and a `--notch`, the colour of its ground.

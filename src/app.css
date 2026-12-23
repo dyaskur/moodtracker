@@ -17,12 +17,7 @@
 	--soft: light-dark(#e5f2d6, #3c5744);
 	--soft-text: light-dark(#2c7944, #b9e3c1);
 
-	/* Beans: 5 great, 4 good, 3 okay, 2 bad, 1 awful */
-	--mood-5: #fbe68d;
-	--mood-4: #b7d68a;
-	--mood-3: #60ae72;
-	--mood-2: #3b7751;
-	--mood-1: #6b7773;
+	/* Beans. Their own colours are below, one set per theme. */
 	--ink: #1e1e1e; /* faces, and marks on coloured circles */
 	--bean-off: light-dark(#f6f6f4, #3a3b39);
 	--bean-off-ink: light-dark(#d4d6d0, #777777);
@@ -62,6 +57,42 @@
 
 [data-theme='light'] { color-scheme: light; }
 [data-theme='dark'] { color-scheme: dark; }
+
+/* Bean themes: 5 great, 4 good, 3 okay, 2 bad, 1 awful. The shapes are in themes.ts; these colours are here because the charts use them too. */
+:root, [data-beans='classic'] {
+	--mood-5: #fbe68d;
+	--mood-4: #b7d68a;
+	--mood-3: #60ae72;
+	--mood-2: #3b7751;
+	--mood-1: #6b7773;
+}
+[data-beans='sky'] {
+	--mood-5: #ffd968;
+	--mood-4: #b9dcf4;
+	--mood-3: #8ab6de;
+	--mood-2: #6287bd;
+	--mood-1: #6d7197;
+	--extra-5: #fbb34c;
+	--extra-4: #ffd968;
+	--extra-2: #8fc1ea;
+	--extra-1: #ffd04f;
+}
+[data-beans='garden'] {
+	--mood-5: #fbc945;
+	--mood-4: #f6a9be;
+	--mood-3: #8fc47c;
+	--mood-2: #8495cf;
+	--mood-1: #a58a78;
+	--extra-5: #e9a765;
+	--extra-4: #fde4ea;
+	--extra-3: #6ba35a;
+	--extra-2: #6ba35a;
+	--extra-1: #7d6354;
+}
+/* The calendar with something drawn behind it: grey text gets darker or lighter, and the space around the tab bar's bean takes the colour of the ground. */
+:root:has(.backdrop) { --muted: light-dark(#4c514a, #b9bcb5); --day-empty: light-dark(#ffffff9c, #ffffff17); }
+[data-beans='sky']:has(.backdrop) { --notch: light-dark(#b3d8bd, #20382f); }
+[data-beans='garden']:has(.backdrop) { --notch: light-dark(#bfdca4, #2c4630); }
 
 *, ::before, ::after { box-sizing: border-box; }
 
