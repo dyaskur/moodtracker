@@ -15,7 +15,7 @@ export const lock = {
 		locked = false;
 		return true;
 	},
-	/** For a forgotten PIN: it stops working a day from now. Nothing is lost, and someone who only picked up the phone doesn't get in. */
+	/** For a forgotten PIN: it stops working a day from now. Nothing is lost, and someone who only picked up the phone doesn't get in, unless they also move its clock: there is no server that knows the time. */
 	forget() { settings.pinEnds = Date.now() + DAY; }
 };
 

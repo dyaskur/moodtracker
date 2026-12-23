@@ -33,7 +33,7 @@ A theme is five looks and something behind the calendar, as in [dailybean-themes
 ## 3 More report cards
 
 - Sleep Analysis is in the monthly report. Every day is a column from 6 PM the evening before to 6 PM, so a night is one piece, and naps stand below it. Above the chart are the usual bedtime, the usual wake-up time and the average length.
-- The usual times are averages on a circle, or 23:00 and 01:00 would give noon. The night is the longest period of a day, so a nap doesn't count as a bedtime.
+- The usual times are averages on a circle, or 23:00 and 01:00 would give noon. The night is the longest period of a day that isn't a nap, and a day with only naps has none. A nap starts between 9 AM and 6 PM and takes less than 3 hours, so two hours of sleep at 3 AM are a short night.
 - Bars are orange under 6 hours, as in the daily chart, green from 6 to 9, and darker above 9. The length of the bar says the same without colour.
 - Icon Deep Dive is in both reports. It shows how many days with one icon had each mood, and compares their average with that of all rated days. It opens on the most frequent icon, and a tap on it lists the others. Under 0.1 it says "about the same", like Best & Worst.
 
@@ -44,7 +44,7 @@ A four-digit code keeps curious people out. It doesn't encrypt anything: someone
 - "PIN lock" in Settings asks for the digits twice. When there is a PIN, the same row changes it or turns it off.
 - The app locks when it opens and after a minute in the background. A shorter visit to another app, or picking a photo, doesn't lock it.
 - The lock is a modal `<dialog>`, so it lies above an open sheet or photo. The page below stays as it was.
-- There is no server that could reset a forgotten PIN, and deleting the journal would be too high a price. So "Forgot your PIN?" removes it after 24 hours. Entering the right PIN before then calls that off.
+- There is no server that could reset a forgotten PIN, and deleting the journal would be too high a price. So "Forgot your PIN?" removes it after 24 hours. Entering the right PIN before then calls that off. Moving the phone's clock forward gets around the wait, and only a server could prevent that.
 - The PIN is `settings.pin`. A backup file (task 20) leaves it out.
 
 ## 5 Share the month
@@ -60,7 +60,7 @@ A four-digit code keeps curious people out. It doesn't encrypt anything: someone
 Typed in by hand, because a web app can't read Apple Health or Health Connect. [dailybean-sleep.jpg](../ref/dailybean-sleep.jpg) shows both cards.
 
 - A day has `exercise`, a list of a name and minutes, and `steps`. Zero steps is an answer, an empty field is "not logged". An empty exercise list isn't kept.
-- "+" offers 15 activities, and starts with the minutes of the last time. A number of minutes that can't be right isn't saved, and the field goes back to the last good one.
+- "+" offers 15 activities, and starts with the minutes of the last time. Minutes or steps that can't be right aren't kept: leaving the field brings back the number from before.
 - Both are chips on the day card, words in the journal's search, and rows in the daily chart.
 
 ## 7 Fortune cookie

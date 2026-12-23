@@ -26,9 +26,15 @@
 			if (!e.exercise?.length) delete e.exercise;
 		});
 	}
-	/** A number that can't be right isn't saved, and leaving the field brings the last good one back. */
+	let before = 0; // the minutes when the field got the focus
+	/** Saves at every key, because the app can be closed at any moment. */
 	function edit(input: HTMLInputElement, i: number) {
 		if (input.value && input.validity.valid) saveEntry(date, (e) => { e.exercise![i].minutes = input.valueAsNumber; });
+	}
+	/** Leaving a number that can't be right brings the one from before back, or 5000 would stay as the 500 it was on the way. */
+	function leave(input: HTMLInputElement, i: number) {
+		if (list[i].minutes !== before && !(input.value && input.validity.valid)) saveEntry(date, (e) => { e.exercise![i].minutes = before; });
+		input.value = `${list[i].minutes}`;
 	}
 </script>
 
@@ -43,7 +49,7 @@
 			<img src="/icons/{ACTIVITIES[name] ?? ACTIVITIES.Other}.svg" alt="" />
 			<div><b>{name}</b></div>
 			<label class="field">
-				<input type="number" inputmode="numeric" min="1" max="1440" aria-label="Minutes of {name}" value={minutes} oninput={(e) => edit(e.currentTarget, i)} onblur={(e) => (e.currentTarget.value = `${minutes}`)} /> min
+				<input type="number" inputmode="numeric" min="1" max="1440" aria-label="Minutes of {name}" value={minutes} oninput={(e) => edit(e.currentTarget, i)} onfocus={() => (before = minutes)} onblur={(e) => leave(e.currentTarget, i)} /> min
 			</label>
 			<button class="clear" aria-label="Remove {name}" onclick={() => remove(i)}><Glyph name="close" /></button>
 		</div>

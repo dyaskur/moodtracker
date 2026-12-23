@@ -49,9 +49,12 @@ export function averageTime(times: string[]) {
 	return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
 }
 
-/** The night of a day is its longest period, and the others are naps. */
+/** A nap starts between 9 AM and 6 PM and takes less than 3 hours. Two hours of sleep at 3 AM are a short night. */
+const isNap = (period: { start: string; end: string }) => period.start >= '09:00' && period.start < '18:00' && sleepMinutes([period]) < 180;
+
+/** The night of a day is its longest period. A day with only naps has none. */
 export const night = (periods: { start: string; end: string }[]) =>
-	periods.reduce<{ start: string; end: string } | undefined>((longest, period) => (longest && sleepMinutes([longest]) >= sleepMinutes([period]) ? longest : period), undefined);
+	periods.filter((period) => !isNap(period)).reduce<{ start: string; end: string } | undefined>((longest, period) => (longest && sleepMinutes([longest]) >= sleepMinutes([period]) ? longest : period), undefined);
 
 /** Where a period lies on a day that runs from 6 PM to 6 PM, in minutes. One that is still going at 6 PM continues at the start. */
 export function sleepSpans(period: { start: string; end: string }) {

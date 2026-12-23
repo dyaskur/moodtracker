@@ -54,6 +54,9 @@ test('the usual bedtime is right around midnight and around 6 PM', () => {
 test('the night is the longest period, wherever it stands in the list', () => {
 	expect(night([{ start: '13:00', end: '14:00' }, { start: '23:00', end: '04:15' }])).toEqual({ start: '23:00', end: '04:15' });
 	expect(night([])).toBeUndefined();
+	expect(night([{ start: '13:00', end: '13:30' }])).toBeUndefined(); // only a nap
+	expect(night([{ start: '03:00', end: '05:00' }])).toEqual({ start: '03:00', end: '05:00' }); // a short night
+	expect(night([{ start: '09:00', end: '16:00' }])).toEqual({ start: '09:00', end: '16:00' }); // after a night shift
 });
 
 test('a period lies on a day from 6 PM to 6 PM, and continues at the start when it passes the end', () => {

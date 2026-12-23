@@ -4,15 +4,26 @@
 	let { block, date }: { block: Block; date: string } = $props();
 
 	const steps = $derived(entries.get(date)?.steps);
-	let typing = $state<string>(); // the plain digits while the field has the focus; outside it shows 9,536
+	let typing = $state<string>(); // what is typed while the field has the focus; outside it shows 9,536
+	let before: number | undefined; // the steps when the field got the focus
 
+	/** 9,536 and 9.536 are the same number. Undefined for one that can't be right, such as 12.5. */
+	const digitsOf = (text: string) => /^\d{0,6}$/.exec(text.trim().replace(/^(\d{1,3})[.,\s](?=\d{3}$)/, '$1'))?.[0];
+	const save = (steps?: number) => saveEntry(date, (e) => {
+		if (steps === undefined) delete e.steps;
+		else e.steps = steps;
+	});
+
+	/** Saves at every key, because the app can be closed at any moment. */
 	function type(text: string) {
-		typing = text.replace(/\D/g, '').slice(0, 6);
-		const digits = typing;
-		saveEntry(date, (e) => {
-			if (digits) e.steps = Number(digits); // 0 is an answer, an empty field is not
-			else delete e.steps;
-		});
+		typing = text;
+		const digits = digitsOf(text);
+		if (digits !== undefined) save(digits ? Number(digits) : undefined); // 0 is an answer, an empty field is not
+	}
+	/** Leaving a number that can't be right brings the one from before back, or 1234567 would stay as the 123456 it was on the way. */
+	function leave() {
+		if (typing !== undefined && digitsOf(typing) === undefined) save(before);
+		typing = undefined;
 	}
 </script>
 
@@ -23,9 +34,9 @@
 		<input
 			type="text" inputmode="numeric" autocomplete="off" aria-label={block.name} placeholder="0"
 			value={typing ?? steps?.toLocaleString('en-US') ?? ''}
-			onfocus={() => (typing = steps?.toString() ?? '')}
-			oninput={(e) => { type(e.currentTarget.value); e.currentTarget.value = typing!; }}
-			onblur={() => (typing = undefined)}
+			onfocus={() => { before = steps; typing = steps?.toString() ?? ''; }}
+			oninput={(e) => type(e.currentTarget.value)}
+			onblur={leave}
 		/>
 		steps
 	</label>
