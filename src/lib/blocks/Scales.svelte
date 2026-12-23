@@ -16,6 +16,8 @@
 	let tapped = $state<string>();
 	const last = $derived(scales.find(({ id }) => id === tapped)); // the line under the grid explains its level
 	const lastLevel = $derived(last && levels[last.id]);
+	const both = $derived(!!levels.elevated && !!levels.depressed);
+	const nameOf = (id: string) => store.scales.find((scale) => scale.id === id)!.name;
 	let adding = $state(false);
 
 	/** Without a level, or with the one that is already set, the row goes back to 'not logged'. */
@@ -24,6 +26,7 @@
 		saveEntry(date, (e) => {
 			if (level === undefined || level === e.scales[id]) delete e.scales[id];
 			else e.scales[id] = level;
+			if (!e.scales.elevated || !e.scales.depressed) delete e.mixed;
 		});
 	}
 
@@ -61,6 +64,13 @@
 		{/each}
 	</div>
 
+	{#if both}
+		<label class="mixed">
+			<input type="checkbox" checked={!!entries.get(date)?.mixed} onchange={({ currentTarget: { checked } }) => saveEntry(date, (e) => { if (checked) e.mixed = true; else delete e.mixed; })} />
+			<span><b>{t('{a} and {b} at the same time', { a: nameOf('elevated'), b: nameOf('depressed') })}</b><small>{t('Such as wired and low at once, and not one after the other.')}</small></span>
+		</label>
+	{/if}
+
 	<p class="hint" aria-live="polite">
 		{#if last && lastLevel !== undefined}
 			<i class="dot" style:background="var(--{last.colour}-2)"></i><b>{t(LEVELS[lastLevel])}:</b> {t(last.hints[lastLevel])}
@@ -90,7 +100,12 @@
 		.grid div > :first-child { grid-column: 1 / -1; }
 		.grid .head span { font-size: min(0.72rem, 5.5vw); }
 	}
-	label { position: relative; display: grid; place-items: center; height: 44px; cursor: pointer; }
+	.grid label { position: relative; display: grid; place-items: center; height: 44px; cursor: pointer; }
+	.mixed { display: flex; align-items: center; gap: 12px; min-height: 44px; margin-top: 4px; cursor: pointer; }
+	.mixed input { flex: none; width: 22px; height: 22px; margin: 0; accent-color: var(--accent-strong); }
+	.mixed :is(b, small) { display: block; line-height: 1.3; }
+	.mixed b { font-size: 0.875rem; font-weight: 600; overflow-wrap: anywhere; }
+	.mixed small { color: var(--muted); font-size: 0.78rem; }
 	:focus-visible + :global(.level) { outline: 2.5px solid var(--accent-text); outline-offset: 2px; }
 
 	.hint .dot { margin-right: 6px; }

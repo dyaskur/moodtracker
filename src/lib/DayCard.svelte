@@ -18,6 +18,7 @@
 			const level = entry.scales[id];
 			if (level) list.push({ colour: `${colour}-${level}`, text: `${name} · ${t(LEVELS[level]).toLowerCase()}` });
 		}
+		if (entry.mixed) list.push({ colour: 'text', text: t('Mixed') });
 		if (!list.length && Object.keys(entry.scales).length) list.push({ colour: 'level-0', text: t('Steady day') });
 		if (entry.sleep) list.push({ colour: 'sleep', text: entry.sleep.length ? t('{time} sleep', { time: duration(sleepMinutes(entry.sleep)) }) : t('No sleep') });
 		if (entry.exercise) list.push({ colour: 'exercise', text: t('{time} exercise', { time: duration(exerciseMinutes(entry.exercise)) }) });

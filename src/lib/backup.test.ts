@@ -14,7 +14,7 @@ beforeEach(async () => {
 	await db.delete();
 	await db.open();
 	await db.entries.bulkAdd([
-		day('2026-12-01', 100, { mood: 4, sleep: [], steps: 0, title: 'A title', tags: ['work'], note: 'line one\nline two "quoted" 🫘', photos: ['p1'] }),
+		day('2026-12-01', 100, { mood: 4, scales: { elevated: 1, depressed: 2 }, mixed: true, sleep: [], steps: 0, title: 'A title', tags: ['work'], note: 'line one\nline two "quoted" 🫘', photos: ['p1'] }),
 		day('2026-12-02', 100, { scales: { anxious: 0, energy: 2 }, sleep: [{ minutes: 450 }], icons: ['mine.tea'], exercise: [{ name: 'Yoga', minutes: 30 }], photos: ['p2'], meds: { m1: { dose: '5 mg', taken: 1, of: 2 } } })
 	]);
 	await db.photos.bulkAdd([{ id: 'p1', jpeg: jpeg(100_001) }, { id: 'p2', jpeg: jpeg(3) }]); // longer than one piece of the encoder, and no multiple of 3
@@ -128,6 +128,7 @@ test('a file with anything wrong in it is refused', async () => {
 		'a photo without its id': good.replace('{"id":"p1","jpeg"', '{"jpeg"'),
 		'a photo that is no base64': good.replace('"jpeg":"', '"jpeg":"!'),
 		'a tag that is no text': good.replace('"tags":["work"]', '"tags":[1]'),
+		'a mixed day that is no yes': good.replace('"mixed":true', '"mixed":"no"'),
 		'the same tag twice': good.replace('"tags":["work"]', '"tags":["work","work"]'),
 		'sleep of no length': good.replace('{"minutes":450}', '{"minutes":0}'),
 		'sleep of a whole day, which has no bedtime': good.replace('{"minutes":450}', '{"minutes":1440}'),

@@ -1,12 +1,13 @@
 <script module lang="ts">
 	// Kept while the app is open, so a visit to another tab comes back to the same report.
-	let annual = $state(false);
+	let view = $state<'month' | 'range' | 'year'>('month');
 	let chosen = $state<string>(); // 'YYYY-MM'; missing = the current month, also when a new one starts
+	let range = $state<{ last: number } | { from: string; to: string }>({ last: 30 }); // 'last' moves along with today
 </script>
 
 <script lang="ts">
 	import { tick } from 'svelte';
-	import { daysOf, monthName } from '#lib/dates.ts';
+	import { addDays, dayCount, daysBetween, daysOf, monthName, namesOf, rangeName, shortMonth, split, ticks } from '#lib/dates.ts';
 	import Glyph from '#lib/Glyph.svelte';
 	import Header from '#lib/Header.svelte';
 	import MonthPicker from '#lib/MonthPicker.svelte';
@@ -30,20 +31,40 @@
 	const months = $derived(Array.from({ length: 12 }, (_, i) => `${year}-${String(i + 1).padStart(2, '0')}`));
 	const years = $derived([...new Set([...entries.keys(), store.today].map((day) => day.slice(0, 4)))].sort().reverse());
 
-	const logged = (month: string) => daysOf(month).flatMap((day) => entries.get(day) ?? []);
-	const days = $derived(annual ? months.flatMap(logged) : logged(month));
+	const dates = $derived.by(() => {
+		if (view === 'year') return months.flatMap(daysOf);
+		if (view === 'month') return daysOf(month);
+		return 'last' in range ? daysBetween(addDays(store.today, 1 - range.last), store.today) : daysBetween(range.from, range.to);
+	});
+	const parts = $derived(split(dates));
+	const name = $derived(view === 'year' ? year : view === 'month' ? monthName(`${month}-01`) : rangeName(dates[0], dates.at(-1)!));
+
+	const logged = (dates: string[]) => dates.flatMap((day) => entries.get(day) ?? []);
+	const days = $derived(logged(dates));
+	/** Under the line of more than a month stand only the months, and over half a year their first letters. */
+	const labels = $derived(parts.length > 1 ? dates.map((day) => (day.endsWith('-01') ? shortMonth(day).slice(0, dates.length > 186 ? 1 : undefined) : '')) : ticks(dates, 5));
 	const flow = $derived(
-		annual
+		view === 'year'
 			? months.map((month) => {
 					const name = monthName(`${month}-01`);
-					return { name, tick: name[0], mood: average(logged(month).flatMap(({ mood }) => mood ?? [])) }; // NaN without a rated day, which counts as none
+					return { name, tick: name[0], mood: average(logged(daysOf(month)).flatMap(({ mood }) => mood ?? [])) }; // NaN without a rated day, which counts as none
 				})
-			: daysOf(month).map((day, i) => ({ name: `${i + 1}`, tick: i % 5 ? '' : `${i + 1}`, mood: entries.get(day)?.mood }))
+			: namesOf(dates).map((name, i) => ({ name, tick: labels[i], mood: entries.get(dates[i])?.mood }))
 	);
 
 	let when: HTMLButtonElement;
 	let choosing = $state(false);
 	let sharing = $state(false);
+	let from = $state('');
+	let to = $state('');
+	function choose() {
+		[from, to] = [dates[0], dates.at(-1)!];
+		choosing = true;
+	}
+	function showRange(next: typeof range) {
+		choosing = false;
+		range = next;
+	}
 
 	let printing = false; // whether the print screen came
 	let cantPrint = $state(false);
@@ -71,40 +92,51 @@
 <Header>
 	{t('Report')}
 	{#snippet right()}
-		{#if !annual && days.length}<button class="share" aria-label={t('Share this month')} onclick={() => (sharing = true)}><Glyph name="share" size={22} /></button>{/if}
+		{#if days.length && view === 'month'}<button class="share" aria-label={t('Share this month')} onclick={() => (sharing = true)}><Glyph name="share" size={22} /></button>
+		{:else if days.length}<button class="share" aria-label={t('Print the report or save it as PDF')} onclick={print}><Glyph name="print" size={22} /></button>{/if}
 	{/snippet}
 </Header>
 
 {#if cantPrint}<p class="hint" role="alert">{t("The print screen didn't open. On an iPhone, the app on your Home Screen can print from iOS 27.3 on.")}</p>{/if}
 <div class="tabs">
-	<button aria-pressed={!annual} onclick={() => (annual = false)}>{t('Monthly')}</button>
-	<button aria-pressed={annual} onclick={() => (annual = true)}>{t('Annual')}</button>
+	{#each [['month', 'Monthly'], ['range', 'Range'], ['year', 'Annual']] as const as [id, text] (id)}<button aria-pressed={view === id} onclick={() => (view = id)}>{t(text)}</button>{/each}
 </div>
-<button bind:this={when} class="when" onclick={() => (choosing = true)}>{annual ? year : monthName(`${month}-01`)} <Glyph name="down" size={16} /></button>
+<button bind:this={when} class="when" onclick={choose}>{name} <Glyph name="down" size={16} /></button>
 </div>
-<h1>Moodtracker <span>{annual ? year : monthName(`${month}-01`)}, {t(days.length === 1 ? '{n} logged day' : '{n} logged days', { n: days.length })}</span></h1>
+<h1>Moodtracker <span>{name}, {t(days.length === 1 ? '{n} logged day' : '{n} logged days', { n: days.length })}</span></h1>
 
 {#if days.length}
-	{#if annual}
-		<YearInBeans {months} onpick={(month) => { show(month); annual = false; when.focus(); scrollTo(0, 0); }} />
+	{#if view === 'year'}
+		<YearInBeans {months} onpick={(month) => { show(month); view = 'month'; when.focus(); scrollTo(0, 0); }} />
 	{:else}
-		<DailyChart {month} {days} />
-		<SleepAnalysis {month} {days} />
+		{#each parts as dates}<DailyChart {dates} days={logged(dates)} part={parts.length > 1} />{/each}
+		<SleepAnalysis {parts} {days} />
 	{/if}
-	<MoodFlow points={flow} unit={annual ? 'months' : 'days'} />
+	<MoodFlow points={flow} unit={view === 'year' ? 'months' : 'days'} />
 	<MoodBar {days} />
 	<Frequent {days} />
 	<BestWorst {days} />
 	<DeepDive {days} />
 {:else}
-	<p class="empty">{t(annual ? 'Nothing logged this year.' : 'Nothing logged this month.')}</p>
+	<p class="empty">{t(({ month: 'Nothing logged this month.', range: 'Nothing logged on these days.', year: 'Nothing logged this year.' } as const)[view])}</p>
 {/if}
 
-<Sheet bind:open={choosing} title={t(annual ? 'Go to year' : 'Go to month')}>
-	{#if annual}
+<Sheet bind:open={choosing} title={t(({ month: 'Go to month', range: 'Choose days', year: 'Go to year' } as const)[view])}>
+	{#if view === 'year'}
 		<div class="years">
 			{#each years as y (y)}<button aria-current={y === year ? 'date' : undefined} onclick={() => show(y + month.slice(4))}>{y}</button>{/each}
 		</div>
+	{:else if view === 'range'}
+		<h3>{t('Up to today')}</h3>
+		<div class="lasts">
+			{#each [14, 30, 90] as last (last)}<button aria-label={t('Last {n} days', { n: last })} aria-pressed={'last' in range && range.last === last} onclick={() => showRange({ last })}>{dayCount(last)}</button>{/each}
+		</div>
+		<h3>{t('Or pick up to a year')}</h3>
+		<form onsubmit={(e) => { e.preventDefault(); showRange({ from, to }); }}>
+			<label>{t('First day')} <input class="field" type="date" required min={addDays(to || store.today, -365)} max={to || store.today} bind:value={from} /></label>
+			<label>{t('Last day')} <input class="field" type="date" required min="1900-01-01" max={store.today} bind:value={to} /></label>
+			<button class="primary">{t('Show')}</button>
+		</form>
 	{:else}
 		<MonthPicker {month} onpick={show} />
 	{/if}
@@ -127,6 +159,15 @@
 		:global(body) { --both: calc(2 * var(--column, 448) + 12); width: calc(var(--both) * 1px); max-width: none; zoom: calc(690 / var(--both)); }
 		:global(main) { columns: 2; column-gap: 12px; }
 	}
+	.tabs button { font-size: min(0.906rem, 6.4vw); } /* three words side by side, also when the text is large */
+	h3 { margin: 0 0 6px; color: var(--muted); font-size: 0.81rem; font-weight: 500; }
+	.lasts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(4.6rem, 100%), 1fr)); gap: 6px; margin-bottom: 20px; }
+	.lasts button { border-radius: 12px; background: var(--tile); font-size: 0.9rem; }
+	.lasts [aria-pressed='true'] { background: var(--soft); color: var(--soft-text); font-weight: 600; }
+	form { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(9rem, 100%), 1fr)); gap: 12px 10px; }
+	label { display: grid; gap: 6px; min-width: 0; color: var(--muted); font-size: 0.81rem; }
+	.field { width: 100%; min-width: 0; color: var(--text); font-size: 1rem; }
+	form .primary { grid-column: 1 / -1; min-height: 50px; border-radius: 14px; background: var(--accent-strong); }
 	.years { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
 	.years button { border-radius: 12px; }
 	.years [aria-current] { background: var(--soft); color: var(--soft-text); font-weight: 600; }

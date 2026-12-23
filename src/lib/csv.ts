@@ -5,7 +5,7 @@ import { sleepMinutes } from './stats.ts';
 import { t } from './text.ts';
 
 type Scales = { id: string; name: string }[];
-const head = (scales: Scales) => [t('Date'), t('Mood (1-5)'), ...scales.map(({ name }) => `${name} (0-3)`), ...(['Hours of sleep', 'Doses taken', 'Doses planned', 'Doses as needed', 'Exercise (min)', 'Steps', 'Symptoms', 'Other icons', 'Title', 'Note', 'Tags'] as const).map((name) => t(name))];
+const head = (scales: Scales) => [t('Date'), t('Mood (1-5)'), ...scales.map(({ name }) => `${name} (0-3)`), ...(['Mixed (1 = yes)', 'Hours of sleep', 'Doses taken', 'Doses planned', 'Doses as needed', 'Exercise (min)', 'Steps', 'Symptoms', 'Other icons', 'Title', 'Note', 'Tags'] as const).map((name) => t(name))];
 
 /** Quotes what needs it. A text that starts like a formula gets an apostrophe, or a spreadsheet would calculate '- slept badly'. */
 function cell(value: string | number | undefined) {
@@ -25,6 +25,7 @@ export function toCsv(days: Entry[], blocks: Block[], scales: Scales) {
 			day.date,
 			day.mood,
 			...scales.map(({ id }) => day.scales[id]),
+			day.mixed && 1,
 			day.sleep && Math.round((sleepMinutes(day.sleep) / 60) * 100) / 100,
 			...(day.meds ? [taken, of, asNeeded] : [undefined, undefined, undefined]),
 			day.exercise && exerciseMinutes(day.exercise),

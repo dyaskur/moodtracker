@@ -23,6 +23,22 @@ export function logMed(date: string, med: Med, taken: number) {
 	});
 }
 
+const same = (dose: string) => dose.replace(/\s/g, '').toLowerCase(); // '300mg' and '300 mg'
+
+/** The days on which a medication was logged with another dose or count than the time before, which can be earlier than `days`. Writing down a dose that was missing is no change. */
+export function doseChanges(id: string, days: Entry[], all: Iterable<Entry>) {
+	let earlier: Entry | undefined;
+	for (const day of all) if (day.meds?.[id] && day.date < days[0]?.date && !(earlier && earlier.date > day.date)) earlier = day;
+	let last: { dose: string; of: number } | undefined = earlier?.meds?.[id];
+	return days.filter((day) => {
+		const now = day.meds?.[id];
+		if (!now) return false;
+		const before = last;
+		last = { dose: now.dose || (before?.dose ?? ''), of: now.of };
+		return before && (before.of !== now.of || (before.dose && now.dose && same(before.dose) !== same(now.dose)));
+	}).map(({ date }) => date);
+}
+
 /** Adds up a logged day. Only scheduled doses can be missed, so the ones taken as needed are counted apart. */
 export function doses(meds: NonNullable<Entry['meds']>) {
 	const total = { taken: 0, of: 0, asNeeded: 0 };
