@@ -102,7 +102,8 @@ await Promise.all(Object.entries(SIZES).map(async ([size, options]) => {
 const fromMain = async (path) => { const answer = main && (await fetch(`${main}/${path}`)); return answer?.ok ? Buffer.from(await answer.arrayBuffer()) : undefined; };
 const changes = [];
 const page = await browser.newPage();
-const hasMain = !!(await fromMain('size.txt'));
+const mainSize = await fromMain('size.txt');
+const hasMain = !!mainSize;
 if (hasMain) for (const screen of Object.keys(SCREENS)) for (const size of Object.keys(SIZES)) {
 	const file = `${screen}-${size}.png`;
 	const before = await fromMain(file);
@@ -120,7 +121,7 @@ const bytes = readdirSync('build', { recursive: true, withFileTypes: true })
 	.filter((file) => file.isFile())
 	.map((file) => readFileSync(`${file.parentPath}/${file.name}`))
 	.reduce((sum, data) => sum + Math.min(data.length, gzipSync(data).length), 0);
-const growth = hasMain ? bytes - Number(await fromMain('size.txt')) : 0;
+const growth = hasMain ? bytes - Number(mainSize) : 0;
 writeFileSync('shots/size.txt', String(bytes));
 
 const kb = (n) => `${(n / 1000).toFixed(1)} KB`;

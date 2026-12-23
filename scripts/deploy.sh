@@ -5,12 +5,13 @@
 set -euo pipefail
 
 folder=$(realpath "$1")
+commit=${COMMIT:-$(git rev-parse HEAD)}
 cd "$(mktemp -d)" # inside the project, Wrangler can take it for a Worker and rewrite its settings
 export WRANGLER_OUTPUT_FILE_PATH=$PWD/result
-npx --yes wrangler@4.177.0 pages deploy "$folder" --project-name="$2" --branch="$3" --commit-hash="${COMMIT:-}" --commit-dirty=true
+npx --yes wrangler@4.177.0 pages deploy "$folder" --project-name="$2" --branch="$3" --commit-hash="$commit" --commit-dirty=true
 
-# url shows this upload forever; alias shows the newest one of the branch
-jq -r 'select(.type == "pages-deploy-detailed") | "url=\(.url)\nalias=\(.alias)"' result | tee outputs
+# url shows this upload forever; alias shows the newest one of the branch. Main has no alias, and Wrangler gives up on finding it after five tries.
+jq -r 'select(.type == "pages-deploy-detailed") | "url=\(.url)\nalias=\(.alias // .url)"' result | tee outputs
 cat outputs >> "${GITHUB_OUTPUT:-/dev/null}"
 
 # A new address has no certificate for the first minute or so.
