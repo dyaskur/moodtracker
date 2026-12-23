@@ -34,11 +34,11 @@ test('sleep crosses midnight and adds naps', () => {
 - The total is large and centred, such as "7h 30m".
 - While nothing is logged, a "Didn't sleep" button saves `[]`. The card then shows "0h 0m" with a × that goes back to not logged.
 - Removing the last period also goes back to not logged.
-- If one period is longer than 16 hours, show "That's 18 hours. Check AM and PM." It still saves.
+- If one period is longer than 16 hours, show "That's 18 hours. Check the times." It still saves. Don't mention AM and PM, because many phones use a 24-hour clock.
 - Ignore an emptied time field and keep the previous time.
 
 ## Done when
 
-- [ ] `npm test` passes.
-- [ ] 23:00 to 04:15 plus 13:00 to 14:00 shows "6h 15m".
-- [ ] "Didn't sleep" and an untouched day look different on the entry page, on the day card and in the saved data.
+- [x] `npm test` passes.
+- [x] 23:00 to 04:15 plus 13:00 to 14:00 shows "6h 15m".
+- [x] "Didn't sleep" and an untouched day look different on the entry page, on the day card and in the saved data.

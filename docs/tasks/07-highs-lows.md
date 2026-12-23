@@ -52,7 +52,7 @@ export const SCALES: Record<Scale, { label: string; hints: [string, string, stri
 
 ## Done when
 
-- [ ] The block matches the picture in light and dark, and the four levels are easy to tell apart in grey.
-- [ ] One day can hold both Elevated mild and Depressed moderate.
-- [ ] Clearing a level leaves no trace of it in the saved day, while None is saved as `0`.
-- [ ] The whole grid works with only a keyboard.
+- [x] The block matches the picture in light and dark, and the four levels are easy to tell apart in grey.
+- [x] One day can hold both Elevated mild and Depressed moderate.
+- [x] Clearing a level leaves no trace of it in the saved day, while None is saved as `0`.
+- [x] The whole grid works with only a keyboard.

@@ -20,7 +20,7 @@ In Use lists the visible blocks in order. Each card has a grab bar for moving it
 
 Hidden lists hidden blocks with a "Show" button, and hidden icons grouped by block. Tapping one brings it back.
 
-"Delete" appears only for a block or icon that no day has ever used. Everything else can only be hidden, because past days still need its name and picture. New ids come from `crypto.randomUUID()`.
+"Delete" appears only for a block or icon that no day has ever used. Everything else can only be hidden, because past days still need its name and picture. New ids come from `newId()` in `db.ts`, because `crypto.randomUUID()` is missing over plain http.
 
 ## Dragging
 

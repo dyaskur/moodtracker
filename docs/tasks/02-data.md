@@ -26,7 +26,8 @@ Screens read days from memory. `saveEntry` changes memory first and the database
 import { Dexie, type EntityTable } from 'dexie';
 import { seedBlocks } from './seed.ts';
 
-export type Mood = 1 | 2 | 3 | 4 | 5; // 5 great, 4 good, 3 okay, 2 bad, 1 awful
+export type Mood = 1 | 2 | 3 | 4 | 5;
+export const MOODS: Record<Mood, string> = { 5: 'great', 4: 'good', 3: 'okay', 2: 'bad', 1: 'awful' };
 export type Level = 0 | 1 | 2 | 3; // none, mild, moderate, severe
 export type Scale = 'elevated' | 'depressed' | 'irritable' | 'anxious';
 
@@ -66,14 +67,18 @@ export interface Med {
 	perDay: number; // 1 to 4; 0 = as needed
 	from?: string; // first day; missing = since before the app
 	until?: string; // first day without it
+	pauses?: { from: string; until: string }[]; // times it was stopped and started again
 	order: number;
 }
+
+/** For new medications and photos. crypto.randomUUID() doesn't exist when a phone opens the app over plain http on the same Wi-Fi. */
+export const newId = () => crypto.getRandomValues(new Uint32Array(4)).join('-');
 
 export const db = new Dexie('moodtracker') as Dexie & {
 	entries: EntityTable<Entry, 'date'>;
 	blocks: EntityTable<Block, 'id'>;
 	meds: EntityTable<Med, 'id'>;
-	photos: EntityTable<{ id: string; blob: Blob }, 'id'>;
+	photos: EntityTable<{ id: string; jpeg: ArrayBuffer }, 'id'>; // not a Blob: Safari can't store one in a private window
 };
 
 db.version(1).stores({ entries: 'date', blocks: 'id, order', meds: 'id, order', photos: 'id' });
@@ -202,7 +207,7 @@ async function attempt(what: string, save: () => Promise<unknown>) {
 }
 
 /** Runs a database write and returns whether it worked. One that fails raises the 'not saved' banner, and is tried again after the next one that works. */
-export async function write(what: string, save: () => Promise<unknown>) {
+async function write(what: string, save: () => Promise<unknown>) {
 	const saved = await attempt(what, save);
 	if (saved) for (const [other, again] of [...failed]) await attempt(other, again);
 	return saved;
@@ -213,23 +218,30 @@ const blank = (date: string): Entry => ({ date, scales: {}, icons: [], note: '',
 const isBlank = (e: Entry) =>
 	!e.mood && !e.sleep && !e.meds && !e.note.trim() && !e.icons.length && !e.photos.length && !Object.keys(e.scales).length;
 
-/** The only way to change a day. Memory changes at once, so the screen is instant and fast taps add up; the database write follows. */
-export function saveEntry(date: string, change: (entry: Entry) => void) {
+/** The only way to change a day. Memory changes at once, so the screen is instant and fast taps add up; the database write follows.
+ * A photo that comes or goes with the change is written or deleted in the same transaction. */
+export function saveEntry(date: string, change: (entry: Entry) => void, photo?: { id: string; save: () => Promise<unknown> }) {
 	const entry = structuredClone(entries.get(date) ?? blank(date));
 	change(entry);
 	entry.updatedAt = Date.now();
 	if (isBlank(entry)) entries.delete(date);
 	else entries.set(date, entry);
-	return write(date, () => {
+	const save = () => {
 		const latest = entries.get(date); // looked up when it runs, so a second try never writes an old copy
 		return latest ? db.entries.put(latest) : db.entries.delete(date);
-	});
+	};
+	if (!photo) return write(date, save);
+	return write(photo.id, () => db.transaction('rw', db.entries, db.photos, () => Promise.all([save(), photo.save()])));
 }
+
+/** When a day was last deleted. A photo picked before that must not bring the day back. */
+export const deletedAt = new Map<string, number>();
 
 /** Removes the whole day, photos included. */
 export function deleteEntry(date: string) {
 	const photos = entries.get(date)?.photos ?? [];
 	entries.delete(date);
+	deletedAt.set(date, performance.now());
 	return write(date, () => db.transaction('rw', db.entries, db.photos, () =>
 		Promise.all([db.entries.delete(date), db.photos.bulkDelete(photos)])
 	));
@@ -324,7 +336,7 @@ test('"none" and "did not sleep" are kept, because they differ from "not logged"
 });
 
 test('deleting a day removes its photos and no others', async () => {
-	await db.photos.bulkAdd([{ id: 'mine', blob: new Blob() }, { id: 'other', blob: new Blob() }]);
+	await db.photos.bulkAdd([{ id: 'mine', jpeg: new ArrayBuffer() }, { id: 'other', jpeg: new ArrayBuffer() }]);
 	await saveEntry(day, (e) => { e.photos = ['mine']; });
 	await deleteEntry(day);
 	expect(entries.has(day)).toBe(false);
