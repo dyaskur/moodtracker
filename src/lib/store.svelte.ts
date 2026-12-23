@@ -29,7 +29,7 @@ export async function load() {
 	meds = m;
 }
 
-/** Call when the app comes back to the front: a phone left open overnight must move to the new day. */
+/** Call when the app comes back to the front, and every minute: a phone left open overnight must move to the new day. */
 export const refreshToday = () => { today = toKey(new Date()); };
 
 // Two windows on one device: when another window saves, reload this one the next time it gets focus.

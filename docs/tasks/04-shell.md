@@ -25,6 +25,10 @@ After this task the app has its four tabs and the centre bean. Tapping the bean 
 	let { children }: LayoutProps = $props();
 
 	$effect(() => { document.documentElement.dataset.theme = settings.theme; });
+	$effect(() => {
+		const timer = setInterval(refreshToday, 60_000); // the app can stay open past midnight
+		return () => clearInterval(timer);
+	});
 </script>
 
 <svelte:document onvisibilitychange={refreshToday} />
