@@ -1,11 +1,12 @@
 import 'fake-indexeddb/auto';
-import { expect, test } from 'vitest';
+import { beforeAll, expect, test, vi } from 'vitest';
 import { fromKey, toKey } from './dates.ts';
 import { db } from './db.ts';
 import { seedBlocks } from './seed.ts';
 import { deleteEntry, entries, load, saveBlocks, saveEntry, store } from './store.svelte.ts';
 
 const day = '2026-12-22';
+beforeAll(load);
 
 test('an early morning in Jakarta belongs to that day', () => {
 	const early = new Date(2026, 11, 22, 6, 30);
@@ -15,7 +16,6 @@ test('an early morning in Jakarta belongs to that day', () => {
 });
 
 test('fast taps all survive, and undoing everything removes the day', async () => {
-	await load();
 	await Promise.all(['a', 'b', 'c'].map((id) => saveEntry(day, (e) => { e.icons.push(id); })));
 	expect(entries.get(day)?.icons).toEqual(['a', 'b', 'c']);
 	expect((await db.entries.get(day))?.icons).toEqual(['a', 'b', 'c']);
@@ -45,4 +45,24 @@ test('block order is saved', async () => {
 	await load();
 	expect(store.blocks.slice(0, 2).map((b) => b.id)).toEqual([second.id, first.id]);
 	expect(store.blocks.length).toBe(seedBlocks.length);
+});
+
+test('a change made in another window is read before this one can overwrite it', async () => {
+	await saveEntry(day, (e) => { e.icons = ['here']; });
+	await db.entries.update(day, { icons: ['here', 'there'] });
+	const other = new BroadcastChannel('moodtracker');
+	other.postMessage('saved');
+	await vi.waitFor(() => expect(entries.get(day)?.icons).toEqual(['here', 'there']));
+	other.close();
+});
+
+test('a day that could not be saved keeps the banner up until it is saved', async () => {
+	vi.spyOn(console, 'error').mockImplementation(() => {});
+	vi.spyOn(db.entries, 'put').mockRejectedValueOnce(new Error('full')).mockRejectedValueOnce(new Error('full'));
+	expect(await saveEntry(day, (e) => { e.mood = 4; })).toBe(false);
+	await saveBlocks(store.blocks); // this works, but the day still doesn't fit
+	expect(store.saveFailed).toBe(true);
+	await saveBlocks(store.blocks);
+	expect(store.saveFailed).toBe(false);
+	expect((await db.entries.get(day))?.mood).toBe(4);
 });
