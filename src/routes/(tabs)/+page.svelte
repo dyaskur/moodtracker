@@ -36,7 +36,7 @@
 
 	const scale = $derived(lens in SCALES ? (lens as Scale) : undefined);
 	const icon = $derived(store.icons.get(lens));
-	const used = $derived(new Set([...entries.values()].flatMap((e) => e.icons)));
+	const used = $derived(new Set([lens, ...[...entries.values()].flatMap((e) => e.icons)])); // the chosen one stays in the list, even without a day
 
 	/** What a day has under the lens, in words, or nothing without a value. 'None' is a value. */
 	function value(entry?: Entry) {

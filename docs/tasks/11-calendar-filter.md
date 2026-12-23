@@ -7,7 +7,7 @@ After this task the calendar can show one mood level or one icon instead of the 
 ## Build
 
 1. The button at the top left of the calendar shows what is on display: the bean, a coloured dot, or the icon's picture. It opens a sheet titled "Show on calendar".
-2. The sheet offers Mood first, then the scales in `settings.scales`, then every icon that has been logged at least once, grouped by block in the user's order.
+2. The sheet offers Mood first, then the scales in `settings.scales`, then every icon that has been logged at least once, grouped by block in the user's order. The icon on display stays in the list when its last day loses it.
 3. Tapping one closes the sheet and changes the calendar. The choice stays until the app is closed, and the next start shows Mood.
 
 ## What each day shows
