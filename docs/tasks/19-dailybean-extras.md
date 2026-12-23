@@ -54,3 +54,11 @@ A four-digit code keeps curious people out. It doesn't encrypt anything: someone
 - A canvas doesn't know CSS variables, so every colour is read from the page. The picture has the theme, dark mode and first weekday that the app has.
 - The picture is ready before "Share" can be tapped. Browsers refuse to share when more than a moment passes between the tap and the call.
 - In an iPhone's Home Screen app, a download opens a preview without a way back. So an iPhone only gets the share menu, where "Save Image" is one of the choices.
+
+## 6 Exercise and steps
+
+Typed in by hand, because a web app can't read Apple Health or Health Connect. [dailybean-sleep.jpg](../ref/dailybean-sleep.jpg) shows both cards.
+
+- A day has `exercise`, a list of a name and minutes, and `steps`. Zero steps is an answer, an empty field is "not logged". An empty exercise list isn't kept.
+- "+" offers 15 activities, and starts with the minutes of the last time. A number of minutes that can't be right isn't saved, and the field goes back to the last good one.
+- Both are chips on the day card, words in the journal's search, and rows in the daily chart.

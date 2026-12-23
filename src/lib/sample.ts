@@ -24,6 +24,8 @@ export async function fillSample(days: number) {
 			mood: clamp(3 + wave * 0.9, 1, 5) as Mood,
 			scales: { elevated: clamp(wave, 0, 3) as Level, depressed: clamp(-wave, 0, 3) as Level, irritable: clamp(wave - 1, 0, 3) as Level, anxious: clamp(Math.abs(wave) - 0.5, 0, 3) as Level },
 			sleep: [{ start: '23:30', end: clock(1410 + 450 - wave * 95) }],
+			...(i % 3 ? {} : { exercise: [{ name: i % 2 ? 'Walking' : 'Cycling', minutes: 20 + (i % 5) * 10 }] }),
+			steps: Math.round(6500 + wave * 1500 + (i % 7) * 200),
 			meds: { 'sample-1': { dose: '300 mg', taken: i % 9 === 0 ? 2 : i % 13 === 0 ? 0 : 3, of: 3 }, 'sample-2': { dose: '100 mg', taken: 1, of: 1 } },
 			icons: [...feels, i % 2 ? 'self-care.shower' : 'weather.rainy'],
 			note: i % 3 ? '' : 'Slow start, but the walk helped.',

@@ -77,7 +77,7 @@ async function write(what: string, save: () => Promise<unknown>) {
 const blank = (date: string): Entry => ({ date, scales: {}, icons: [], note: '', photos: [], updatedAt: 0 });
 
 const isBlank = (e: Entry) =>
-	!e.mood && !e.sleep && !e.meds && !e.note.trim() && !e.icons.length && !e.photos.length && !Object.keys(e.scales).length;
+	!e.mood && !e.sleep && !e.meds && !e.exercise && e.steps === undefined && !e.note.trim() && !e.icons.length && !e.photos.length && !Object.keys(e.scales).length;
 
 /** The only way to change a day. Memory changes at once, so the screen is instant and fast taps add up; the database write follows.
  * A photo that comes or goes with the change is written or deleted in the same transaction. */

@@ -29,6 +29,8 @@ test('"none" and "did not sleep" are kept, because they differ from "not logged"
 	expect((await db.entries.get(day))?.scales).toEqual({ elevated: 0 });
 	await saveEntry(day, (e) => { e.scales = {}; e.sleep = []; });
 	expect((await db.entries.get(day))?.sleep).toEqual([]);
+	await saveEntry(day, (e) => { delete e.sleep; e.steps = 0; });
+	expect((await db.entries.get(day))?.steps).toBe(0);
 });
 
 test('deleting a day removes its photos and no others', async () => {

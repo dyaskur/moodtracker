@@ -12,6 +12,8 @@ export interface Entry {
 	scales: Partial<Record<Scale, Level>>; // strongest level that day; missing = not logged
 	sleep?: { start: string; end: string }[]; // 'HH:MM'; [] = didn't sleep; missing = not logged
 	meds?: Record<string, { dose: string; taken: number; of: number }>; // by med id; of = 0 for as needed
+	exercise?: { name: string; minutes: number }[]; // never empty
+	steps?: number; // 0 is a value; missing = not logged
 	icons: string[]; // icon ids
 	note: string;
 	photos: string[]; // photo ids
@@ -28,7 +30,7 @@ export interface Icon {
 export interface Block {
 	id: string;
 	name: string;
-	kind: 'goals' | 'scales' | 'sleep' | 'meds' | 'icons' | 'note' | 'photos';
+	kind: 'goals' | 'scales' | 'sleep' | 'exercise' | 'steps' | 'meds' | 'icons' | 'note' | 'photos';
 	order: number;
 	hidden?: boolean;
 	collapsed?: boolean;

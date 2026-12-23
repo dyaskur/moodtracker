@@ -44,6 +44,10 @@
 	--anxious-3: #6d50b4;
 	--level-0: light-dark(#c6cac1, #8c9189); /* 'none', once chosen */
 
+	/* Movement */
+	--exercise: #35a399;
+	--steps: #6f88b8;
+
 	/* A reached goal */
 	--gold: light-dark(#f2c14b, #d9a93a);
 	--gold-soft: light-dark(#fdf2d3, #4b4126);

@@ -20,15 +20,17 @@ for (const file of readdirSync('build')) // every other page of the build, so a 
 	if (file.endsWith('.html') && file !== 'index.html') SCREENS[file.slice(0, -5)] = `/${file.slice(0, -5)}`;
 SCREENS.entry = '/entry?date=2026-12-21'; // a day with something on it
 
-/** Runs in the page. Three weeks of days and a medication, the same every time, so there is something to see. */
+/** Runs in the page. Three weeks of days, a medication and two goals, the same every time, so there is something to see. */
 const fill = () => new Promise((done, fail) => {
 	const open = indexedDB.open('moodtracker');
 	open.onerror = () => fail(open.error);
 	open.onsuccess = () => {
-		const write = open.result.transaction(['entries', 'meds'], 'readwrite');
+		const write = open.result.transaction(['entries', 'meds', 'goals'], 'readwrite');
 		write.oncomplete = () => done(open.result.close());
 		write.onabort = () => fail(write.error);
 		write.objectStore('meds').put({ id: 'lithium', name: 'Lithium', dose: '300 mg', perDay: 3, order: 0 });
+		write.objectStore('goals').put({ id: 'hobbies.walk', times: 3, period: 'week', order: 0 });
+		write.objectStore('goals').put({ id: 'weather.sunny', times: 10, period: 'month', order: 1 });
 		for (let day = 1; day <= 21; day++) {
 			const wave = Math.round(Math.sin(day / 3) * 2); // from -2, low, to 2, high
 			write.objectStore('entries').put({
@@ -36,6 +38,8 @@ const fill = () => new Promise((done, fail) => {
 				mood: 3 + wave,
 				scales: { elevated: Math.max(wave, 0), depressed: Math.max(-wave, 0), irritable: 0, anxious: Math.abs(wave) },
 				sleep: [{ start: '23:30', end: `0${7 - wave}:15` }],
+				...(day % 2 && { exercise: [{ name: 'Running', minutes: 20 + day }] }),
+				steps: 4000 + ((day * 1373) % 7000),
 				meds: { lithium: { dose: '300 mg', taken: day % 5 ? 3 : 2, of: 3 } },
 				icons: wave < 0 ? ['symptoms.low-energy', 'symptoms.brain-fog', 'weather.rainy'] : ['hobbies.walk', 'hobbies.music', 'weather.sunny'],
 				note: day % 3 ? '' : 'Slow start, but the walk helped.',
