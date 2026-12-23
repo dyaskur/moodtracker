@@ -23,7 +23,7 @@
 	const month = $derived(chosen ?? thisMonth);
 	const title = $derived(monthName(`${month}-01`));
 	const [year, index] = $derived(month.split('-').map(Number));
-	const days = $derived(Array.from({ length: new Date(year, index, 0).getDate() }, (_, i) => toKey(new Date(year, index - 1, i + 1))));
+	const days = $derived(Array.from({ length: new Date(year, index, 0).getDate() }, (_, i) => `${month}-${String(i + 1).padStart(2, '0')}`));
 	const blanks = $derived((new Date(year, index - 1, 1).getDay() - settings.weekStart + 7) % 7);
 
 	// The tapped day, or the last logged one. A tapped day without an entry counts as soon as it has one.

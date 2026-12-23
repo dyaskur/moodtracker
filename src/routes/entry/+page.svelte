@@ -14,7 +14,7 @@
 
 	// A missing, broken or future date shows today.
 	const asked = $derived(page.url.searchParams.get('date') ?? '');
-	const date = $derived(toKey(fromKey(asked)) === asked && asked <= store.today ? asked : store.today);
+	const date = $derived(asked.length === 10 && toKey(fromKey(asked)) === asked && asked <= store.today ? asked : store.today);
 	const entry = $derived(entries.get(date));
 
 	const narrow = new MediaQuery('max-width: 389px'); // "Wednesday, September 30" doesn't fit there
