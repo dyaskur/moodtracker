@@ -6,6 +6,7 @@
 	import { LEVELS, SCALES } from '#lib/levels.ts';
 	import { settings } from '#lib/settings.svelte.ts';
 	import { entries, saveEntry } from '#lib/store.svelte.ts';
+	import { t } from '#lib/text.ts';
 	let { block, date }: { block: Block; date: string } = $props();
 
 	const levels = $derived(entries.get(date)?.scales ?? {});
@@ -31,23 +32,23 @@
 	{#snippet logged()}
 		{#each scales as scale (scale)}
 			{const level = $derived(levels[scale])}
-			{#if level !== undefined}<i role="img" aria-label="{SCALES[scale].label} {LEVELS[level]}"><Level {scale} {level} /></i>{/if}
+			{#if level !== undefined}<i role="img" aria-label="{t(SCALES[scale].label)} {t(LEVELS[level])}"><Level {scale} {level} /></i>{/if}
 		{/each}
 	{/snippet}
 
-	{#if !Object.keys(levels).length}<button class="text" onclick={allNone}>All none</button>{/if}
+	{#if !Object.keys(levels).length}<button class="text" onclick={allNone}>{t('All none')}</button>{/if}
 
 	<div class="grid">
-		<div class="head" aria-hidden="true"><span>Strongest today</span><span>None</span><span>Mild</span><span>Mod.</span><span>Severe</span></div>
+		<div class="head" aria-hidden="true"><span>{t('Strongest today')}</span><span>{t('None')}</span><span>{t('Mild')}</span><span>{t('Mod.')}</span><span>{t('Severe')}</span></div>
 		{#each scales as scale (scale)}
-			<div role="radiogroup" aria-label={SCALES[scale].label}>
-				<span><i class="dot" style:background="var(--{scale}-2)"></i>{SCALES[scale].label}</span>
+			<div role="radiogroup" aria-label={t(SCALES[scale].label)}>
+				<span><i class="dot" style:background="var(--{scale}-2)"></i>{t(SCALES[scale].label)}</span>
 				{#each [0, 1, 2, 3] as const as level (level)}
 					{const on = $derived(levels[scale] === level)}
 					<label>
 						<!-- 'click' and not 'change', because only 'click' also reports a tap on the level that is already set. -->
 						<input
-							class="visually-hidden" type="radio" name={scale} aria-label={LEVELS[level]} checked={on}
+							class="visually-hidden" type="radio" name={scale} aria-label={t(LEVELS[level])} checked={on}
 							onclick={() => set(scale, level)}
 							onkeydown={(e) => { if (e.key === 'Backspace') { e.preventDefault(); set(scale); } }}
 						/>
@@ -60,9 +61,9 @@
 
 	<p class="hint" aria-live="polite">
 		{#if last && lastLevel !== undefined}
-			<i class="dot" style:background="var(--{last}-2)"></i><b>{LEVELS[lastLevel]}:</b> {SCALES[last].hints[lastLevel]}
+			<i class="dot" style:background="var(--{last}-2)"></i><b>{t(LEVELS[lastLevel])}:</b> {t(SCALES[last].hints[lastLevel])}
 		{:else}
-			Pick the strongest it got today.
+			{t('Pick the strongest it got today.')}
 		{/if}
 	</p>
 </Fold>
@@ -76,6 +77,7 @@
 	.grid span { display: flex; align-items: center; gap: 8px; font-size: 0.906rem; }
 	.grid .head span { min-height: 26px; color: var(--muted); font-size: 0.72rem; font-weight: 500; }
 	.head span + span { justify-content: center; }
+	@media (max-width: 340px) { .grid .head span { font-size: 0.64rem; } } /* 'Sedang' and 'Severe' would touch their neighbours */
 	@media (max-width: 17em) { /* large text: the name goes above its circles */
 		.grid { grid-template-columns: repeat(4, 1fr); }
 		.grid div > :first-child { grid-column: 1 / -1; }

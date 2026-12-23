@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { store } from '#lib/store.svelte.ts';
+	import { t } from '#lib/text.ts';
 	/** Covers the app in every window while a backup is restored. A modal dialog, because a sheet can be open below it. */
 	let dialog: HTMLDialogElement;
 
@@ -11,8 +12,8 @@
 </script>
 
 <!-- Escape and Android's back button close a dialog whatever 'cancel' says, so it opens again. -->
-<dialog bind:this={dialog} aria-label="Restoring" oncancel={(e) => e.preventDefault()} onclose={show}>
-	<p role="status">Restoring a backup. One moment…</p>
+<dialog bind:this={dialog} aria-label={t('Restoring')} oncancel={(e) => e.preventDefault()} onclose={show}>
+	<p role="status">{t('Restoring a backup. One moment…')}</p>
 </dialog>
 
 <style>

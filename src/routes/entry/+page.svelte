@@ -20,6 +20,7 @@
 	import Header from '#lib/Header.svelte';
 	import Sheet from '#lib/Sheet.svelte';
 	import { deleteEntry, entries, saveEntry, store } from '#lib/store.svelte.ts';
+	import { t } from '#lib/text.ts';
 
 	// A missing, broken or future date shows today.
 	const asked = $derived(page.url.searchParams.get('date') ?? '');
@@ -58,19 +59,19 @@
 		<label class="date">
 			{title} <Glyph name="down" size={16} />
 			<input
-				type="date" aria-label="Change the day" value={date} max={store.today}
+				type="date" aria-label={t('Change the day')} value={date} max={store.today}
 				onclick={(e) => e.currentTarget.showPicker()}
 				onchange={(e) => goto(`/entry?date=${e.currentTarget.value || store.today}`, { replace: true })}
 			/>
 		</label>
-		{#snippet right()}<a class="gear" href="/customize" aria-label="Customize"><Glyph name="gear" size={23} /></a>{/snippet}
+		{#snippet right()}<a class="gear" href="/customize" aria-label={t('Customize')}><Glyph name="gear" size={23} /></a>{/snippet}
 	</Header>
 
 	<section class="card">
-		<h2>How was your day?</h2>
+		<h2>{t('How was your day?')}</h2>
 		<div class="beans">
 			{#each [5, 4, 3, 2, 1] as const as mood (mood)}
-				<button aria-label={MOODS[mood]} aria-pressed={entry?.mood === mood} onclick={() => rate(mood)}>
+				<button aria-label={t(MOODS[mood])} aria-pressed={entry?.mood === mood} onclick={() => rate(mood)}>
 					<Bean {mood} off={!!entry?.mood && entry.mood !== mood} />
 				</button>
 			{/each}
@@ -91,14 +92,14 @@
 		{/each}
 	{/key}
 
-	{#if entry}<button class="quiet" onclick={() => (deleting = true)}>Delete this day</button>{/if}
-	<footer><button class="primary" onclick={goBack}>Done</button></footer>
+	{#if entry}<button class="quiet" onclick={() => (deleting = true)}>{t('Delete this day')}</button>{/if}
+	<footer><button class="primary" onclick={goBack}>{t('Done')}</button></footer>
 </main>
 
-<Sheet bind:open={deleting} title="Delete this day?">
-	<p>Everything logged on {longDate(date)} will be gone.</p>
-	<button class="primary danger" onclick={remove}>Delete</button>
-	<button class="quiet" onclick={() => (deleting = false)}>Keep it</button>
+<Sheet bind:open={deleting} title={t('Delete this day?')}>
+	<p>{t('Everything logged on {date} will be gone.', { date: longDate(date) })}</p>
+	<button class="primary danger" onclick={remove}>{t('Delete')}</button>
+	<button class="quiet" onclick={() => (deleting = false)}>{t('Keep it')}</button>
 </Sheet>
 
 <style>

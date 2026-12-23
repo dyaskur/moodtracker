@@ -2,16 +2,17 @@
 	import { daysOf, monthName } from '#lib/dates.ts';
 	import { MOODS, type Mood } from '#lib/db.ts';
 	import { entries, store } from '#lib/store.svelte.ts';
+	import { t } from '#lib/text.ts';
 	/** `months` are the twelve of one year. Every month is one button, because a single letter is too small to tap. */
 	let { months, onpick }: { months: string[]; onpick: (month: string) => void } = $props();
 
 	const moods = $derived(months.flatMap(daysOf).map((day) => entries.get(day)?.mood));
-	const text = $derived(([5, 4, 3, 2, 1] as Mood[]).map((mood) => `${moods.filter((m) => m === mood).length} ${MOODS[mood]}`).join(', '));
+	const text = $derived(([5, 4, 3, 2, 1] as Mood[]).map((mood) => `${moods.filter((m) => m === mood).length} ${t(MOODS[mood])}`).join(', '));
 </script>
 
 <section class="card">
-	<div class="title"><h2>Year in Beans</h2></div>
-	<div class="year" role="group" aria-label="{months[0].slice(0, 4)}: {text} days">
+	<div class="title"><h2>{t('Year in Beans')}</h2></div>
+	<div class="year" role="group" aria-label={t('{year}: {text} days', { year: months[0].slice(0, 4), text })}>
 		<div aria-hidden="true">{#each [1, 5, 10, 15, 20, 25, 30] as n (n)}<span style:grid-row={n + 1}>{n}</span>{/each}</div>
 		{#each months as month (month)}
 			{const name = $derived(monthName(`${month}-01`))}

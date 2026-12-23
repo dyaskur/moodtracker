@@ -2,11 +2,20 @@ import { SvelteMap } from 'svelte/reactivity';
 import { toKey } from './dates.ts';
 import { db, type Block, type Entry, type Goal, type Med } from './db.ts';
 import { seedBlocks } from './seed.ts';
+import { named } from './text.ts';
 
 /** Every logged day, by date. Screens read this; only the functions below change it. */
 export const entries = new SvelteMap<string, Entry>();
 
-let blocks = $state.raw<Block[]>([]);
+// The blocks and icons that come with the app are saved with their English names and shown in the chosen language. One that the person renamed stays as it was typed.
+const OURS = new Map(seedBlocks.flatMap((block) => [[block.id, block.name], ...block.icons.map(({ id, label }): [string, string] => [id, label])] as [string, string][]));
+const rename = (list: Block[], change: (name: string, ours: string) => string) => {
+	const to = (id: string, name: string) => change(name, OURS.get(id) ?? '');
+	return list.map((block) => ({ ...block, name: to(block.id, block.name), icons: block.icons.map((icon) => ({ ...icon, label: to(icon.id, icon.label) })) }));
+};
+
+let savedBlocks = $state.raw<Block[]>([]);
+const blocks = $derived(rename(savedBlocks, (name, ours) => (name === ours ? named(name) : name)));
 const icons = $derived(new Map(blocks.flatMap((block) => block.icons).map((icon) => [icon.id, icon]))); // hidden ones too: past days use them
 let meds = $state.raw<Med[]>([]);
 let goals = $state.raw<Goal[]>([]);
@@ -17,6 +26,7 @@ const failed = new SvelteMap<string, () => Promise<unknown>>(); // writes that n
 
 export const store = {
 	get blocks() { return blocks; },
+	get savedBlocks() { return savedBlocks; }, // with the English names, for a backup
 	get icons() { return icons; },
 	get meds() { return meds; },
 	get goals() { return liveGoals; },
@@ -43,7 +53,7 @@ export async function load() {
 	]);
 	entries.clear();
 	for (const entry of e) entries.set(entry.date, entry);
-	blocks = withNew(b);
+	savedBlocks = withNew(b);
 	meds = m;
 	goals = g;
 }
@@ -137,8 +147,8 @@ export function deleteEntry(date: string) {
 
 /** Saves the whole list, in the order given. */
 export function saveBlocks(next: Block[]) {
-	blocks = next.map((block, order) => ({ ...block, order }));
-	return write('blocks', () => db.transaction('rw', db.blocks, () => db.blocks.clear().then(() => db.blocks.bulkAdd(blocks))));
+	savedBlocks = rename(next, (name, ours) => (ours && name === named(ours) ? ours : name)).map((block, order) => ({ ...block, order }));
+	return write('blocks', () => db.transaction('rw', db.blocks, () => db.blocks.clear().then(() => db.blocks.bulkAdd(savedBlocks))));
 }
 
 export function saveMeds(next: Med[]) {

@@ -3,9 +3,10 @@ import { exerciseMinutes } from './exercise.ts';
 import { SCALES } from './levels.ts';
 import { doses } from './meds.ts';
 import { sleepMinutes } from './stats.ts';
+import { t } from './text.ts';
 
 const scales = Object.keys(SCALES) as Scale[];
-const HEAD = ['Date', 'Mood (1-5)', ...scales.map((scale) => `${SCALES[scale].label} (0-3)`), 'Hours of sleep', 'Doses taken', 'Doses planned', 'Doses as needed', 'Exercise (min)', 'Steps', 'Symptoms', 'Other icons', 'Note'];
+const head = () => [t('Date'), t('Mood (1-5)'), ...scales.map((scale) => `${t(SCALES[scale].label)} (0-3)`), ...(['Hours of sleep', 'Doses taken', 'Doses planned', 'Doses as needed', 'Exercise (min)', 'Steps', 'Symptoms', 'Other icons', 'Note'] as const).map((name) => t(name))];
 
 /** Quotes what needs it. A text that starts like a formula gets an apostrophe, or a spreadsheet would calculate '- slept badly'. */
 function cell(value: string | number | undefined) {
@@ -34,5 +35,5 @@ export function toCsv(days: Entry[], blocks: Block[]) {
 			day.note
 		];
 	});
-	return '\uFEFF' + [HEAD, ...rows].map((row) => row.map(cell).join(',') + '\r\n').join(''); // the first character tells Excel that it is UTF-8
+	return '\uFEFF' + [head(), ...rows].map((row) => row.map(cell).join(',') + '\r\n').join(''); // the first character tells Excel that it is UTF-8
 }

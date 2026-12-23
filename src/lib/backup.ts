@@ -5,6 +5,7 @@ import { SCALES } from './levels.ts';
 import { MAX_PHOTOS } from './photos.ts';
 import { PRESETS } from './presets.ts';
 import { changeEverything, entries, store, withNew } from './store.svelte.ts';
+import { t } from './text.ts';
 import { THEMES, type Theme } from './themes.ts';
 
 const VERSION = 1; // raise it when an older app would read a new file wrongly
@@ -39,7 +40,7 @@ const fromBase64 = (text: string) => Uint8Array.from(atob(text), (c) => c.charCo
 export async function makeBackup({ theme, beans, weekStart, conditions, scales }: SavedSettings) {
 	const days = [...entries.values()];
 	const saved = toKey(new Date());
-	const head = { app: 'moodtracker', version: VERSION, saved, settings: { theme, beans, weekStart, conditions, scales }, entries: days, blocks: store.blocks, meds: store.meds, goals: store.goals };
+	const head = { app: 'moodtracker', version: VERSION, saved, settings: { theme, beans, weekStart, conditions, scales }, entries: days, blocks: store.savedBlocks, meds: store.meds, goals: store.goals };
 	if (!valid(head)) throw new Error('Restoring would refuse this backup.'); // better now than when the old phone is gone
 	const parts: BlobPart[] = [`${JSON.stringify(head).slice(0, -1)},"photos":[\n`];
 	let comma = '';
@@ -118,7 +119,7 @@ async function* linesOf(file: Blob) {
 
 /** Reads and checks a whole file. It changes nothing, and throws an error whose message is for the person. */
 export async function readBackup(file: Blob): Promise<Backup> {
-	if ((await file.slice(0, START.length).text()) !== START) throw new Error("That isn't a Moodtracker backup. Its name starts with 'moodtracker' and ends with '.json'.");
+	if ((await file.slice(0, START.length).text()) !== START) throw new Error(t("That isn't a Moodtracker backup. Its name starts with 'moodtracker' and ends with '.json'."));
 	let head: Omit<Backup, 'photos'> & { version: number };
 	const photos: Backup['photos'] = new Map();
 	let complete = false;
@@ -137,10 +138,10 @@ export async function readBackup(file: Blob): Promise<Backup> {
 			complete &&= valid(head);
 		}
 	} catch {
-		throw new Error('This backup is damaged or incomplete. Nothing was changed.');
+		throw new Error(t('This backup is damaged or incomplete. Nothing was changed.'));
 	}
-	if (head.version > VERSION) throw new Error('This backup comes from a newer version of the app. Close the app, open it again, then try once more.');
-	if (!complete) throw new Error('This backup is damaged or incomplete. Nothing was changed.');
+	if (head.version > VERSION) throw new Error(t('This backup comes from a newer version of the app. Close the app, open it again, then try once more.'));
+	if (!complete) throw new Error(t('This backup is damaged or incomplete. Nothing was changed.'));
 	const { theme, beans, weekStart, conditions, scales } = head.settings; // nothing else, or a file could take the PIN off
 	return { ...head, settings: { theme, beans, weekStart, conditions, scales }, photos };
 }

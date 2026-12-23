@@ -1,8 +1,9 @@
 import { db, newId } from './db.ts';
 import { deletedAt, entries, saveEntry } from './store.svelte.ts';
+import type { Text } from './text.ts';
 
 export const MAX_PHOTOS = 3; // a day
-export const FULL = 'A day holds up to three photos.';
+export const FULL: Text = 'A day holds up to three photos.';
 
 /** Makes a photo small enough to keep on the device: longest side 1600 px, JPEG. Fails if the browser can't open it. */
 export async function shrink(file: Blob) {
@@ -15,7 +16,7 @@ export async function shrink(file: Blob) {
 }
 
 /** Adds a photo to the day, unless the day was deleted after it was picked. If that doesn't work, returns what to tell the person. */
-export async function addPhoto(date: string, jpeg: ArrayBuffer, picked: number) {
+export async function addPhoto(date: string, jpeg: ArrayBuffer, picked: number): Promise<Text | undefined> {
 	if ((deletedAt.get(date) ?? 0) > picked) return;
 	if (entries.get(date)?.photos.length === MAX_PHOTOS) return FULL; // others can be added while this one is made smaller
 	const id = newId();

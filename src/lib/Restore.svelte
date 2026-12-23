@@ -4,6 +4,7 @@
 	import { lock } from '#lib/lock.svelte.ts';
 	import { settings } from '#lib/settings.svelte.ts';
 	import Sheet from '#lib/Sheet.svelte';
+	import { t } from '#lib/text.ts';
 	/** The button that picks a backup file, and the question what to do with it. `fresh` is for a device without anything on it, where there is nothing to ask. */
 	let { fresh = false, onrestored }: { fresh?: boolean; onrestored?: () => void } = $props();
 
@@ -36,11 +37,11 @@
 			await restore(chosen, how);
 			if (how === 'replace') Object.assign(settings, chosen.settings);
 			settings.welcomed = true;
-			message = how === 'merge' ? 'Done. The backup is merged with what was here.' : `Done. ${dayCount(chosen.entries.length)} restored.`;
+			message = how === 'merge' ? t('Done. The backup is merged with what was here.') : t('Done. {days} restored.', { days: dayCount(chosen.entries.length) });
 			onrestored?.();
 		} catch (error) {
 			console.error(error);
-			message = "This backup doesn't fit here. Nothing was changed. Free some space on this device, then try again.";
+			message = t("This backup doesn't fit here. Nothing was changed. Free some space on this device, then try again.");
 		}
 		busy = false;
 		backup = undefined;
@@ -49,29 +50,31 @@
 
 <div>
 	<input id="restore" class="visually-hidden" type="file" accept=".json,application/json" disabled={busy} onchange={(e) => pick(e.currentTarget)} />
-	<label class="soft" for="restore">{busy ? 'One moment…' : 'Restore a backup'}</label>
+	<label class="soft" for="restore">{t(busy ? 'One moment…' : 'Restore a backup')}</label>
 </div>
 {#if message}<p class="hint" role="alert">{message}</p>{/if}
 
 <!-- Picking a file can take long enough for the app to lock, and a sheet that opens then would lie above the lock. It waits for the PIN instead. -->
-<Sheet bind:open={() => !!backup && !lock.on, (open) => { if (!open && !busy && !lock.on) backup = undefined; }} title={replacing ? 'Replace everything?' : 'Restore this backup?'}>
+<Sheet bind:open={() => !!backup && !lock.on, (open) => { if (!open && !busy && !lock.on) backup = undefined; }} title={t(replacing ? 'Replace everything?' : 'Restore this backup?')}>
 	{#if backup}
 		{#if replacing}
-			<p>Everything that is on this device now will be gone, and the backup takes its place.</p>
-			<button class="primary danger" disabled={busy} onclick={() => { if (performance.now() - asked > 500) put('replace'); }}>{busy ? 'One moment…' : 'Replace everything'}</button>
-			<button class="quiet" disabled={busy} onclick={() => (replacing = false)}>Go back</button>
+			<p>{t('Everything that is on this device now will be gone, and the backup takes its place.')}</p>
+			<button class="primary danger" disabled={busy} onclick={() => { if (performance.now() - asked > 500) put('replace'); }}>{t(busy ? 'One moment…' : 'Replace everything')}</button>
+			<button class="quiet" disabled={busy} onclick={() => (replacing = false)}>{t('Go back')}</button>
 		{:else}
+			{const days = $derived(dayCount(backup.entries.length))}
+			{const photos = $derived(backup.photos.size)}
 			<p>
-				<b>{dayCount(backup.entries.length)}{#if backup.photos.size}{' '}and {backup.photos.size} {backup.photos.size === 1 ? 'photo' : 'photos'}{/if}</b><br />
-				{#if dates.length}{mediumDate(dates[0])}{#if dates.length > 1}{' '}to {mediumDate(dates.at(-1)!)}{/if}<br />{/if}
-				Saved on {mediumDate(backup.saved)}
+				<b>{photos ? t(photos === 1 ? '{days} and {n} photo' : '{days} and {n} photos', { days, n: photos }) : days}</b><br />
+				{#if dates.length}{dates.length > 1 ? t('{start} to {end}', { start: mediumDate(dates[0]), end: mediumDate(dates.at(-1)!) }) : mediumDate(dates[0])}<br />{/if}
+				{t('Saved on {date}', { date: mediumDate(backup.saved) })}
 			</p>
 			{#if fresh}
-				<button class="primary" disabled={busy} onclick={() => put('replace')}>{busy ? 'One moment…' : 'Restore'}</button>
+				<button class="primary" disabled={busy} onclick={() => put('replace')}>{t(busy ? 'One moment…' : 'Restore')}</button>
 			{:else}
-				<button class="primary" disabled={busy} onclick={() => put('merge')}>{busy ? 'One moment…' : 'Merge'}</button>
-				<p class="about">Adds the backup to what is here. If a day is in both, the version you changed last stays.</p>
-				<button class="soft" disabled={busy} onclick={() => { replacing = true; asked = performance.now(); }}>Replace everything</button>
+				<button class="primary" disabled={busy} onclick={() => put('merge')}>{t(busy ? 'One moment…' : 'Merge')}</button>
+				<p class="about">{t('Adds the backup to what is here. If a day is in both, the version you changed last stays.')}</p>
+				<button class="soft" disabled={busy} onclick={() => { replacing = true; asked = performance.now(); }}>{t('Replace everything')}</button>
 			{/if}
 		{/if}
 	{/if}

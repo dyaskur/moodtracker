@@ -36,6 +36,7 @@ A mood tracker and journal for people who live with bipolar disorder, depression
 - Choose what you track, and add, rename, hide or reorder blocks and icons
 - Pick a bean theme (the classic beans, Sky or Garden) and light or dark mode
 - Turn on a PIN lock
+- Use the app in English or Indonesian; it starts in the language of your phone
 
 ## Your data
 
@@ -43,7 +44,7 @@ Everything you log stays in the browser of the device you use. Another browser, 
 
 The PIN keeps curious people out of the app, but it doesn't encrypt the days or the backup file.
 
-There are no reminders and no sync between devices yet. Both need a server and come later. The app is in English only.
+There are no reminders and no sync between devices yet. Both need a server and come later.
 
 ## Development
 

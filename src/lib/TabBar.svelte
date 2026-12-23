@@ -4,6 +4,7 @@
 	import Bean from '#lib/Bean.svelte';
 	import { MOODS, type Mood } from '#lib/db.ts';
 	import { entries, saveEntry, store } from '#lib/store.svelte.ts';
+	import { t } from '#lib/text.ts';
 
 	let { open = $bindable(false) }: { open?: boolean } = $props();
 	let log: HTMLButtonElement;
@@ -34,12 +35,12 @@
 <svelte:window onkeydown={(e) => { if (open && e.key === 'Escape') close(); }} />
 
 {#if open}
-	<button class="veil" aria-label="Close" onclick={close}></button>
-	<div class="pop" role="dialog" aria-label="How was your day?">
-		<h2 tabindex="-1" {@attach (h2) => h2.focus()}>How was your day?</h2>
+	<button class="veil" aria-label={t('Close')} onclick={close}></button>
+	<div class="pop" role="dialog" aria-label={t('How was your day?')}>
+		<h2 tabindex="-1" {@attach (h2) => h2.focus()}>{t('How was your day?')}</h2>
 		<div class="beans">
 			{#each [5, 4, 3, 2, 1] as const as mood (mood)}
-				<button aria-label={MOODS[mood]} onclick={() => pick(mood)}><Bean {mood} /></button>
+				<button aria-label={t(MOODS[mood])} onclick={() => pick(mood)}><Bean {mood} /></button>
 			{/each}
 		</div>
 	</div>
@@ -47,11 +48,11 @@
 
 <nav>
 	<div class="bar"></div>
-	{@render tab('/', 'Calendar', 'calendar')}
-	{@render tab('/report', 'Report', 'report')}
-	<button bind:this={log} class="log" aria-label="Log today" aria-expanded={open} onclick={() => (entries.get(store.today)?.mood ? goto(today) : (open = !open))}><Bean mood={4} /></button>
-	{@render tab('/journal', 'Journal', 'journal')}
-	{@render tab('/settings', 'Settings', 'settings')}
+	{@render tab('/', t('Calendar'), 'calendar')}
+	{@render tab('/report', t('Report'), 'report')}
+	<button bind:this={log} class="log" aria-label={t('Log today')} aria-expanded={open} onclick={() => (entries.get(store.today)?.mood ? goto(today) : (open = !open))}><Bean mood={4} /></button>
+	{@render tab('/journal', t('Journal'), 'journal')}
+	{@render tab('/settings', t('Settings'), 'settings')}
 </nav>
 
 <style>

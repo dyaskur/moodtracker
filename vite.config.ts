@@ -22,6 +22,7 @@ export default defineConfig({
 					name: 'server',
 					environment: 'node',
 					env: { TZ: 'Asia/Jakarta' },
+					setupFiles: './tests/setup.ts',
 					include: ['src/**/*.{test,spec}.{js,ts}'],
 					exclude: ['src/**/*.svelte.{test,spec}.{js,ts}']
 				}

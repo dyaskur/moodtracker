@@ -2,6 +2,7 @@
 	import { clock, daysOf } from '#lib/dates.ts';
 	import type { Entry } from '#lib/db.ts';
 	import { average, averageTime, duration, night, sleepMinutes, sleepSpans } from '#lib/stats.ts';
+	import { t } from '#lib/text.ts';
 	/** When the person slept: one column per day, from 6 PM the evening before to 6 PM. */
 	let { month, days }: { month: string; days: Entry[] } = $props();
 
@@ -10,12 +11,12 @@
 	const nights = $derived(logged.flatMap(({ sleep }) => night(sleep) ?? []));
 	const facts = $derived([
 		...(nights.length ? [
-			['Bedtime', clock(averageTime(nights.map(({ start }) => start)))],
-			['Wake-up', clock(averageTime(nights.map(({ end }) => end)))]
+			[t('Bedtime'), clock(averageTime(nights.map(({ start }) => start)))],
+			[t('Wake-up'), clock(averageTime(nights.map(({ end }) => end)))]
 		] : []), // a month can have only naps and days without sleep
-		['Sleep', duration(Math.round(average(logged.map(({ total }) => total))))]
+		[t('Sleep'), duration(Math.round(average(logged.map(({ total }) => total))))]
 	]);
-	const text = $derived(logged.map(({ n, sleep }) => `${n} ${sleep.map(({ start, end }) => `${clock(start)} to ${clock(end)}`).join(' and ') || 'no sleep'}`).join(', '));
+	const text = $derived(logged.map(({ n, sleep }) => `${n} ${sleep.map(({ start, end }) => t('{start} to {end}', { start: clock(start), end: clock(end) })).join(` ${t('and')} `) || t('no sleep')}`).join(', '));
 
 	const LENGTHS = [['short', 'Under 6h'], ['usual', '6h to 9h'], ['long', 'Over 9h']] as const;
 	const colour = (length: (typeof LENGTHS)[number][0]) => (length === 'usual' ? 'var(--sleep)' : `var(--sleep-${length})`);
@@ -28,15 +29,15 @@
 </script>
 
 <section class="card">
-	<div class="title"><h2>Sleep Analysis</h2></div>
+	<div class="title"><h2>{t('Sleep Analysis')}</h2></div>
 	{#if logged.length}
 		<dl>{#each facts as [name, value] (name)}<div><dt>{name}</dt><dd>{value}</dd></div>{/each}</dl>
-		<p>Average of {logged.length} logged {logged.length === 1 ? 'day' : 'days'}</p>
+		<p>{t(logged.length === 1 ? 'Average of {n} logged day' : 'Average of {n} logged days', { n: logged.length })}</p>
 		<div class="chart" bind:clientWidth={width}>
 			{#if width}
-				<svg {width} height="186" role="img" aria-label="When you slept: {text}">
-					{#each ['6 PM', '12 AM', '6 AM', '12 PM', '6 PM'] as time, i (i)}
-						<line x1="46" x2={width} y1={y(i * 360)} y2={y(i * 360)} /><text x="38" y={y(i * 360) + 4} text-anchor="end">{time}</text>
+				<svg {width} height="186" role="img" aria-label={t('When you slept: {text}', { text })}>
+					{#each ['6 PM', '12 AM', '6 AM', '12 PM', '6 PM'] as const as time, i (i)}
+						<line x1="46" x2={width} y1={y(i * 360)} y2={y(i * 360)} /><text x="38" y={y(i * 360) + 4} text-anchor="end">{t(time)}</text>
 					{/each}
 					{#each logged as { n, sleep, total } (n)}
 						{#each sleep as period, i (i)}
@@ -47,9 +48,9 @@
 				</svg>
 			{/if}
 		</div>
-		<ul>{#each LENGTHS as [length, name] (length)}<li><i class="dot" style:background={colour(length)}></i>{name}</li>{/each}</ul>
+		<ul>{#each LENGTHS as [length, name] (length)}<li><i class="dot" style:background={colour(length)}></i>{t(name)}</li>{/each}</ul>
 	{:else}
-		<p class="hint">Log your sleep to see when you go to bed and wake up.</p>
+		<p class="hint">{t('Log your sleep to see when you go to bed and wake up.')}</p>
 	{/if}
 </section>
 

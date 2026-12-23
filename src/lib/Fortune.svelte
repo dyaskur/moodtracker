@@ -1,27 +1,28 @@
 <script lang="ts">
 	import Cookie from '#lib/Cookie.svelte';
-	import { fromKey } from '#lib/dates.ts';
+	import { dayAndMonth } from '#lib/dates.ts';
 	import { fortuneOf } from '#lib/fortunes.ts';
 	import { settings } from '#lib/settings.svelte.ts';
 	import Sheet from '#lib/Sheet.svelte';
 	import { store } from '#lib/store.svelte.ts';
+	import { t } from '#lib/text.ts';
 	/** The cookie at the top of the calendar, with a dot until it is opened that day. */
 	const opened = $derived(settings.fortune === store.today);
-	const day = $derived(fromKey(store.today).toLocaleDateString('en-US', { month: 'long', day: 'numeric' }));
+	const day = $derived(dayAndMonth(store.today));
 	let open = $state(false);
 </script>
 
-<button class="cookie" aria-label={opened ? "Today's fortune" : "Open today's fortune cookie"} onclick={() => (open = true)}>
+<button class="cookie" aria-label={t(opened ? "Today's fortune" : "Open today's fortune cookie")} onclick={() => (open = true)}>
 	<span class={{ fresh: !opened }}><Cookie /></span>
 </button>
 
-<Sheet bind:open title="Fortune cookie">
+<Sheet bind:open title={t('Fortune cookie')}>
 	<div class={['stage', { opened }]}>
 		<!-- It is here before the tap, so that a screen reader says the line when it comes. -->
 		<div role="status">{#if opened}<p class="paper"><small>{day}</small>{fortuneOf(store.today)}</p>{/if}</div>
-		<button class="big" aria-label="Break the cookie" aria-disabled={opened} onclick={() => (settings.fortune = store.today)}><Cookie open={opened} /></button>
+		<button class="big" aria-label={t('Break the cookie')} aria-disabled={opened} onclick={() => (settings.fortune = store.today)}><Cookie open={opened} /></button>
 	</div>
-	<p class="after">{opened ? 'There is a new one tomorrow.' : 'Tap it to break it open.'}</p>
+	<p class="after">{t(opened ? 'There is a new one tomorrow.' : 'Tap it to break it open.')}</p>
 </Sheet>
 
 <style>

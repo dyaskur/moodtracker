@@ -22,6 +22,7 @@
 	import Sheet from '#lib/Sheet.svelte';
 	import { average } from '#lib/stats.ts';
 	import { entries, store } from '#lib/store.svelte.ts';
+	import { t } from '#lib/text.ts';
 
 	const thisMonth = $derived(store.today.slice(0, 7));
 	const month = $derived(chosen ?? thisMonth);
@@ -68,20 +69,20 @@
 
 <div class="no-print">
 <Header>
-	Report
+	{t('Report')}
 	{#snippet right()}
-		{#if !annual && days.length}<button class="share" aria-label="Share this month" onclick={() => (sharing = true)}><Glyph name="share" size={22} /></button>{/if}
+		{#if !annual && days.length}<button class="share" aria-label={t('Share this month')} onclick={() => (sharing = true)}><Glyph name="share" size={22} /></button>{/if}
 	{/snippet}
 </Header>
 
-{#if cantPrint}<p class="hint" role="alert">The print screen didn't open. On an iPhone, the app on your Home Screen can print from iOS 27.3 on.</p>{/if}
+{#if cantPrint}<p class="hint" role="alert">{t("The print screen didn't open. On an iPhone, the app on your Home Screen can print from iOS 27.3 on.")}</p>{/if}
 <div class="tabs">
-	<button aria-pressed={!annual} onclick={() => (annual = false)}>Monthly</button>
-	<button aria-pressed={annual} onclick={() => (annual = true)}>Annual</button>
+	<button aria-pressed={!annual} onclick={() => (annual = false)}>{t('Monthly')}</button>
+	<button aria-pressed={annual} onclick={() => (annual = true)}>{t('Annual')}</button>
 </div>
 <button bind:this={when} class="when" onclick={() => (choosing = true)}>{annual ? year : monthName(`${month}-01`)} <Glyph name="down" size={16} /></button>
 </div>
-<h1>Moodtracker <span>{annual ? year : monthName(`${month}-01`)}, {days.length} logged {days.length === 1 ? 'day' : 'days'}</span></h1>
+<h1>Moodtracker <span>{annual ? year : monthName(`${month}-01`)}, {t(days.length === 1 ? '{n} logged day' : '{n} logged days', { n: days.length })}</span></h1>
 
 {#if days.length}
 	{#if annual}
@@ -96,10 +97,10 @@
 	<BestWorst {days} />
 	<DeepDive {days} />
 {:else}
-	<p class="empty">Nothing logged this {annual ? 'year' : 'month'}.</p>
+	<p class="empty">{t(annual ? 'Nothing logged this year.' : 'Nothing logged this month.')}</p>
 {/if}
 
-<Sheet bind:open={choosing} title="Go to {annual ? 'year' : 'month'}">
+<Sheet bind:open={choosing} title={t(annual ? 'Go to year' : 'Go to month')}>
 	{#if annual}
 		<div class="years">
 			{#each years as y (y)}<button aria-current={y === year ? 'date' : undefined} onclick={() => show(y + month.slice(4))}>{y}</button>{/each}
@@ -110,7 +111,7 @@
 </Sheet>
 
 <Sheet bind:open={sharing} title={monthName(`${month}-01`)}><ShareMonth {month} />
-	<button class="quiet" onclick={print}>Print the report or save it as PDF</button>
+	<button class="quiet" onclick={print}>{t('Print the report or save it as PDF')}</button>
 </Sheet>
 
 <style>

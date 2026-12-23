@@ -9,6 +9,7 @@
 	import { settings } from '#lib/settings.svelte.ts';
 	import Sheet from '#lib/Sheet.svelte';
 	import { entries, store } from '#lib/store.svelte.ts';
+	import { t } from '#lib/text.ts';
 
 	let what = $state<'backup' | 'spreadsheet'>('backup');
 	let open = $state(false);
@@ -35,36 +36,36 @@
 </script>
 
 <main>
-	<Header back>Backup & export</Header>
+	<Header back>{t('Backup & export')}</Header>
 
 	<section class="card">
-		<div class="title"><h2>Back up</h2></div>
-		<p>Your days, photos, blocks, medications and goals in one file. Keep it somewhere safe: anyone who has it can read it.</p>
-		<button class="primary" onclick={() => make('backup')}>Make a backup</button>
-		<small>{settings.backedUp ? `Last backup: ${mediumDate(settings.backedUp)}` : 'No backup yet'}</small>
+		<div class="title"><h2>{t('Back up')}</h2></div>
+		<p>{t('Your days, photos, blocks, medications and goals in one file. Keep it somewhere safe: anyone who has it can read it.')}</p>
+		<button class="primary" onclick={() => make('backup')}>{t('Make a backup')}</button>
+		<small>{settings.backedUp ? t('Last backup: {date}', { date: mediumDate(settings.backedUp) }) : t('No backup yet')}</small>
 	</section>
 
 	<section class="card">
-		<div class="title"><h2>Restore</h2></div>
-		<p>Brings a backup from another phone, browser or web address to this one.</p>
+		<div class="title"><h2>{t('Restore')}</h2></div>
+		<p>{t('Brings a backup from another phone, browser or web address to this one.')}</p>
 		<Restore />
 	</section>
 
 	<section class="card">
-		<div class="title"><h2>Spreadsheet</h2></div>
-		<p>One row per day, for Excel, Numbers or Google Sheets. It can't be restored.</p>
-		<button class="soft" disabled={!entries.size} onclick={() => make('spreadsheet')}>Export a spreadsheet</button>
+		<div class="title"><h2>{t('Spreadsheet')}</h2></div>
+		<p>{t("One row per day, for Excel, Numbers or Google Sheets. It can't be restored.")}</p>
+		<button class="soft" disabled={!entries.size} onclick={() => make('spreadsheet')}>{t('Export a spreadsheet')}</button>
 	</section>
 </main>
 
-<Sheet bind:open title={what === 'backup' ? 'Your backup' : 'Your spreadsheet'}>
+<Sheet bind:open title={t(what === 'backup' ? 'Your backup' : 'Your spreadsheet')}>
 	{#if file}
 		<p>{file.name}<br /><span>{dayCount(entries.size)}, {size(file.size)}</span></p>
 		<FileButtons {file} onsaved={saved} />
 	{:else if failed}
-		<p role="alert">That didn't work. Close other apps, then try again.</p>
+		<p role="alert">{t("That didn't work. Close other apps, then try again.")}</p>
 	{:else}
-		<p role="status">One moment…</p>
+		<p role="status">{t('One moment…')}</p>
 	{/if}
 </Sheet>
 

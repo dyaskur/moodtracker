@@ -9,7 +9,7 @@
 	import { goto } from '$app/navigation';
 	import Backdrop from '#lib/Backdrop.svelte';
 	import Bean from '#lib/Bean.svelte';
-	import { dayCount, daysOf, longDate, monthName, toKey } from '#lib/dates.ts';
+	import { dayCount, daysOf, longDate, monthName, toKey, weekdays } from '#lib/dates.ts';
 	import DayCard from '#lib/DayCard.svelte';
 	import { MOODS, type Entry, type Scale } from '#lib/db.ts';
 	import Fortune from '#lib/Fortune.svelte';
@@ -23,9 +23,8 @@
 	import { settings } from '#lib/settings.svelte.ts';
 	import Sheet from '#lib/Sheet.svelte';
 	import { entries, store } from '#lib/store.svelte.ts';
+	import { t } from '#lib/text.ts';
 	import Tile from '#lib/Tile.svelte';
-
-	const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 	const thisMonth = $derived(store.today.slice(0, 7));
 	const month = $derived(chosen ?? thisMonth);
@@ -45,18 +44,18 @@
 	/** What a day has under the lens, in words, or nothing without a value. 'None' is a value. */
 	function value(entry?: Entry) {
 		if (icon) return entry?.icons.includes(icon.id) ? icon.label : undefined;
-		if (!scale) return entry?.mood && MOODS[entry.mood];
+		if (!scale) return entry?.mood && t(MOODS[entry.mood]);
 		const level = entry?.scales[scale];
-		return level === undefined ? undefined : `${SCALES[scale].label} ${LEVELS[level].toLowerCase()}`;
+		return level === undefined ? undefined : `${t(SCALES[scale].label)} ${t(LEVELS[level]).toLowerCase()}`;
 	}
 
 	const tally = $derived.by(() => {
 		const logged = days.flatMap((day) => entries.get(day) ?? []);
-		if (icon) return `${icon.label} on ${dayCount(logged.filter((e) => e.icons.includes(icon.id)).length)}`;
+		if (icon) return t('{name} on {days}', { name: icon.label, days: dayCount(logged.filter((e) => e.icons.includes(icon.id)).length) });
 		if (!scale) return '';
 		const levels = logged.map((e) => e.scales[scale] ?? 0);
 		const severe = levels.filter((level) => level === 3).length;
-		return `${SCALES[scale].label} on ${dayCount(levels.filter(Boolean).length)}${severe ? `, severe on ${severe}` : ''}`;
+		return t('{name} on {days}', { name: t(SCALES[scale].label), days: dayCount(levels.filter(Boolean).length) }) + (severe ? t(', severe on {n}', { n: severe }) : '');
 	});
 
 	let looking = $state(false);
@@ -93,7 +92,7 @@
 <Backdrop />
 <Header>
 	{#snippet left()}
-		<button class="lens" aria-label="Show on calendar: {icon?.label ?? (scale ? SCALES[scale].label : 'Mood')}" onclick={() => (looking = true)}>
+		<button class="lens" aria-label={t('Show on calendar: {name}', { name: icon?.label ?? t(scale ? SCALES[scale].label : 'Mood') })} onclick={() => (looking = true)}>
 			<span>
 				<i>{#if icon}<img src="/icons/{icon.image}.svg" alt="" />{:else if scale}<b style:background="var(--{scale}-2)"></b>{:else}<Bean mood={4} />{/if}</i>
 				<Glyph name="down" size={16} />
@@ -108,7 +107,7 @@
 
 <div role="group" aria-label={title} ontouchstart={(e) => (finger = e.touches.length === 1 ? e.touches[0] : undefined)} ontouchend={(e) => swipe(e.changedTouches[0])}>
 	<div class="week" aria-hidden="true">
-		{#each WEEKDAYS as day, i (day)}<span>{WEEKDAYS[(i + settings.weekStart) % 7]}</span>{/each}
+		{#each weekdays(settings.weekStart) as day (day)}<span>{day}</span>{/each}
 	</div>
 	{#key month}
 		<div class={['grid', direction && 'slide']} style:--direction={direction}>
@@ -119,7 +118,7 @@
 				<button
 					class={{ picked: day === shown, today: day === store.today }}
 					style:grid-column-start={i ? undefined : blanks + 1}
-					aria-label={longDate(day) + (entry ? `, ${text ?? 'logged'}` : '')}
+					aria-label={longDate(day) + (entry ? `, ${text ?? t('logged')}` : '')}
 					aria-current={day === store.today ? 'date' : undefined}
 					aria-pressed={entry ? day === shown : undefined}
 					disabled={day > store.today}
@@ -146,16 +145,16 @@
 	</svg>
 	<DayCard {entry} />
 {:else}
-	<p class="empty">{entries.size ? 'Nothing logged this month.' : 'Tap the bean to log your first day.'}</p>
+	<p class="empty">{t(entries.size ? 'Nothing logged this month.' : 'Tap the bean to log your first day.')}</p>
 {/if}
 
-<Sheet bind:open={choosing} title="Go to month"><MonthPicker {month} onpick={show} /></Sheet>
+<Sheet bind:open={choosing} title={t('Go to month')}><MonthPicker {month} onpick={show} /></Sheet>
 
-<Sheet bind:open={looking} title="Show on calendar">
+<Sheet bind:open={looking} title={t('Show on calendar')}>
 	<div class="lenses">
 		{#each ['mood', ...settings.scales] as const as id (id)}
 			<button aria-pressed={lens === id} onclick={() => look(id)}>
-				{#if id === 'mood'}<Bean mood={4} />Mood{:else}<Level scale={id} level={2} />{SCALES[id].label}{/if}
+				{#if id === 'mood'}<Bean mood={4} />{t('Mood')}{:else}<Level scale={id} level={2} />{t(SCALES[id].label)}{/if}
 			</button>
 		{/each}
 	</div>

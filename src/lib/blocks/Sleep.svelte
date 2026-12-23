@@ -3,6 +3,7 @@
 	import Glyph from '#lib/Glyph.svelte';
 	import { sleepMinutes } from '#lib/stats.ts';
 	import { entries, saveEntry } from '#lib/store.svelte.ts';
+	import { t } from '#lib/text.ts';
 	let { block, date }: { block: Block; date: string } = $props();
 
 	const sleep = $derived(entries.get(date)?.sleep); // [] = didn't sleep, missing = not logged
@@ -32,15 +33,15 @@
 <section class="card">
 	<div class="title">
 		<h2>{block.name}</h2>
-		{#if !sleep}<button class="text" onclick={() => saveEntry(date, (e) => { e.sleep = []; })}>Didn't sleep</button>{/if}
-		<button class="plus" aria-label={sleep?.length ? 'Add a nap' : 'Add sleep'} onclick={add}><Glyph name="plus" size={24} /></button>
+		{#if !sleep}<button class="text" onclick={() => saveEntry(date, (e) => { e.sleep = []; })}>{t("Didn't sleep")}</button>{/if}
+		<button class="plus" aria-label={t(sleep?.length ? 'Add a nap' : 'Add sleep')} onclick={add}><Glyph name="plus" size={24} /></button>
 	</div>
-	<small>Last night and any naps</small>
+	<small>{t('Last night and any naps')}</small>
 
 	{#if sleep}
 		<p class="total">
-			{Math.floor(total / 60)}<span>h</span> {total % 60}<span>m</span>
-			{#if !sleep.length}<button class="clear" aria-label="Clear" onclick={() => remove(0)}><Glyph name="close" /></button>{/if}
+			{Math.floor(total / 60)}<span>{t('h')}</span> {total % 60}<span>{t('m')}</span>
+			{#if !sleep.length}<button class="clear" aria-label={t('Clear')} onclick={() => remove(0)}><Glyph name="close" /></button>{/if}
 		</p>
 		{#each sleep as period, i (i)}
 			{const hours = $derived(sleepMinutes([period]) / 60)}
@@ -48,14 +49,14 @@
 				{#each ['start', 'end'] as const as edge (edge)}
 					{#if edge === 'end'}–{/if}
 					<input
-						type="time" aria-label={edge === 'start' ? 'Fell asleep' : 'Woke up'} value={period[edge]}
+						type="time" aria-label={t(edge === 'start' ? 'Fell asleep' : 'Woke up')} value={period[edge]}
 						oninput={(e) => edit(e.currentTarget, i, edge)}
 						onblur={(e) => (e.currentTarget.value ||= period[edge])}
 					/>
 				{/each}
-				<button class="clear" aria-label="Remove" onclick={() => remove(i)}><Glyph name="close" /></button>
+				<button class="clear" aria-label={t('Remove')} onclick={() => remove(i)}><Glyph name="close" /></button>
 			</div>
-			{#if hours > 16}<p class="hint" role="status">That's {Math.round(hours)} hours. Check the times.</p>{/if}
+			{#if hours > 16}<p class="hint" role="status">{t("That's {n} hours. Check the times.", { n: Math.round(hours) })}</p>{/if}
 		{/each}
 	{/if}
 </section>

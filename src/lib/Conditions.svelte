@@ -1,13 +1,14 @@
 <script lang="ts">
 	import Glyph from '#lib/Glyph.svelte';
 	import { PRESETS } from '#lib/presets.ts';
+	import { named, t } from '#lib/text.ts';
 	/** The five conditions, any number of them picked. */
 	let { picked, ontoggle }: { picked: string[]; ontoggle: (condition: string) => void } = $props();
 </script>
 
-<div role="group" aria-label="Conditions">
+<div role="group" aria-label={t('Conditions')}>
 	{#each Object.keys(PRESETS) as condition (condition)}
-		<button aria-pressed={picked.includes(condition)} onclick={() => ontoggle(condition)}><i><Glyph name="tick" size={22} /></i>{condition}</button>
+		<button aria-pressed={picked.includes(condition)} onclick={() => ontoggle(condition)}><i><Glyph name="tick" size={22} /></i>{named(condition)}</button>
 	{/each}
 </div>
 

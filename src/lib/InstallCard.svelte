@@ -3,15 +3,16 @@
 	import { install, iPhone } from '#lib/install.svelte.ts';
 	import { settings } from '#lib/settings.svelte.ts';
 	import { entries } from '#lib/store.svelte.ts';
+	import { t } from '#lib/text.ts';
 </script>
 
 {#if install.possible && !settings.installDismissed}
 	<section class="card">
 		<button class="ask" onclick={() => install.ask()}>
 			<img src="/app-icons/icon.svg" alt="" />
-			<span><b>{iPhone ? 'Add it to your Home Screen' : 'Install the app'}</b>{iPhone ? (entries.size ? 'A backup file brings your days along.' : 'Best done before your first day.') : 'It opens like any other app, also offline.'}</span>
+			<span><b>{t(iPhone ? 'Add it to your Home Screen' : 'Install the app')}</b>{t(iPhone ? (entries.size ? 'A backup file brings your days along.' : 'Best done before your first day.') : 'It opens like any other app, also offline.')}</span>
 		</button>
-		<button class="close" aria-label="Don't show this again" onclick={() => (settings.installDismissed = true)}><Glyph name="close" /></button>
+		<button class="close" aria-label={t("Don't show this again")} onclick={() => (settings.installDismissed = true)}><Glyph name="close" /></button>
 	</section>
 {/if}
 

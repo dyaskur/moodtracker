@@ -1,10 +1,11 @@
 <script lang="ts">
 	import { MOODS, type Mood } from '#lib/db.ts';
+	import { number, t } from '#lib/text.ts';
 	/** A line through the mood of each day of a month, or each month of a year. Without a mood there is no dot, and the line passes over it. */
 	let { points, unit }: { points: { name: string; tick: string; mood?: number }[]; unit: 'days' | 'months' } = $props();
 
 	const rated = $derived(points.flatMap(({ name, mood }, i) => (mood ? { i, name, mood } : [])));
-	const text = $derived(rated.map(({ name, mood }) => `${name} ${MOODS[mood as Mood] ?? mood.toFixed(1)}`).join(', '));
+	const text = $derived(rated.map(({ name, mood }) => `${name} ${mood in MOODS ? t(MOODS[mood as Mood]) : number(mood, 1)}`).join(', '));
 
 	let width = $state(0);
 	const x = (i: number) => 28 + (i * (width - 35)) / (points.length - 1);
@@ -12,11 +13,11 @@
 </script>
 
 <section class="card">
-	<div class="title"><h2>Mood Flow</h2></div>
+	<div class="title"><h2>{t('Mood Flow')}</h2></div>
 	{#if rated.length > 1}
 		<div class="chart" bind:clientWidth={width}>
 			{#if width}
-				<svg {width} height="122" role="img" aria-label="Moods, 5 is great and 1 is awful: {text}">
+				<svg {width} height="122" role="img" aria-label={t('Moods, 5 is great and 1 is awful: {text}', { text })}>
 					{#each [5, 4, 3, 2, 1] as mood (mood)}<circle cx="7" cy={y(mood)} r="5" fill="var(--mood-{mood})" />{/each}
 					{#each points as { tick }, i (i)}
 						{#if tick}<line x1={x(i)} x2={x(i)} y1="4" y2="98" /><text x={x(i)} y="116">{tick}</text>{/if}
@@ -27,7 +28,7 @@
 			{/if}
 		</div>
 	{:else}
-		<p class="hint">Log 2 {unit} to see your flow.</p>
+		<p class="hint">{t(unit === 'days' ? 'Log 2 days to see your flow.' : 'Log 2 months to see your flow.')}</p>
 	{/if}
 </section>
 

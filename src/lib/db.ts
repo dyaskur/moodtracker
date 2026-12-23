@@ -1,8 +1,9 @@
 import { Dexie, type EntityTable } from 'dexie';
 import { seedBlocks } from './seed.ts';
+import type { Text } from './text.ts';
 
 export type Mood = 1 | 2 | 3 | 4 | 5;
-export const MOODS: Record<Mood, string> = { 5: 'great', 4: 'good', 3: 'okay', 2: 'bad', 1: 'awful' };
+export const MOODS: Record<Mood, Text> = { 5: 'great', 4: 'good', 3: 'okay', 2: 'bad', 1: 'awful' };
 export type Level = 0 | 1 | 2 | 3; // none, mild, moderate, severe
 export type Scale = 'elevated' | 'depressed' | 'irritable' | 'anxious';
 

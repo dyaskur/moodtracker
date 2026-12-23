@@ -5,6 +5,7 @@
 	import { plan } from '#lib/meds.ts';
 	import Sheet from '#lib/Sheet.svelte';
 	import { entries, saveMeds, store } from '#lib/store.svelte.ts';
+	import { t } from '#lib/text.ts';
 
 	const current = $derived(store.meds.filter((m) => !m.until));
 	const stopped = $derived(store.meds.filter((m) => m.until));
@@ -49,7 +50,7 @@
 {/snippet}
 
 <main>
-	<Header back>Medications</Header>
+	<Header back>{t('Medications')}</Header>
 
 	{#if current.length}
 		<section class="card">
@@ -58,43 +59,43 @@
 			{/each}
 		</section>
 	{:else}
-		<p class="empty">Add what you take, then tick off each dose on the day.</p>
+		<p class="empty">{t('Add what you take, then tick off each dose on the day.')}</p>
 	{/if}
-	<button class="soft" onclick={() => edit()}>+ Add medication</button>
+	<button class="soft" onclick={() => edit()}>{t('+ Add medication')}</button>
 
 	{#if stopped.length}
-		<h2>Stopped</h2>
+		<h2>{t('Stopped')}</h2>
 		<section class="card">
 			{#each stopped as med (med.id)}
-				<div class="med">{@render about(med)}<button class="text" onclick={() => startAgain(med)}>Start again</button></div>
+				<div class="med">{@render about(med)}<button class="text" onclick={() => startAgain(med)}>{t('Start again')}</button></div>
 			{/each}
 		</section>
 	{/if}
 </main>
 
-<Sheet bind:open title={draft.id ? 'Edit medication' : 'Add medication'}>
+<Sheet bind:open title={t(draft.id ? 'Edit medication' : 'Add medication')}>
 	<form onsubmit={save}>
-		<label>Name <input class="field" bind:value={draft.name} required pattern=".*\S.*" autocomplete="off" autocapitalize="words" /></label>
+		<label>{t('Name')} <input class="field" bind:value={draft.name} required pattern=".*\S.*" autocomplete="off" autocapitalize="words" /></label>
 		<label>
-			Dose <input class="field" bind:value={draft.dose} placeholder="e.g. 300 mg" autocomplete="off" />
-			{#if used}Days you already logged keep the old dose.{/if}
+			{t('Dose')} <input class="field" bind:value={draft.dose} placeholder={t('e.g. 300 mg')} autocomplete="off" />
+			{#if used}{t('Days you already logged keep the old dose.')}{/if}
 		</label>
 		<fieldset>
-			<legend>How often</legend>
+			<legend>{t('How often')}</legend>
 			<div class="segments">
-				{#each ['As needed', '1 a day', '2', '3', '4'] as text, perDay (perDay)}
-					<label><input class="visually-hidden" type="radio" name="often" bind:group={draft.perDay} value={perDay} aria-label={perDay > 1 ? `${text} a day` : text} /><b>{text}</b></label>
+				{#each [t('As needed'), t('{n} a day', { n: 1 }), '2', '3', '4'] as text, perDay (perDay)}
+					<label><input class="visually-hidden" type="radio" name="often" bind:group={draft.perDay} value={perDay} aria-label={perDay > 1 ? t('{n} a day', { n: perDay }) : text} /><b>{text}</b></label>
 				{/each}
 			</div>
 		</fieldset>
-		<label for="from">Started (optional)</label>
+		<label for="from">{t('Started (optional)')}</label>
 		<div class="field">
 			<input id="from" type="date" min="1900-01-01" bind:this={from} bind:value={draft.from} class={{ unset: !draft.from }} />
-			{#if draft.from}<button type="button" class="clear" aria-label="Clear the start date" onclick={clearStart}><Glyph name="close" /></button>{/if}
+			{#if draft.from}<button type="button" class="clear" aria-label={t('Clear the start date')} onclick={clearStart}><Glyph name="close" /></button>{/if}
 		</div>
-		<button class="primary">Save</button>
+		<button class="primary">{t('Save')}</button>
 		{#if draft.id}
-			<button type="button" class="quiet" onclick={used ? stop : remove}>{used ? 'Stop' : 'Delete'}</button>
+			<button type="button" class="quiet" onclick={used ? stop : remove}>{t(used ? 'Stop' : 'Delete')}</button>
 		{/if}
 	</form>
 </Sheet>

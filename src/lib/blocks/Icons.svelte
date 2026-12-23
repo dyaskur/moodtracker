@@ -3,6 +3,7 @@
 	import Fold from '#lib/blocks/Fold.svelte';
 	import type { Block } from '#lib/db.ts';
 	import { entries, toggleIcon } from '#lib/store.svelte.ts';
+	import { t } from '#lib/text.ts';
 	import Tile from '#lib/Tile.svelte';
 	let { block, date }: { block: Block; date: string } = $props();
 
@@ -21,7 +22,7 @@
 			<Tile image={icon.image} label={icon.label} on={picked.includes(icon.id)} onclick={() => toggleIcon(date, icon.id)} />
 		{/each}
 	</div>
-	{#if !icons.length}<a class="soft" href="/customize">Add icons</a>{/if}
+	{#if !icons.length}<a class="soft" href="/customize">{t('Add icons')}</a>{/if}
 </Fold>
 
 <style>

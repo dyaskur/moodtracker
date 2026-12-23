@@ -1,4 +1,4 @@
-import { daysOf, monthName } from './dates.ts';
+import { daysOf, monthName, weekdays } from './dates.ts';
 import type { Mood } from './db.ts';
 import { settings } from './settings.svelte.ts';
 import { entries, store } from './store.svelte.ts';
@@ -76,7 +76,7 @@ export async function monthPicture(month: string) {
 
 	text(monthName(`${month}-01`), WIDTH / 2, 50, '650 23px', 'var(--text)');
 	const column = (i: number) => 24 + (432 / 7) * (i + 0.5);
-	for (let i = 0; i < 7; i++) text(['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][(i + settings.weekStart) % 7], column(i), 88, '13px', 'var(--muted)');
+	for (let i = 0; i < 7; i++) text(weekdays(settings.weekStart)[i], column(i), 88, '13px', 'var(--muted)');
 
 	const days = daysOf(month);
 	const [year, index] = month.split('-').map(Number);

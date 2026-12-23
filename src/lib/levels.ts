@@ -1,9 +1,10 @@
 import type { Scale } from './db.ts';
+import type { Text } from './text.ts';
 
-export const LEVELS = ['None', 'Mild', 'Moderate', 'Severe'];
+export const LEVELS: Text[] = ['None', 'Mild', 'Moderate', 'Severe'];
 
 /** What each level means, shown under the grid after a tap. Index 0 is 'None'. */
-export const SCALES: Record<Scale, { label: string; hints: [string, string, string, string] }> = {
+export const SCALES: Record<Scale, { label: Text; hints: [Text, Text, Text, Text] }> = {
 	elevated: {
 		label: 'Elevated',
 		hints: ['no unusual highs.', 'more energy than usual, and the day still went fine.', 'hard to stay on one thing, or other people noticed.', "couldn't manage a usual day, or needed urgent help."]

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { Block } from '#lib/db.ts';
 	import { entries, saveEntry } from '#lib/store.svelte.ts';
+	import { number, t } from '#lib/text.ts';
 	let { block, date }: { block: Block; date: string } = $props();
 
 	const steps = $derived(entries.get(date)?.steps);
@@ -33,12 +34,12 @@
 		<img src="/icons/footprints.svg" alt="" />
 		<input
 			type="text" inputmode="numeric" autocomplete="off" aria-label={block.name} placeholder="0"
-			value={typing ?? steps?.toLocaleString('en-US') ?? ''}
+			value={typing ?? (steps === undefined ? '' : number(steps))}
 			onfocus={() => { before = steps; typing = steps?.toString() ?? ''; }}
 			oninput={(e) => type(e.currentTarget.value)}
 			onblur={leave}
 		/>
-		steps
+		{t('steps')}
 	</label>
 </section>
 

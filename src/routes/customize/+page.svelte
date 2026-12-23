@@ -13,6 +13,7 @@
 	import { settings } from '#lib/settings.svelte.ts';
 	import Sheet from '#lib/Sheet.svelte';
 	import { entries, saveBlocks, store } from '#lib/store.svelte.ts';
+	import { t } from '#lib/text.ts';
 	import Tile from '#lib/Tile.svelte';
 
 	let showHidden = $state(false);
@@ -93,16 +94,16 @@
 <svelte:window ontouchcancel={() => { if (draggedBlocks || draggedIcons) dispatchEvent(new Event('touchend')); }} />
 
 <main>
-	<Header back>Customize</Header>
+	<Header back>{t('Customize')}</Header>
 	<div class="tabs">
-		<button aria-pressed={!showHidden} onclick={() => (showHidden = false)}>In Use</button>
-		<button aria-pressed={showHidden} onclick={() => (showHidden = true)}>Hidden</button>
+		<button aria-pressed={!showHidden} onclick={() => (showHidden = false)}>{t('In Use')}</button>
+		<button aria-pressed={showHidden} onclick={() => (showHidden = true)}>{t('Hidden')}</button>
 	</div>
 
 	{#if !showHidden}
-		<button class="soft" onclick={() => openName()}>+ New block</button>
+		<button class="soft" onclick={() => openName()}>{t('+ New block')}</button>
 		<div
-			aria-label="Blocks"
+			aria-label={t('Blocks')}
 			{@attach fromAction(dragHandleZone, () => ({ items: inUse, type: 'blocks', flipDurationMs, dropTargetStyle: {}, useCursorForDetection: true }))}
 			onconsider={(e) => {
 				const { source, trigger, id } = e.detail.info;
@@ -119,19 +120,19 @@
 			{#each inUse as b (b.id)}
 				{const icons = $derived(iconsOf(b))}
 				<div class="card block" aria-label={b.name} animate:flip={{ duration: flipDurationMs }}>
-					<span class="grab" {@attach fromAction(dragHandle)} aria-label="Move {b.name}"></span>
+					<span class="grab" {@attach fromAction(dragHandle)} aria-label={t('Move {name}', { name: b.name })}></span>
 					<div class="title">
 						<h2>{b.name}</h2>
-						{#if b.kind === 'icons'}<button class="pencil" aria-label="Rename {b.name}" onclick={() => openName(b)}><Glyph name="pencil" size={16} /></button>{/if}
-						<button class="more" aria-label="More for {b.name}" onclick={() => openMenu(b)}><Glyph name="more" size={22} /></button>
+						{#if b.kind === 'icons'}<button class="pencil" aria-label={t('Rename {name}', { name: b.name })} onclick={() => openName(b)}><Glyph name="pencil" size={16} /></button>{/if}
+						<button class="more" aria-label={t('More for {name}', { name: b.name })} onclick={() => openMenu(b)}><Glyph name="more" size={22} /></button>
 						{#if b.kind === 'icons'}
-							<button aria-label="Icons of {b.name}" aria-expanded={!folded.has(b.id)} onclick={() => { if (!folded.delete(b.id)) folded.add(b.id); }}><Glyph name={folded.has(b.id) ? 'down' : 'up'} /></button>
+							<button aria-label={t('Icons of {name}', { name: b.name })} aria-expanded={!folded.has(b.id)} onclick={() => { if (!folded.delete(b.id)) folded.add(b.id); }}><Glyph name={folded.has(b.id) ? 'down' : 'up'} /></button>
 						{/if}
 					</div>
 					{#if b.kind === 'icons' && !folded.has(b.id)}
 						<div class="tiles" style:--count={icons.length}>
 							<div
-								class="zone" aria-label="Icons of {b.name}"
+								class="zone" aria-label={t('Icons of {name}', { name: b.name })}
 								{@attach fromAction(dndzone, () => ({ items: icons, type: b.id, flipDurationMs, dropTargetStyle: {}, delayTouchStart: 250 }))}
 								onclickcapture={(e) => { if (!e.isTrusted) e.stopPropagation(); }}
 								onconsider={(e) => {
@@ -145,7 +146,7 @@
 									<div aria-label={i.label} animate:flip={{ duration: flipDurationMs }}><Tile image={i.image} label={i.label} on pressed={null} onclick={() => openIcon(b, i)} /></div>
 								{/each}
 							</div>
-							<button class="new" id="new-{b.id}" onclick={() => openIcon(b)}><i><Glyph name="plus" size={24} /></i>New icon</button>
+							<button class="new" id="new-{b.id}" onclick={() => openIcon(b)}><i><Glyph name="plus" size={24} /></i>{t('New icon')}</button>
 						</div>
 					{/if}
 				</div>
@@ -158,20 +159,20 @@
 				{#each hidden as b (b.id)}
 					<div class="med">
 						<div><b>{b.name}</b><small>{b.icons.filter((i) => !i.hidden).map((i) => i.label).join(', ')}</small></div>
-						<button class="text" aria-label="Show {b.name}" onclick={() => change(b.id, { hidden: false })}>Show</button>
+						<button class="text" aria-label={t('Show {name}', { name: b.name })} onclick={() => change(b.id, { hidden: false })}>{t('Show')}</button>
 					</div>
 				{/each}
 			</section>
 		{/if}
 		{#each withHidden as b (b.id)}
 			<section class="card">
-				<div class="title"><h2>{b.name}</h2><small>Tap to show</small></div>
+				<div class="title"><h2>{b.name}</h2><small>{t('Tap to show')}</small></div>
 				<div class="tiles">
 					{#each b.icons.filter((i) => i.hidden) as i (i.id)}<Tile image={i.image} label={i.label} pressed={null} onclick={() => changeIcon(b, i.id, { hidden: false })} />{/each}
 				</div>
 			</section>
 		{/each}
-		{#if !hidden.length && !withHidden.length}<p class="empty">Nothing is hidden.</p>{/if}
+		{#if !hidden.length && !withHidden.length}<p class="empty">{t('Nothing is hidden.')}</p>{/if}
 	{/if}
 </main>
 
@@ -180,46 +181,46 @@
 		{#each scales as scale (scale)}
 			{const on = $derived(settings.scales.includes(scale))}
 			<label class="row">
-				<i class="dot" style:background="var(--{scale}-2)"></i>{SCALES[scale].label}
+				<i class="dot" style:background="var(--{scale}-2)"></i>{t(SCALES[scale].label)}
 				<input type="checkbox" role="switch" checked={on} disabled={on && settings.scales.length === 1} onchange={() => toggle(scale)} />
 			</label>
 		{/each}
 	{/if}
-	<button class="soft" onclick={() => { change(block.id, { hidden: true }); menu = false; }}>Hide</button>
+	<button class="soft" onclick={() => { change(block.id, { hidden: true }); menu = false; }}>{t('Hide')}</button>
 	{#if block.kind === 'icons' && block.id !== 'symptoms' && !store.blocks.find((b) => b.id === block.id)?.icons.some((i) => used.has(i.id))}
-		<button class="quiet" onclick={() => { saveBlocks(store.blocks.filter((b) => b.id !== block.id)); menu = false; }}>Delete</button>
+		<button class="quiet" onclick={() => { saveBlocks(store.blocks.filter((b) => b.id !== block.id)); menu = false; }}>{t('Delete')}</button>
 	{:else if block.kind !== 'goals'}
-		<p class="note">Days that use it keep it.</p>
+		<p class="note">{t('Days that use it keep it.')}</p>
 	{/if}
 </Sheet>
 
-<Sheet bind:open={naming} title={name.id ? 'Rename block' : 'New block'}>
+<Sheet bind:open={naming} title={t(name.id ? 'Rename block' : 'New block')}>
 	<form onsubmit={saveName}>
-		<label>Name <input class="field" bind:value={name.text} required pattern=".*\S.*" maxlength="40" autocomplete="off" /></label>
-		<button class="primary">Save</button>
+		<label>{t('Name')} <input class="field" bind:value={name.text} required pattern=".*\S.*" maxlength="40" autocomplete="off" /></label>
+		<button class="primary">{t('Save')}</button>
 	</form>
 </Sheet>
 
-<Sheet bind:open={drawing} title={icon.id ? 'Edit icon' : 'New icon'}>
+<Sheet bind:open={drawing} title={t(icon.id ? 'Edit icon' : 'New icon')}>
 	<form onsubmit={saveIcon}>
 		<div class="about">
 			<img src="/icons/{icon.image}.svg" alt="" />
-			<label>Name <input class="field" bind:value={icon.label} required pattern=".*\S.*" maxlength="40" autocomplete="off" autocapitalize="none" /></label>
+			<label>{t('Name')} <input class="field" bind:value={icon.label} required pattern=".*\S.*" maxlength="40" autocomplete="off" autocapitalize="none" /></label>
 		</div>
 		<fieldset>
-			<legend>Picture</legend>
+			<legend>{t('Picture')}</legend>
 			<div class="pictures">
 				{#each IMAGES as image (image)}
 					<label><input class="visually-hidden" type="radio" name="picture" bind:group={icon.image} value={image} aria-label={image.replaceAll('-', ' ')} /><img src="/icons/{image}.svg" alt="" loading="lazy" /></label>
 				{/each}
 			</div>
 		</fieldset>
-		<button class="primary">Save</button>
+		<button class="primary">{t('Save')}</button>
 		{#if icon.id}
 			<div class="actions">
-				<button type="button" class="quiet" onclick={(e) => { changeIcon(block, icon.id, { hidden: true }); leave(e); }}>Hide</button>
+				<button type="button" class="quiet" onclick={(e) => { changeIcon(block, icon.id, { hidden: true }); leave(e); }}>{t('Hide')}</button>
 				{#if !used.has(icon.id)}
-					<button type="button" class="quiet" onclick={(e) => { change(block.id, (b) => ({ icons: b.icons.filter((i) => i.id !== icon.id) })); leave(e); }}>Delete</button>
+					<button type="button" class="quiet" onclick={(e) => { change(block.id, (b) => ({ icons: b.icons.filter((i) => i.id !== icon.id) })); leave(e); }}>{t('Delete')}</button>
 				{/if}
 			</div>
 		{/if}
