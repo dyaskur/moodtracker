@@ -69,8 +69,9 @@ const start: Check = (v) => typeof v === 'string' && /^\d{4,6}-\d\d-\d\d$/.test(
 const time: Check = (v) => typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(v);
 const image: Check = (v) => typeof v === 'string' && /^[a-z0-9-]+$/.test(v);
 const yesNo = maybe(oneOf([true, false]));
-const period = shape({ start: time, end: time });
-const hours = shape({ minutes: whole(1, 1440) });
+const absent: Check = (v) => v === undefined;
+const period = shape({ start: time, end: time, minutes: absent });
+const hours = shape({ minutes: whole(1, 1439), start: absent, end: absent });
 const photo = shape({ id: text, jpeg: text });
 
 const valid = shape({
@@ -86,7 +87,7 @@ const valid = shape({
 		date,
 		mood: maybe(whole(1, 5)),
 		scales: record(text, whole(0, 3)),
-		sleep: maybe(list((v) => period(v) || hours(v))),
+		sleep: maybe((v) => list(period)(v) || list(hours, 1, 1)(v)), // the day page shows either the times or the hours
 		meds: maybe(record(text, shape({ dose: text, taken: whole(0, 1000), of: whole(0, 1000) }))),
 		exercise: maybe(list(shape({ name: text, minutes: whole(1, 1440) }), 1)),
 		steps: maybe(whole(0, 999_999)),

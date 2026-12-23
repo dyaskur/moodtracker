@@ -45,3 +45,19 @@ test('built-in names are shown in the chosen language and saved in English, and 
 	settings.language = 'en';
 	expect([icon('hobbies.walk'), icon('hobbies.music')]).toEqual(['walk', 'gitar']);
 });
+
+test('a name of your own that is also our translation stays when something else is saved', async () => {
+	const name = () => store.blocks.find(({ id }) => id === 'hobbies')?.name;
+	const rename = (to: string) => saveBlocks(store.blocks.map((b) => (b.id === 'hobbies' ? { ...b, name: to } : b)));
+	await rename('Hobi');
+	settings.language = 'id';
+	await saveBlocks(store.blocks.map((b) => (b.id === 'weather' ? { ...b, collapsed: true } : b)));
+	settings.language = 'en';
+	expect(name()).toBe('Hobi');
+
+	settings.language = 'id';
+	await rename('Hobiku');
+	await rename('Hobi'); // typed back to ours, so it follows the language again
+	settings.language = 'en';
+	expect(name()).toBe('Hobbies');
+});

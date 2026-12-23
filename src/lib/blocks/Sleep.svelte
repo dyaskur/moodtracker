@@ -11,7 +11,7 @@
 	const periods = $derived(periodsOf(sleep ?? []));
 	const times = $derived(sleep?.length ? periods.length > 0 : settings.sleepTimes); // a day stays as it was logged
 
-	const LONGEST = 1410; // a period of 24 hours would end when it starts, which is none
+	const LONGEST = 1410; // the last half hour before 24 hours
 	// Most nights are alike, so an empty day offers what the last logged night before it had.
 	const earlier = $derived([...entries.values()].filter((e) => e.date < date && e.sleep?.length).sort((a, b) => (a.date < b.date ? 1 : -1)).map((e) => e.sleep!));
 	const usual = $derived(earlier.length ? Math.max(30, Math.min(LONGEST, Math.round(sleepMinutes(earlier[0]) / 30) * 30)) : 480);
@@ -27,7 +27,7 @@
 	function ask(forTimes: boolean) {
 		settings.sleepTimes = forTimes;
 		if (!sleep?.length) return;
-		if (!forTimes) return setHours(Math.min(LONGEST, total));
+		if (!forTimes) return setHours(Math.min(1439, total)); // a period of 24 hours would end when it starts, which is none
 		const { end } = lastNight();
 		saveEntry(date, (e) => { e.sleep = [{ start: bedtime(end, total), end }]; });
 	}

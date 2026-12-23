@@ -11,8 +11,8 @@ export const entries = new SvelteMap<string, Entry>();
 
 // The blocks and icons that come with the app are saved with their English names and shown in the chosen language. One that the person renamed stays as it was typed.
 const OURS = new Map(seedBlocks.flatMap((block) => [[block.id, block.name], ...block.icons.map(({ id, label }): [string, string] => [id, label])] as [string, string][]));
-const rename = (list: Block[], change: (name: string, ours: string) => string) => {
-	const to = (id: string, name: string) => change(name, OURS.get(id) ?? '');
+const rename = (list: Block[], change: (name: string, ours: string, id: string) => string) => {
+	const to = (id: string, name: string) => change(name, OURS.get(id) ?? '', id);
 	return list.map((block) => ({ ...block, name: to(block.id, block.name), icons: block.icons.map((icon) => ({ ...icon, label: to(icon.id, icon.label) })) }));
 };
 
@@ -166,7 +166,9 @@ export function deleteEntry(date: string) {
 
 /** Saves the whole list, in the order given. */
 export function saveBlocks(next: Block[]) {
-	savedBlocks = rename(next, (name, ours) => (ours && name === named(ours) ? ours : name)).map((block, order) => ({ ...block, order }));
+	const before = new Map(savedBlocks.flatMap((block) => [[block.id, block.name], ...block.icons.map(({ id, label }) => [id, label])] as [string, string][]));
+	// A name that is saved as it is shown was typed by the person, also when it happens to be our translation.
+	savedBlocks = rename(next, (name, ours, id) => (ours && name === named(ours) && name !== before.get(id) ? ours : name)).map((block, order) => ({ ...block, order }));
 	return write('blocks', () => db.transaction('rw', db.blocks, () => db.blocks.clear().then(() => db.blocks.bulkAdd(savedBlocks))));
 }
 

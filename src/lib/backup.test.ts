@@ -128,6 +128,9 @@ test('a file with anything wrong in it is refused', async () => {
 		'a photo without its id': good.replace('{"id":"p1","jpeg"', '{"jpeg"'),
 		'a photo that is no base64': good.replace('"jpeg":"', '"jpeg":"!'),
 		'sleep of no length': good.replace('{"minutes":450}', '{"minutes":0}'),
+		'sleep of a whole day, which has no bedtime': good.replace('{"minutes":450}', '{"minutes":1440}'),
+		'sleep that is hours and times at once': good.replace('{"minutes":450}', '{"minutes":450,"start":null}'),
+		'sleep with hours next to times': good.replace('{"minutes":450}', '{"minutes":450},{"start":"23:00","end":"07:00"}'),
 		'a newer version': good.replace('"version":2', '"version":3'),
 		'another file': '{"app":"other"}'
 	};

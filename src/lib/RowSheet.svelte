@@ -10,6 +10,7 @@
 	const saved = $derived(store.scales.find((row) => row.id === id)?.name ?? '');
 	let name = $derived(open ? saved : '');
 	const ours = $derived(id && id in SCALES ? t(SCALES[id as Scale].label) : undefined);
+	const only = $derived(store.scales.every((row) => row.hidden || row.id === id) && !store.scales.find((row) => row.id === id)?.hidden); // the block needs one row
 	const used = $derived(!!id && [...entries.values()].some((day) => day.scales[id] !== undefined));
 
 	function change(to: (rows: Row[]) => Row[]) {
@@ -33,7 +34,7 @@
 		<label>{t('Name')} <input class="field" bind:value={name} placeholder={ours ?? t('e.g. Energy')} required pattern=".*\S.*" maxlength="40" autocomplete="off" /></label>
 		<button class="primary">{t('Save')}</button>
 		{#if ours && saved !== ours}<button type="button" class="quiet" onclick={() => change((rows) => rows.filter((row) => row.id !== id))}>{t("Back to '{name}'", { name: ours })}</button>{/if}
-		{#if id && !ours && !used}<button type="button" class="quiet" onclick={() => change((rows) => rows.filter((row) => row.id !== id))}>{t('Delete')}</button>{/if}
+		{#if id && !ours && !used && !only}<button type="button" class="quiet" onclick={() => change((rows) => rows.filter((row) => row.id !== id))}>{t('Delete')}</button>{/if}
 	</form>
 </Sheet>
 
