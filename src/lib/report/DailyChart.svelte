@@ -183,7 +183,7 @@
 				{/each}
 			{/if}
 		</div>
-		{#if symptoms.length > 5}<button class="text" onclick={() => (all = !all)}>{all ? 'Show fewer' : `Show all ${symptoms.length}`}</button>{/if}
+		{#if symptoms.length > 5}<button class="text no-print" onclick={() => (all = !all)}>{all ? 'Show fewer' : `Show all ${symptoms.length}`}</button>{/if}
 	{:else}
 		<p class="hint">Log highs & lows, sleep or medications to see them side by side.</p>
 	{/if}
@@ -194,6 +194,8 @@
 	.readout { display: grid; }
 	.readout p { grid-area: 1 / 1; margin: 0; overflow-wrap: anywhere; visibility: hidden; }
 	.readout .chosen { visibility: visible; }
+
+	@media print { .readout, .guide { display: none; } } /* both are about one day */
 
 	.rows { position: relative; margin-top: 8px; touch-action: pan-y pinch-zoom; user-select: none; -webkit-user-select: none; }
 	.rows:has(:focus-visible) { outline: 2.5px solid var(--accent-text); outline-offset: 4px; border-radius: 4px; }

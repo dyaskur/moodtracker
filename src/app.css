@@ -169,6 +169,15 @@ button.clear svg { padding: 3px; border-radius: 50%; background: var(--faint); c
 
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
+/* On paper, or as a PDF: always light, with colours, and no card cut in two */
+@media print {
+	:root { color-scheme: light !important; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+	body { background: none; }
+	.card { margin: 0 0 12px; outline: 1px solid var(--faint); outline-offset: -1px; break-inside: avoid; }
+	.no-print { display: none !important; }
+}
+@page { margin: 12mm; }
+
 @media (prefers-reduced-motion: reduce) {
 	*, ::before, ::after, ::backdrop { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }
