@@ -1,8 +1,9 @@
 <script lang="ts">
-	let { image, label, on = false, onclick }: { image: string; label: string; on?: boolean; onclick?: () => void } = $props();
+	/** `on` gives it colour. A list where every tile has colour says which one is chosen with `pressed`. */
+	let { image, label, on = false, pressed = on, onclick }: { image: string; label: string; on?: boolean; pressed?: boolean; onclick?: () => void } = $props();
 </script>
 
-<button class={{ on }} aria-pressed={on} {onclick}>
+<button class={{ on }} aria-pressed={pressed} {onclick}>
 	<i><img src="/icons/{image}.svg" alt="" /></i>
 	<!-- Safari would split 'very talk-ative' instead of using the space, so only single words get hyphens. -->
 	<span class={{ word: !label.includes(' ') }}>{label}</span>

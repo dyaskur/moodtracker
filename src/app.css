@@ -5,7 +5,7 @@
 	--bg: light-dark(#f2f3ed, #1c1c1c);
 	--card: light-dark(#ffffff, #282828);
 	--text: light-dark(#333632, #edeeea);
-	--muted: light-dark(#6b6f68, #a3a69f);
+	--muted: light-dark(#6a6e67, #a3a69f);
 	--faint: light-dark(#d9dbd4, #4a4b48);
 	--line: light-dark(#edeee8, #3a3b39);
 	--inset: light-dark(#f7f8f4, #313330); /* fields and hints inside a card */
@@ -15,7 +15,7 @@
 	--accent-strong: #37844c;
 	--accent-text: light-dark(#2e7d46, #7ccb8d);
 	--soft: light-dark(#e5f2d6, #3c5744);
-	--soft-text: light-dark(#2e7d46, #b9e3c1);
+	--soft-text: light-dark(#2c7944, #b9e3c1);
 
 	/* Beans: 5 great, 4 good, 3 okay, 2 bad, 1 awful */
 	--mood-5: #fbe68d;

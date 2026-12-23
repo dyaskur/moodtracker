@@ -1,0 +1,186 @@
+<script lang="ts">
+	import { untrack } from 'svelte';
+	import { dayCount, daysOf, weekday } from '#lib/dates.ts';
+	import type { Entry, Scale } from '#lib/db.ts';
+	import { LEVELS, SCALES } from '#lib/levels.ts';
+	import { settings } from '#lib/settings.svelte.ts';
+	import { average, duration, sleepMinutes, topIcons } from '#lib/stats.ts';
+	import { entries, store } from '#lib/store.svelte.ts';
+	/** One row per thing that was logged, all of them as wide as the card, so a day has the same x in every row. */
+	let { month, days }: { month: string; days: Entry[] } = $props();
+
+	const dates = $derived(daysOf(month));
+	const nth = (day: Entry) => Number(day.date.slice(8));
+
+	const scales = $derived(settings.scales.filter((scale) => days.some((day) => day.scales[scale] !== undefined)));
+	const poles = $derived((['elevated', 'depressed'] as const).filter((scale) => scales.includes(scale)));
+	const others = $derived((['irritable', 'anxious'] as const).filter((scale) => scales.includes(scale)));
+	const nights = $derived(days.flatMap((day) => (day.sleep ? { n: nth(day), minutes: sleepMinutes(day.sleep) } : [])));
+	const meds = $derived(
+		store.meds.flatMap(({ id, name }) => {
+			const logged = days.flatMap((day) => (day.meds?.[id] ? { n: nth(day), ...day.meds[id] } : []));
+			if (!logged.length) return [];
+			const plans = new Set(logged.map(({ dose, of }) => `${dose} ${of ? `×${of}` : 'as needed'}`.trim())); // two when the dose changed
+			const planned = logged.filter(({ of }) => of); // a day with it as needed can't miss a dose
+			const full = planned.filter(({ taken, of }) => taken >= of).length;
+			const note = planned.length ? `${full} of ${dayCount(planned.length)}` : dayCount(logged.length);
+			return { id, label: `${name} ${[...plans].join(' → ')}`, note, logged };
+		})
+	);
+	const symptoms = $derived.by(() => {
+		const block = store.blocks.find(({ id }) => id === 'symptoms');
+		return topIcons(days).filter(({ id }) => block?.icons.some((icon) => icon.id === id));
+	});
+	let all = $state(false);
+
+	/** What the rows have for one day, in words. */
+	function words(day?: Entry) {
+		if (!day) return 'Not logged';
+		const levels = scales.filter((scale) => day.scales[scale] !== undefined);
+		const parts = levels.filter((scale) => day.scales[scale]).map((scale) => `${SCALES[scale].label} ${LEVELS[day.scales[scale]!].toLowerCase()}`);
+		if (levels.length && !Object.values(day.scales).some(Boolean)) parts.push('Steady day'); // also looks at scales that are off in Settings
+
+		if (day.sleep) parts.push(day.sleep.length ? `${duration(sleepMinutes(day.sleep))} sleep` : 'No sleep');
+
+		const doses = store.meds.flatMap(({ id, name }) => (day.meds?.[id] ? { name, ...day.meds[id] } : []));
+		const planned = doses.filter(({ of }) => of);
+		const missed = planned.filter(({ taken, of }) => taken < of);
+		if (planned.length && !missed.length) parts.push('All meds taken');
+		parts.push(...missed.map(({ name, taken, of }) => `${name} ${taken} of ${of}`));
+		parts.push(...doses.filter(({ of }) => !of).map(({ name, taken }) => `${name} ×${taken}`));
+
+		parts.push(...symptoms.filter(({ id }) => day.icons.includes(id)).map(({ id }) => store.icons.get(id)!.label));
+		return parts.map((part) => part.replaceAll(' ', '\u00a0')).join('\u00a0· ') || 'Nothing for this chart'; // lines only break between the parts
+	}
+	const texts = $derived(dates.map((date) => words(entries.get(date))));
+
+	let width = $state(0);
+	const step = $derived(width / dates.length);
+	const bar = $derived(step - 3);
+	const x = (n: number) => (n - 0.5) * step;
+
+	let chosen = $derived.by(() => {
+		month; // only another month starts over, and not a day saved in another window
+		return untrack(() => Number(days.at(-1)?.date.slice(8)));
+	});
+	function point(e: PointerEvent & { currentTarget: HTMLElement }) {
+		const from = e.currentTarget.getBoundingClientRect().left;
+		chosen = Math.min(dates.length, Math.max(1, Math.ceil((e.clientX - from) / step)));
+	}
+	let down: PointerEvent | undefined; // the start of a drag, until it goes sideways: up or down is a finger that scrolls the page
+	function drag(e: PointerEvent & { currentTarget: HTMLElement }) {
+		if (!e.buttons || (down && Math.abs(e.clientX - down.clientX) <= Math.max(8, Math.abs(e.clientY - down.clientY)))) return;
+		down = undefined;
+		point(e);
+	}
+</script>
+
+{#snippet label(text: string, note = '', scale?: Scale)}
+	<div class="label"><span>{#if scale}<i class="dot" style:background="var(--{scale}-2)"></i>{/if}{text}</span><span>{note}</span></div>
+{/snippet}
+
+<section class="card">
+	<div class="title"><h2>Daily chart</h2></div>
+	{#if scales.length || nights.length || meds.length || symptoms.length}
+		<div class="hint readout">
+			{#each dates as date, i (date)}<p class={{ chosen: i + 1 === chosen }}><b>{weekday(date)} {i + 1}</b> {texts[i]}</p>{/each}
+		</div>
+		<div
+			class="rows" role="presentation" bind:clientWidth={width} style:--step="{step}px"
+			onpointerdown={(e) => { down = e; e.currentTarget.setPointerCapture(e.pointerId); }}
+			onpointermove={drag}
+			onpointerup={point}
+		>
+			<input class="visually-hidden" type="range" min="1" max={dates.length} bind:value={chosen} aria-label="Day" aria-valuetext="{weekday(dates[chosen - 1])} {chosen}, {texts[chosen - 1]}" />
+			{#if width}
+				<div class="axis" aria-hidden="true">{#each [1, 8, 15, 22, 29].filter((n) => n <= dates.length) as n (n)}<span style:left="{x(n)}px">{n}</span>{/each}</div>
+				<div class="guide" style:left="{x(chosen)}px"></div>
+
+				{#if poles.length}
+					{#if poles.includes('elevated')}{@render label('Elevated', '', 'elevated')}{/if}
+					<svg {width} height="84" aria-hidden="true">
+						<line x2={width} y1="42" y2="42" />
+						{#each days as day (day.date)}
+							{#each poles as scale (scale)}
+								{const level = $derived(day.scales[scale])}
+								{#if level}<rect x={x(nth(day)) - bar / 2} y={scale === 'elevated' ? 42 - 13 * level : 43} width={bar} height={13 * level - 1} rx="3" fill="var(--{scale}-{level})" />{/if}
+							{/each}
+							{#if poles.some((scale) => day.scales[scale] === 0) && !poles.some((scale) => day.scales[scale])}<circle cx={x(nth(day))} cy="42" r="2.4" fill="var(--accent)" />{/if}
+						{/each}
+					</svg>
+					{#if poles.includes('depressed')}{@render label('Depressed', '', 'depressed')}{/if}
+				{/if}
+
+				{#each others as scale (scale)}
+					{@render label(SCALES[scale].label, '', scale)}
+					<svg {width} height="20" aria-hidden="true">
+						{#each days as day (day.date)}
+							{const level = $derived(day.scales[scale])}
+							{#if level}<rect x={x(nth(day)) - bar / 2} y={19 - 6 * level} width={bar} height={6 * level} rx="2.5" fill="var(--{scale}-{level})" />
+							{:else if level === 0}<circle cx={x(nth(day))} cy="17.5" r="1.4" fill="var(--faint)" />{/if}
+						{/each}
+					</svg>
+				{/each}
+
+				{#if nights.length}
+					{@render label('Sleep', `avg ${duration(Math.round(average(nights.map(({ minutes }) => minutes))))}`)}
+					<svg {width} height="46" aria-hidden="true">
+						<rect {width} y="11.8" height="7.6" fill="var(--sleep-band)" />
+						{#each nights as { n, minutes } (n)}
+							{const height = $derived(Math.min(minutes / 60, 12) * 3.8)}
+							{#if minutes}<rect x={x(n) - bar / 2} y={46 - height} width={bar} {height} rx="3" fill="var(--sleep{minutes < 360 ? '-short' : ''})" />
+							{:else}<circle cx={x(n)} cy="43.6" r="2.4" fill="var(--sleep-short)" />{/if}
+						{/each}
+					</svg>
+				{/if}
+
+				{#each meds as med (med.id)}
+					{@render label(med.label, med.note)}
+					<svg {width} height="14" aria-hidden="true">
+						{#each med.logged as { n, taken, of } (n)}
+							{#if taken >= of}<circle cx={x(n)} cy="7" r="3.7" fill="var(--mood-3)" />
+							{:else}
+								<circle class="ring" cx={x(n)} cy="7" r="3.1" />
+								{#if taken}<path d="M{x(n)} 3.9a3.1 3.1 0 0 0 0 6.2z" fill="var(--mood-3)" />{/if}
+							{/if}
+						{/each}
+					</svg>
+				{/each}
+
+				{#each all ? symptoms : symptoms.slice(0, 5) as { id, count } (id)}
+					{@render label(store.icons.get(id)!.label, dayCount(count))}
+					<svg {width} height="14" aria-hidden="true">
+						{#each days as day (day.date)}
+							{const on = $derived(day.icons.includes(id))}
+							<circle cx={x(nth(day))} cy="7" r={on ? 3.7 : 1.4} fill="var(--{on ? 'muted' : 'faint'})" />
+						{/each}
+					</svg>
+				{/each}
+			{/if}
+		</div>
+		{#if symptoms.length > 5}<button class="text" onclick={() => (all = !all)}>{all ? 'Show fewer' : `Show all ${symptoms.length}`}</button>{/if}
+	{:else}
+		<p class="hint">Log highs & lows, sleep or medications to see them side by side.</p>
+	{/if}
+</section>
+
+<style>
+	/* The texts of all days lie on top of each other, so the box fits the longest and the chart never jumps. */
+	.readout { display: grid; }
+	.readout p { grid-area: 1 / 1; margin: 0; overflow-wrap: anywhere; visibility: hidden; }
+	.readout .chosen { visibility: visible; }
+
+	.rows { position: relative; margin-top: 8px; touch-action: pan-y pinch-zoom; user-select: none; -webkit-user-select: none; }
+	.rows:has(:focus-visible) { outline: 2.5px solid var(--accent-text); outline-offset: 4px; border-radius: 4px; }
+	.axis { position: relative; height: 1rem; color: var(--muted); font-size: 0.69rem; }
+	.axis span { position: absolute; translate: -50%; }
+	.guide { position: absolute; inset: 1.25rem auto 0; border-left: 1.5px dashed var(--accent); translate: -50%; }
+	.label { display: flex; justify-content: space-between; gap: 12px; margin: 9px 0 3px; color: var(--muted); font-size: 0.75rem; }
+	.label span { position: relative; background: var(--card); } /* the dashed line passes behind the words */
+	.label span:first-child { color: var(--text); font-weight: 550; overflow-wrap: anywhere; }
+	.label span:last-child { flex: none; }
+	.label .dot { margin-right: 6px; }
+	svg { display: block; background: repeating-linear-gradient(90deg, var(--line) 0 1px, #0000 1px calc(7 * var(--step))) calc(var(--step) / 2 - 0.5px) 0; } /* a line every week, from day 1 */
+	line { stroke: var(--faint); stroke-width: 1.2; }
+	.ring { fill: none; stroke: var(--muted); stroke-width: 1.4; }
+</style>

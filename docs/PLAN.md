@@ -30,11 +30,11 @@ After task 6 the app is already a simple, usable DailyBean.
 
 ### See patterns
 
-- [ ] [11 Calendar filter](tasks/11-calendar-filter.md): show one mood level or one icon across the month
-- [ ] [12 Journal and search](tasks/12-journal.md): every day as a list, searchable
-- [ ] [13 Daily chart](tasks/13-daily-chart.md): highs, lows, sleep, medications and symptoms on one timeline
-- [ ] [14 Report cards](tasks/14-report-cards.md): Mood Flow, Mood Bar, Frequently Recorded, Best & Worst
-- [ ] [15 Annual report](tasks/15-annual-report.md): Year in Beans
+- [x] [11 Calendar filter](tasks/11-calendar-filter.md): show one mood level or one icon across the month
+- [x] [12 Journal and search](tasks/12-journal.md): every day as a list, searchable
+- [x] [13 Daily chart](tasks/13-daily-chart.md): highs, lows, sleep, medications and symptoms on one timeline
+- [x] [14 Report cards](tasks/14-report-cards.md): Mood Flow, Mood Bar, Frequently Recorded, Best & Worst
+- [x] [15 Annual report](tasks/15-annual-report.md): Year in Beans
 
 ### Make it yours and finish
 

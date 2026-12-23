@@ -161,12 +161,14 @@ import { db, type Block, type Entry, type Med } from './db.ts';
 export const entries = new SvelteMap<string, Entry>();
 
 let blocks = $state.raw<Block[]>([]);
+const icons = $derived(new Map(blocks.flatMap((block) => block.icons).map((icon) => [icon.id, icon]))); // hidden ones too: past days use them
 let meds = $state.raw<Med[]>([]);
 let today = $state(toKey(new Date()));
 const failed = new SvelteMap<string, () => Promise<unknown>>(); // writes that never reached the disk, by what they save
 
 export const store = {
 	get blocks() { return blocks; },
+	get icons() { return icons; },
 	get meds() { return meds; },
 	get today() { return today; },
 	get saveFailed() { return failed.size > 0; }
