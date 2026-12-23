@@ -37,7 +37,7 @@
 			<input
 				type="date" aria-label="Change the day" value={date} max={store.today}
 				onclick={(e) => e.currentTarget.showPicker()}
-				onchange={(e) => goto(`/entry?date=${e.currentTarget.value || store.today}`, { replaceState: true })}
+				onchange={(e) => goto(`/entry?date=${e.currentTarget.value || store.today}`, { replace: true })}
 			/>
 		</label>
 	</Header>
