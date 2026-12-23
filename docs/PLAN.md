@@ -34,7 +34,7 @@ After task 6 the app is already a simple, usable DailyBean.
 - [x] [12 Journal and search](tasks/12-journal.md): every day as a list, searchable
 - [x] [13 Daily chart](tasks/13-daily-chart.md): highs, lows, sleep, medications and symptoms on one timeline
 - [x] [14 Report cards](tasks/14-report-cards.md): Mood Flow, Mood Bar, Frequently Recorded, Best & Worst
-- [ ] [15 Annual report](tasks/15-annual-report.md): Year in Beans
+- [x] [15 Annual report](tasks/15-annual-report.md): Year in Beans
 
 ### Make it yours and finish
 

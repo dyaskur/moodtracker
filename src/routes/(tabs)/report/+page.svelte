@@ -14,19 +14,32 @@
 	import Frequent from '#lib/report/Frequent.svelte';
 	import MoodBar from '#lib/report/MoodBar.svelte';
 	import MoodFlow from '#lib/report/MoodFlow.svelte';
+	import YearInBeans from '#lib/report/YearInBeans.svelte';
 	import Sheet from '#lib/Sheet.svelte';
+	import { average } from '#lib/stats.ts';
 	import { entries, store } from '#lib/store.svelte.ts';
 
 	const thisMonth = $derived(store.today.slice(0, 7));
 	const month = $derived(chosen ?? thisMonth);
-	const dates = $derived(daysOf(month));
-	const days = $derived(dates.flatMap((day) => entries.get(day) ?? []));
-	const flow = $derived(dates.map((day, i) => ({ name: `${i + 1}`, tick: i % 5 ? '' : `${i + 1}`, mood: entries.get(day)?.mood })));
+	const year = $derived(month.slice(0, 4));
+	const months = $derived(Array.from({ length: 12 }, (_, i) => `${year}-${String(i + 1).padStart(2, '0')}`));
+	const years = $derived([...new Set([...entries.keys(), store.today].map((day) => day.slice(0, 4)))].sort().reverse());
+
+	const logged = (month: string) => daysOf(month).flatMap((day) => entries.get(day) ?? []);
+	const days = $derived(annual ? months.flatMap(logged) : logged(month));
+	const flow = $derived(
+		annual
+			? months.map((month) => {
+					const name = monthName(`${month}-01`);
+					return { name, tick: name[0], mood: average(logged(month).flatMap(({ mood }) => mood ?? [])) }; // NaN without a rated day, which counts as none
+				})
+			: daysOf(month).map((day, i) => ({ name: `${i + 1}`, tick: i % 5 ? '' : `${i + 1}`, mood: entries.get(day)?.mood }))
+	);
 
 	let choosing = $state(false);
 	function show(next: string) {
 		choosing = false;
-		chosen = next === thisMonth ? undefined : next;
+		chosen = next < thisMonth ? next : undefined;
 	}
 </script>
 
@@ -36,19 +49,31 @@
 	<button aria-pressed={!annual} onclick={() => (annual = false)}>Monthly</button>
 	<button aria-pressed={annual} onclick={() => (annual = true)}>Annual</button>
 </div>
-<button class="when" onclick={() => (choosing = true)}>{monthName(`${month}-01`)} <Glyph name="down" size={16} /></button>
+<button class="when" onclick={() => (choosing = true)}>{annual ? year : monthName(`${month}-01`)} <Glyph name="down" size={16} /></button>
 
 {#if days.length}
-	<DailyChart {month} {days} />
-	<MoodFlow points={flow} unit="days" />
+	{#if annual}
+		<YearInBeans {months} onpick={(month) => { show(month); annual = false; scrollTo(0, 0); }} />
+	{:else}
+		<DailyChart {month} {days} />
+	{/if}
+	<MoodFlow points={flow} unit={annual ? 'months' : 'days'} />
 	<MoodBar {days} />
 	<Frequent {days} />
 	<BestWorst {days} />
 {:else}
-	<p class="empty">Nothing logged this month.</p>
+	<p class="empty">Nothing logged this {annual ? 'year' : 'month'}.</p>
 {/if}
 
-<Sheet bind:open={choosing} title="Go to month"><MonthPicker {month} onpick={show} /></Sheet>
+<Sheet bind:open={choosing} title="Go to {annual ? 'year' : 'month'}">
+	{#if annual}
+		<div class="years">
+			{#each years as y (y)}<button aria-current={y === year ? 'date' : undefined} onclick={() => show(y + month.slice(4))}>{y}</button>{/each}
+		</div>
+	{:else}
+		<MonthPicker {month} onpick={show} />
+	{/if}
+</Sheet>
 
 <style>
 	button { min-height: 44px; padding: 0; border: 0; background: none; }
@@ -58,4 +83,7 @@
 	.tabs [aria-pressed='true']::after { content: ''; position: absolute; inset: auto 30% 2px; height: 2.5px; border-radius: 2px; background: var(--accent); }
 	.when { display: flex; justify-content: center; align-items: center; gap: 4px; width: 100%; margin-bottom: -8px; font-size: 0.97rem; font-weight: 600; }
 	.when :global(svg) { color: var(--muted); }
+	.years { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+	.years button { border-radius: 12px; }
+	.years [aria-current] { background: var(--soft); color: var(--soft-text); font-weight: 600; }
 </style>
