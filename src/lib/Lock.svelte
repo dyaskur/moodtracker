@@ -21,12 +21,13 @@
 <!-- Escape and Android's back button close a dialog whatever 'cancel' says, so it opens again. -->
 <dialog bind:this={dialog} aria-label="Locked" oncancel={(e) => e.preventDefault()} onclose={show}>
 	{#if lock.on}
+		<!-- The button that was tapped is gone, so the text takes the focus. Without it, typing the PIN would do nothing. -->
 		<div class="bean"><Bean mood={4} /></div>
 		<PinPad title="Enter your PIN" onpin={(pin) => (lock.open(pin) ? undefined : 'Wrong PIN. Try again.')} />
 		{#if settings.pinEnds}
-			<p>The PIN goes away on {ends}. Open the app after that. Entering the PIN before then keeps it.</p>
+			<p tabindex="-1" {@attach (p) => p.focus()}>The PIN goes away on {ends}. Open the app after that. Entering the PIN before then keeps it.</p>
 		{:else if asked}
-			<p>The PIN can be removed, but only after a day. Your journal stays as it is.</p>
+			<p tabindex="-1" {@attach (p) => p.focus()}>The PIN can be removed, but only after a day. Your journal stays as it is.</p>
 			<button class="text" onclick={() => lock.forget()}>Remove it in 24 hours</button>
 		{:else}
 			<button class="text" onclick={() => (asked = true)}>Forgot your PIN?</button>
@@ -39,6 +40,6 @@
 	dialog[open] { display: grid; justify-items: center; align-content: safe center; }
 	dialog::backdrop { background: var(--bg); }
 	.bean { width: 72px; margin-bottom: 18px; }
-	p { max-width: 300px; margin: 18px 0 0; color: var(--muted); font-size: 0.875rem; text-align: center; text-wrap: balance; }
+	p { outline: none; max-width: 300px; margin: 18px 0 0; color: var(--muted); font-size: 0.875rem; text-align: center; text-wrap: balance; }
 	.text { margin-top: 12px; padding: 0 12px; }
 </style>

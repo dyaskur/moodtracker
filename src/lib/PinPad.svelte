@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { onDestroy } from 'svelte';
 	import Glyph from '#lib/Glyph.svelte';
 	/** Four dots and the digits. `onpin` gets the four digits, and returns what to say if they aren't accepted. */
 	let { title, onpin }: { title: string; onpin: (pin: string) => string | void } = $props();
@@ -6,13 +7,19 @@
 	const LENGTH = 4;
 	let pin = $state('');
 	let message = $state('');
+	let timer = 0;
+	onDestroy(() => clearTimeout(timer)); // someone who closes the sheet right after the last digit didn't want this PIN
 	let wrong = $state(0); // counts up, so the dots shake each time
 
 	function press(digit: string) {
 		if (pin.length === LENGTH) return;
 		pin += digit;
 		message = '';
-		if (pin.length === LENGTH) setTimeout(done, 120); // so the last dot is seen
+		if (pin.length === LENGTH) timer = window.setTimeout(done, 120); // so the last dot is seen
+	}
+	/** Not after the last digit, or three digits could become the PIN. */
+	function erase() {
+		if (pin.length < LENGTH) pin = pin.slice(0, -1);
 	}
 	function done() {
 		const answer = onpin(pin);
@@ -25,7 +32,10 @@
 	function type(e: KeyboardEvent) {
 		if (!pad.closest('dialog')!.contains(document.activeElement)) return; // another one, such as the lock, lies on top
 		if (/^\d$/.test(e.key)) press(e.key);
-		else if (e.key === 'Backspace') pin = pin.slice(0, -1);
+		else if (e.key === 'Backspace') {
+			e.preventDefault(); // it can also mean 'go back' in WebKit
+			erase();
+		}
 	}
 </script>
 
@@ -39,7 +49,7 @@
 	<p role="status">{message}</p>
 	<div class="keys">
 		{#each ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'] as digit (digit)}<button type="button" onclick={() => press(digit)}>{digit}</button>{/each}
-		<button type="button" class="delete" aria-label="Delete" disabled={!pin} onclick={() => (pin = pin.slice(0, -1))}><Glyph name="left" size={26} /></button>
+		<button type="button" class="delete" aria-label="Delete" disabled={!pin} onclick={erase}><Glyph name="left" size={26} /></button>
 	</div>
 </div>
 

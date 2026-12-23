@@ -22,11 +22,15 @@
 		choosing = !settings.pin;
 		locking = true;
 	}
+	function setPin(pin: string) {
+		settings.pin = pin;
+		settings.pinEnds = 0; // or a removal that was asked for the old PIN would take this one off
+		locking = false;
+	}
 	function choosePin(pin: string) {
 		if (!first) first = pin;
 		else if (first === pin) {
-			settings.pin = pin;
-			locking = false;
+			setPin(pin);
 		} else {
 			first = '';
 			return "That's a different PIN. Start again.";
@@ -90,7 +94,7 @@
 	{:else}
 		<p>The app asks for your PIN when it opens, and after a minute in the background.</p>
 		<button class="soft" onclick={() => (choosing = true)}>Change PIN</button>
-		<button class="quiet" onclick={() => { settings.pin = ''; locking = false; }}>Turn off</button>
+		<button class="quiet" onclick={() => setPin('')}>Turn off</button>
 	{/if}
 </Sheet>
 
