@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 
 test.beforeEach(async ({ page, context }) => {
 	await page.goto('/');
-	await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined)); // every file is stored now
+	await page.waitForFunction(() => navigator.serviceWorker.controller); // every file is stored, and this first visit uses them
 	await context.setOffline(true);
 });
 
@@ -21,7 +21,6 @@ test('the question can be opened from a link', async ({ page }) => {
 });
 
 test('a day logged without a network is there after a restart', async ({ page }) => {
-	await page.goto('/');
 	await page.getByRole('button', { name: 'Log today' }).click();
 	await page.getByRole('button', { name: 'good', exact: true }).click();
 	await page.getByRole('button', { name: 'walk' }).click();
