@@ -74,6 +74,14 @@ async function write(what: string, save: () => Promise<unknown>) {
 	return saved;
 }
 
+/** For a restore, which can touch every table: either all of it is saved or nothing is, and then this throws. */
+export async function changeEverything(change: () => Promise<void>) {
+	for (const [what, save] of [...failed]) if (!(await attempt(what, save))) throw new Error('An earlier change is not on the disk yet, and reading the disk again would lose it.');
+	await db.transaction('rw', db.tables, change);
+	otherWindows.postMessage('saved');
+	await load();
+}
+
 const blank = (date: string): Entry => ({ date, scales: {}, icons: [], note: '', photos: [], updatedAt: 0 });
 
 const isBlank = (e: Entry) =>

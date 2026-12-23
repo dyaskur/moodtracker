@@ -3,9 +3,12 @@ import { iPhone } from './install.svelte.ts';
 /** Whether to offer the phone's share menu. An iPhone takes any file there. Elsewhere only pictures: Chrome refuses a backup file, and only after the tap. */
 export const canShare = (file: File) => (iPhone || file.type.startsWith('image/')) && !!navigator.canShare?.({ files: [file] });
 
-/** Resolves too when the person closes the menu. Call it straight from a tap, or the browser refuses. */
+/** Returns whether it went anywhere: false when the person closed the menu. Call it straight from a tap, or the browser refuses. */
 export const share = (file: File) =>
-	navigator.share({ files: [file] }).catch((error) => { if (error.name !== 'AbortError') throw error; });
+	navigator.share({ files: [file] }).then(() => true, (error) => {
+		if (error.name === 'AbortError') return false;
+		throw error;
+	});
 
 export function download(file: File) {
 	const link = Object.assign(document.createElement('a'), { href: URL.createObjectURL(file), download: file.name });

@@ -79,3 +79,44 @@ test('changes made in two windows are all kept', async ({ page, context }) => {
 	await page.goto('/settings');
 	await expect(page.getByRole('radio', { name: 'Monday' })).toBeChecked();
 });
+
+test('a backup brings the days to a device that starts empty', async ({ page, browser, baseURL }) => {
+	await page.getByRole('button', { name: 'good', exact: true }).click();
+	await page.getByRole('button', { name: 'walk' }).click();
+	await page.waitForTimeout(100); // a tap reaches the disk within about 10 ms
+	await page.goto('/backup');
+	await page.getByRole('button', { name: 'Make a backup' }).click();
+	const download = page.waitForEvent('download');
+	await page.getByRole('button', { name: 'Save to this device' }).click();
+	const file = await (await download).path();
+
+	const device = await browser.newContext({ baseURL });
+	const other = await device.newPage();
+	await other.goto('/welcome');
+	await other.getByLabel('Restore a backup').setInputFiles(file);
+	await other.getByRole('dialog').getByRole('button', { name: 'Restore' }).click();
+	await other.waitForURL('/');
+	await other.goto('/entry');
+	await expect(other.getByRole('button', { name: 'good', exact: true })).toHaveAttribute('aria-pressed', 'true');
+	await expect(other.getByRole('button', { name: 'walk' })).toHaveAttribute('aria-pressed', 'true');
+	await device.close();
+});
+
+test('the PIN is asked for after a restart, and Escape does not get around it', async ({ page }) => {
+	await page.goto('/settings');
+	await page.getByRole('button', { name: 'PIN lock' }).click();
+	await page.getByRole('heading', { name: 'Choose four digits' }).waitFor();
+	await page.keyboard.type('2580');
+	await page.getByRole('heading', { name: 'Enter it once more' }).waitFor();
+	await page.keyboard.type('2580');
+	await expect(page.getByRole('button', { name: 'PIN lock On' })).toBeVisible();
+	await page.reload();
+	const lock = page.getByRole('dialog', { name: 'Locked' });
+	await expect(lock).toBeVisible();
+	for (let i = 0; i < 3; i++) await page.keyboard.press('Escape');
+	await expect(lock).toBeVisible();
+	await page.keyboard.type('2581');
+	await expect(lock.getByText('Wrong PIN')).toBeVisible();
+	await page.keyboard.type('2580');
+	await expect(lock).toBeHidden();
+});

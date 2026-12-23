@@ -1,20 +1,27 @@
 # 20 Export and import
 
-This is for much later. The person can save everything to a file, bring it back on another phone, and hand a readable report to a doctor.
+The person can save everything to a file, bring it back on another phone, and hand a readable report to a doctor.
 
-## Parts
+"Backup & export" in Settings opens `/backup`. The welcome screen has "Restore a backup" too, because a new phone, an iPhone's Home Screen app and another web address all start there.
 
-1. Backup: one file with entries, blocks, medications, settings and photos. JSON with the photos as base64 is the simplest. Add a version number from the start.
-2. Restore: read the file, check it fully before changing anything, then ask "Replace everything" or "Merge". When merging, the newer `updatedAt` wins for each day.
-3. Spreadsheet: one CSV row per day with mood, the four levels, hours of sleep, doses taken and symptoms.
-4. Report to print: the monthly report with a print stylesheet, saved as PDF from the phone's print screen.
+## 1 Backup
 
-## What the MVP already prepares
+- `makeBackup` in `src/lib/backup.ts` puts the entries, blocks, medications, goals, settings and photos in one JSON file, `moodtracker-2026-12-22.json`. Photos are base64.
+- Every photo has a line of its own. The file is valid JSON, but the app writes and reads it line by line: browsers don't allow a text of more than about 500 MB, and with a photo a day that is reached within a few years.
+- `version` is 1. Raise it when an older app would read a new file wrongly. An app that finds a higher number asks for an update and changes nothing.
+- The PIN stays out, and so do the things that belong to one device, such as the dismissed install card.
+- The file is ready before "Share or save" shows. See part 5 of [task 19](19-dailybean-extras.md) for why. Chrome on Android can't share a `.json`, so there it is a download.
 
-Every day has `updatedAt`. Names, pictures and doses are stored as data, so a file is readable on its own. Symptoms and other icons have fixed ids, so two phones agree on them.
+## 2 Restore
 
-## Look out for
+- `readBackup` reads and checks the whole file first: every date, time, level and id, and that the last line is there. One wrong value refuses the file.
+- Then the person chooses. "Merge" is first. "Replace everything" asks once more. On the welcome screen there is nothing to lose, so it only asks whether this is the right file.
+- When merging, the later `updatedAt` wins for each day. Names, order and settings stay as they are here, and blocks, icons, medications and goals that are missing here are added.
+- Everything is written in one transaction, so a restore that fails changes nothing. Photos that no day uses any more are removed in it too.
+- Two things that merging can't know: a day that was deleted here comes back if the file has it, and a medication typed in on both phones is there twice.
 
-- `window.print()` was reported as broken in Home Screen apps on iOS 27 before 27.3. Test it on a real iPhone.
-- Photos make the file large. Test with 300 of them.
-- A half-finished import must change nothing, so run it in one Dexie transaction.
+## 3 Spreadsheet
+
+- One CSV row per logged day: mood, the four levels, hours of sleep, doses, exercise, steps, symptoms, other icons and the note.
+- An empty cell is "not logged", and 0 is an answer.
+- A note that starts with `-`, `=`, `+` or `@` gets an apostrophe, or a spreadsheet takes it for a formula.

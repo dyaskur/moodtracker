@@ -9,8 +9,7 @@
 
 	async function pass() {
 		try {
-			await share(file);
-			onsaved?.();
+			if (await share(file)) onsaved?.();
 		} catch {
 			refused = true;
 		}

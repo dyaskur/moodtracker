@@ -8,6 +8,7 @@ const defaults = {
 	conditions: [] as string[],
 	scales: ['elevated', 'depressed', 'irritable', 'anxious'] as Scale[], // rows shown in Highs & lows
 	fortune: '', // the day a fortune cookie was last opened
+	backedUp: '', // the day of the last backup
 	pin: '', // four digits; empty = no lock
 	pinEnds: 0, // when a forgotten PIN stops working; 0 = it wasn't forgotten
 	welcomed: false,

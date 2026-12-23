@@ -72,6 +72,7 @@
 </section>
 
 <section class="card">
+	<a href="/backup">Backup & export <span><Glyph name="right" size={18} /></span></a>
 	<button onclick={openLock}>PIN lock <span>{settings.pin ? 'On' : 'Off'}<Glyph name="right" size={18} /></span></button>
 </section>
 
