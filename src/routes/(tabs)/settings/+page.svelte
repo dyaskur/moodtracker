@@ -31,7 +31,7 @@
 		Theme
 		<div class="segments">
 			{#each [['system', 'System'], ['light', 'Light'], ['dark', 'Dark']] as const as [value, text] (value)}
-				<label><input class="visually-hidden" type="radio" bind:group={settings.theme} {value} /><b>{text}</b></label>
+				<label><input class="visually-hidden" type="radio" name="theme" bind:group={settings.theme} {value} /><b>{text}</b></label>
 			{/each}
 		</div>
 	</div>
@@ -39,7 +39,7 @@
 		Week starts on
 		<div class="segments">
 			{#each [[0, 'Sunday'], [1, 'Monday']] as const as [value, text] (value)}
-				<label><input class="visually-hidden" type="radio" bind:group={settings.weekStart} {value} /><b>{text}</b></label>
+				<label><input class="visually-hidden" type="radio" name="week" bind:group={settings.weekStart} {value} /><b>{text}</b></label>
 			{/each}
 		</div>
 	</div>

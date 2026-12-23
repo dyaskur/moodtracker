@@ -30,11 +30,12 @@
 		if (kind === 'scales') return Object.keys(entry.scales).length > 0;
 		return kind === 'note' || kind === 'photos' ? entry[kind].length > 0 : !!entry[kind];
 	}
-	// A block that was hidden later still shows on days that use it. Decided once per day, so emptying a note doesn't take its field away.
-	const blocks = $derived.by(() => {
+	// A block that was hidden later still shows on days that use it. One the day had when it opened stays, so emptying a note doesn't take its field away.
+	const before = $derived.by(() => {
 		void date;
-		return untrack(() => store.blocks.filter((b) => !b.hidden || uses(b)).map((b) => b.id));
+		return untrack(() => store.blocks.filter(uses).map((b) => b.id));
 	});
+	const blocks = $derived(store.blocks.filter((b) => !b.hidden || before.includes(b.id) || uses(b)));
 
 	const narrow = new MediaQuery('max-width: 389px'); // "Wednesday, September 30" doesn't fit there
 	const title = $derived(narrow.current ? shortDate(date) : longDate(date));
@@ -74,7 +75,7 @@
 	</section>
 
 	{#key date}
-		{#each store.blocks.filter((b) => blocks.includes(b.id)) as block (block.id)}
+		{#each blocks as block (block.id)}
 			{#if block.kind === 'scales'}<Scales {block} {date} />
 			{:else if block.kind === 'sleep'}<Sleep {block} {date} />
 			{:else if block.kind === 'meds'}<Meds {block} {date} />

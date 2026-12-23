@@ -210,7 +210,7 @@
 			<legend>Picture</legend>
 			<div class="pictures">
 				{#each IMAGES as image (image)}
-					<label><input class="visually-hidden" type="radio" bind:group={icon.image} value={image} aria-label={image.replaceAll('-', ' ')} /><img src="/icons/{image}.svg" alt="" loading="lazy" /></label>
+					<label><input class="visually-hidden" type="radio" name="picture" bind:group={icon.image} value={image} aria-label={image.replaceAll('-', ' ')} /><img src="/icons/{image}.svg" alt="" loading="lazy" /></label>
 				{/each}
 			</div>
 		</fieldset>
