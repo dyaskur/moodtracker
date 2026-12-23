@@ -60,6 +60,8 @@
 
 *, ::before, ::after { box-sizing: border-box; }
 
+html { scroll-padding-bottom: calc(100px + env(safe-area-inset-bottom)); } /* keeps the line being typed clear of the Done button and the tab bar */
+
 body {
 	max-width: 480px;
 	margin: 0 auto;
