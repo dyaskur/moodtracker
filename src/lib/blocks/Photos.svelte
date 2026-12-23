@@ -2,12 +2,11 @@
 	import type { Block } from '#lib/db.ts';
 	import Glyph from '#lib/Glyph.svelte';
 	import Photo from '#lib/Photo.svelte';
-	import { addPhoto, removePhoto } from '#lib/photos.ts';
+	import { addPhoto, FULL, MAX_PHOTOS, removePhoto, shrink } from '#lib/photos.ts';
 	import Sheet from '#lib/Sheet.svelte';
 	import { entries } from '#lib/store.svelte.ts';
 	let { block, date }: { block: Block; date: string } = $props();
 
-	const MAX = 3;
 	const photos = $derived(entries.get(date)?.photos ?? []);
 	let adding = $state(0); // how many are still being made smaller
 	let message = $state('');
@@ -16,15 +15,17 @@
 	let removing = $state(''); // the photo that the sheet asks about
 
 	async function add(input: HTMLInputElement) {
-		const day = date; // the person can go to another day before all are done
+		const day = date; // the person can go to another day before all are done, or delete this one
+		const picked = performance.now();
 		const files = [...input.files!];
 		input.value = ''; // or picking the same picture again would do nothing
-		const fitting = files.slice(0, MAX - photos.length);
-		message = files.length > fitting.length ? 'A day holds up to three photos.' : '';
-		adding = fitting.length;
+		const fitting = files.slice(0, MAX_PHOTOS - photos.length - adding);
+		message = files.length > fitting.length ? FULL : '';
+		adding += fitting.length;
 		for (const file of fitting) {
-			message = (await addPhoto(day, file)) ?? message;
-			adding--;
+			const jpeg = await shrink(file).catch(() => undefined);
+			adding--; // together with the next line, so that it never counts twice
+			message = (jpeg ? await addPhoto(day, jpeg, picked) : "That picture can't be opened.") ?? message;
 		}
 	}
 
@@ -41,11 +42,11 @@
 <section class="card">
 	<div class="title">
 		<h2>{block.name}</h2>
-		<input id="add-photos" class="visually-hidden" type="file" accept="image/*" multiple aria-label="Add photos" disabled={photos.length + adding >= MAX} onchange={(e) => add(e.currentTarget)} />
-		{#if photos.length + adding < MAX}<label class="plus" for="add-photos"><Glyph name="plus" size={24} /></label>{/if}
+		<input id="add-photos" class="visually-hidden" type="file" accept="image/*" multiple aria-label="Add photos" disabled={photos.length + adding >= MAX_PHOTOS} onchange={(e) => add(e.currentTarget)} />
+		{#if photos.length + adding < MAX_PHOTOS}<label class="plus" for="add-photos"><Glyph name="plus" size={24} /></label>{/if}
 	</div>
 	<div class="photos">
-		{#each { length: MAX }, i}
+		{#each { length: MAX_PHOTOS }, i}
 			{const id = $derived(photos[i])}
 			{#if id}
 				<div>

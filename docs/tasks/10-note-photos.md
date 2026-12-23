@@ -10,10 +10,13 @@ After this task a day can hold a note and up to three photos, and both work offl
 
 ```ts
 import { db, newId } from './db.ts';
-import { saveEntry, write } from './store.svelte.ts';
+import { deletedAt, entries, saveEntry } from './store.svelte.ts';
 
-/** Makes a photo small enough to keep on the device: longest side 1600 px, JPEG. */
-async function shrink(file: Blob) {
+export const MAX_PHOTOS = 3; // a day
+export const FULL = 'A day holds up to three photos.';
+
+/** Makes a photo small enough to keep on the device: longest side 1600 px, JPEG. Fails if the browser can't open it. */
+export async function shrink(file: Blob) {
 	const image = await createImageBitmap(file);
 	const scale = Math.min(1, 1600 / Math.max(image.width, image.height));
 	const canvas = new OffscreenCanvas(Math.round(image.width * scale), Math.round(image.height * scale));
@@ -22,32 +25,27 @@ async function shrink(file: Blob) {
 	return (await canvas.convertToBlob({ type: 'image/jpeg', quality: 0.8 })).arrayBuffer();
 }
 
-/** Adds a photo to the day. If that doesn't work, returns what to tell the person. */
-export async function addPhoto(date: string, file: Blob) {
-	const jpeg = await shrink(file).catch(() => undefined);
-	if (!jpeg) return "That picture can't be opened.";
+/** Adds a photo to the day, unless the day was deleted after it was picked. If that doesn't work, returns what to tell the person. */
+export async function addPhoto(date: string, jpeg: ArrayBuffer, picked: number) {
+	if ((deletedAt.get(date) ?? 0) > picked) return;
+	if (entries.get(date)?.photos.length === MAX_PHOTOS) return FULL; // others can be added while this one is made smaller
 	const id = newId();
-	try {
-		await db.photos.put({ id, jpeg }); // not through write(), which would try again later without the day knowing its photo
-	} catch (error) {
-		console.error(error);
-		return "That picture couldn't be saved. Free some space on this device, then try again.";
-	}
-	await saveEntry(date, (e) => { e.photos.push(id); });
+	if (await saveEntry(date, (e) => { e.photos.push(id); }, { id, save: () => db.photos.put({ id, jpeg }) })) return;
+	await removePhoto(date, id); // a photo is what fills up a device, so ask instead of trying again later
+	return "That picture couldn't be saved. Free some space on this device, then try again.";
 }
 
-export async function removePhoto(date: string, id: string) {
-	await saveEntry(date, (e) => { e.photos = e.photos.filter((photo) => photo !== id); });
-	await write(id, () => db.photos.delete(id));
-}
+export const removePhoto = (date: string, id: string) =>
+	saveEntry(date, (e) => { e.photos = e.photos.filter((photo) => photo !== id); }, { id, save: () => db.photos.delete(id) });
 ```
 
-In the test, a 4000 × 3000 photo of 750 KB became 1600 × 1200 and 166 KB, and a sideways photo was turned upright. When `addPhoto` returns a message, show it below the squares.
+In the test, a 4000 × 3000 photo of 750 KB became 1600 × 1200 and 166 KB, and a sideways photo was turned upright. When `addPhoto` returns a message, show it below the squares. Say "That picture can't be opened." when `shrink` fails.
 
 `src/lib/Photo.svelte`
 
 ```svelte
 <script lang="ts">
+	import { liveQuery } from 'dexie';
 	import { db } from '#lib/db.ts';
 	/** Fills its parent. Set --fit to 'contain' to show the whole picture. */
 	let { id, alt = 'Photo' }: { id: string; alt?: string } = $props();
@@ -55,12 +53,12 @@ In the test, a 4000 × 3000 photo of 750 KB became 1600 × 1200 and 166 KB, and 
 
 	$effect(() => {
 		let url = '';
-		let gone = false;
-		db.photos.get(id).then((photo) => {
-			if (photo && !gone) src = url = URL.createObjectURL(new Blob([photo.jpeg], { type: 'image/jpeg' }));
+		// A new photo is on the day a moment before it is on the disk, so this waits for it.
+		const reading = liveQuery(() => db.photos.get(id)).subscribe((photo) => {
+			if (photo && !url) src = url = URL.createObjectURL(new Blob([photo.jpeg], { type: 'image/jpeg' }));
 		});
 		return () => {
-			gone = true;
+			reading.unsubscribe();
 			URL.revokeObjectURL(url);
 		};
 	});

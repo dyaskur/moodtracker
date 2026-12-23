@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { liveQuery } from 'dexie';
 	import { db } from '#lib/db.ts';
 	/** Fills its parent. Set --fit to 'contain' to show the whole picture. */
 	let { id, alt = 'Photo' }: { id: string; alt?: string } = $props();
@@ -6,12 +7,12 @@
 
 	$effect(() => {
 		let url = '';
-		let gone = false;
-		db.photos.get(id).then((photo) => {
-			if (photo && !gone) src = url = URL.createObjectURL(new Blob([photo.jpeg], { type: 'image/jpeg' }));
+		// A new photo is on the day a moment before it is on the disk, so this waits for it.
+		const reading = liveQuery(() => db.photos.get(id)).subscribe((photo) => {
+			if (photo && !url) src = url = URL.createObjectURL(new Blob([photo.jpeg], { type: 'image/jpeg' }));
 		});
 		return () => {
-			gone = true;
+			reading.unsubscribe();
 			URL.revokeObjectURL(url);
 		};
 	});

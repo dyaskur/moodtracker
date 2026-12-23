@@ -206,7 +206,7 @@ async function attempt(what: string, save: () => Promise<unknown>) {
 }
 
 /** Runs a database write and returns whether it worked. One that fails raises the 'not saved' banner, and is tried again after the next one that works. */
-export async function write(what: string, save: () => Promise<unknown>) {
+async function write(what: string, save: () => Promise<unknown>) {
 	const saved = await attempt(what, save);
 	if (saved) for (const [other, again] of [...failed]) await attempt(other, again);
 	return saved;
@@ -217,23 +217,30 @@ const blank = (date: string): Entry => ({ date, scales: {}, icons: [], note: '',
 const isBlank = (e: Entry) =>
 	!e.mood && !e.sleep && !e.meds && !e.note.trim() && !e.icons.length && !e.photos.length && !Object.keys(e.scales).length;
 
-/** The only way to change a day. Memory changes at once, so the screen is instant and fast taps add up; the database write follows. */
-export function saveEntry(date: string, change: (entry: Entry) => void) {
+/** The only way to change a day. Memory changes at once, so the screen is instant and fast taps add up; the database write follows.
+ * A photo that comes or goes with the change is written or deleted in the same transaction. */
+export function saveEntry(date: string, change: (entry: Entry) => void, photo?: { id: string; save: () => Promise<unknown> }) {
 	const entry = structuredClone(entries.get(date) ?? blank(date));
 	change(entry);
 	entry.updatedAt = Date.now();
 	if (isBlank(entry)) entries.delete(date);
 	else entries.set(date, entry);
-	return write(date, () => {
+	const save = () => {
 		const latest = entries.get(date); // looked up when it runs, so a second try never writes an old copy
 		return latest ? db.entries.put(latest) : db.entries.delete(date);
-	});
+	};
+	if (!photo) return write(date, save);
+	return write(photo.id, () => db.transaction('rw', db.entries, db.photos, () => Promise.all([save(), photo.save()])));
 }
+
+/** When a day was last deleted. A photo picked before that must not bring the day back. */
+export const deletedAt = new Map<string, number>();
 
 /** Removes the whole day, photos included. */
 export function deleteEntry(date: string) {
 	const photos = entries.get(date)?.photos ?? [];
 	entries.delete(date);
+	deletedAt.set(date, performance.now());
 	return write(date, () => db.transaction('rw', db.entries, db.photos, () =>
 		Promise.all([db.entries.delete(date), db.photos.bulkDelete(photos)])
 	));
