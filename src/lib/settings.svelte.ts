@@ -8,7 +8,8 @@ const defaults = {
 	beans: 'classic' as Theme, // how the beans and the calendar look
 	weekStart: 0 as 0 | 1, // 0 Sunday, 1 Monday
 	conditions: [] as string[],
-	scales: ['elevated', 'depressed', 'irritable', 'anxious'] as Scale[], // rows shown in Highs & lows
+	scales: ['elevated', 'depressed', 'irritable', 'anxious'] as Scale[], // which of our rows Highs & lows shows
+	sleepTimes: false, // whether a new day asks when the person slept, instead of how long
 	fortune: '', // the day a fortune cookie was last opened
 	backedUp: '', // the day of the last backup
 	pin: '', // four digits; empty = no lock

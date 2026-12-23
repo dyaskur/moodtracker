@@ -15,11 +15,11 @@ beforeEach(async () => {
 	await db.open();
 	await db.entries.bulkAdd([
 		day('2026-12-01', 100, { mood: 4, sleep: [], steps: 0, note: 'line one\nline two "quoted" 🫘', photos: ['p1'] }),
-		day('2026-12-02', 100, { scales: { anxious: 0 }, icons: ['mine.tea'], exercise: [{ name: 'Yoga', minutes: 30 }], photos: ['p2'], meds: { m1: { dose: '5 mg', taken: 1, of: 2 } } })
+		day('2026-12-02', 100, { scales: { anxious: 0, energy: 2 }, sleep: [{ minutes: 450 }], icons: ['mine.tea'], exercise: [{ name: 'Yoga', minutes: 30 }], photos: ['p2'], meds: { m1: { dose: '5 mg', taken: 1, of: 2 } } })
 	]);
 	await db.photos.bulkAdd([{ id: 'p1', jpeg: jpeg(100_001) }, { id: 'p2', jpeg: jpeg(3) }]); // longer than one piece of the encoder, and no multiple of 3
 	await load();
-	await saveBlocks([{ id: 'mine', name: 'Mine', kind: 'icons', order: 0, icons: [{ id: 'mine.tea', label: 'tea', image: 'herb' }] }, ...store.blocks]);
+	await saveBlocks([{ id: 'mine', name: 'Mine', kind: 'icons', order: 0, icons: [{ id: 'mine.tea', label: 'tea', image: 'herb' }] }, ...store.blocks.map((b) => (b.id === 'scales' ? { ...b, rows: [{ id: 'elevated', name: 'High' }, { id: 'energy', name: 'Energy', colour: 'teal' as const }] } : b))]);
 	await saveMeds([{ id: 'm1', name: 'Lithium', dose: '5 mg', perDay: 2, order: 0 }]);
 	await saveGoals([{ id: 'mine.tea', times: 28, period: 'month', order: 0 }]);
 });
@@ -58,7 +58,7 @@ test('merging keeps the newer version of each day, its photos, and icons from bo
 	await db.photos.bulkDelete(['p1', 'p2']);
 	await db.entries.bulkPut([day('2026-12-01', 200, { mood: 1, photos: ['new'] }), day('2026-12-02', 50, { mood: 2, photos: ['old'] }), day('2026-12-03', 10, { mood: 3 })]);
 	await load();
-	await saveBlocks(store.blocks.filter(({ id }) => id !== 'mine').map((b) => (b.id === 'weather' ? { ...b, name: 'Sky', icons: b.icons.slice(1) } : b)));
+	await saveBlocks(store.blocks.filter(({ id }) => id !== 'mine').map((b) => (b.id === 'weather' ? { ...b, name: 'Sky', icons: b.icons.slice(1) } : b.id === 'scales' ? { ...b, rows: [{ id: 'pain', name: 'Pain', colour: 'pink' as const }] } : b)));
 	await saveMeds([{ id: 'm2', name: 'Other', dose: '', perDay: 1, order: 0 }]);
 	await saveGoals([]);
 
@@ -66,6 +66,7 @@ test('merging keeps the newer version of each day, its photos, and icons from bo
 	expect([...entries.values()].map(({ date, mood, updatedAt }) => [date, mood, updatedAt])).toEqual([['2026-12-01', 1, 200], ['2026-12-02', undefined, 100], ['2026-12-03', 3, 10]]);
 	expect(await db.photos.toCollection().primaryKeys()).toEqual(['new', 'p2']);
 	const weather = store.blocks.find(({ id }) => id === 'weather')!;
+	expect(store.scales.map(({ name }) => name)).toEqual(['Elevated', 'Depressed', 'Irritable', 'Anxious', 'Pain', 'Energy']); // our own names stay as they are here
 	expect(weather.name).toBe('Sky');
 	expect(weather.icons.filter(({ id }) => id === 'weather.sunny').length).toBe(1);
 	expect(store.blocks.at(-1)?.id).toBe('mine');
@@ -126,7 +127,8 @@ test('a file with anything wrong in it is refused', async () => {
 		'a goal out of reach': good.replace('"period":"month"', '"period":"week"'),
 		'a photo without its id': good.replace('{"id":"p1","jpeg"', '{"jpeg"'),
 		'a photo that is no base64': good.replace('"jpeg":"', '"jpeg":"!'),
-		'a newer version': good.replace('"version":1', '"version":2'),
+		'sleep of no length': good.replace('{"minutes":450}', '{"minutes":0}'),
+		'a newer version': good.replace('"version":2', '"version":3'),
 		'another file': '{"app":"other"}'
 	};
 	for (const [what, text] of Object.entries(broken)) {
@@ -134,6 +136,7 @@ test('a file with anything wrong in it is refused', async () => {
 		await expect(readBackup(new Blob([text])), what).rejects.toThrow(what === 'another file' ? "isn't a Moodtracker" : what === 'a newer version' ? 'newer version' : 'damaged');
 	}
 	expect((await readBackup(new Blob([good]))).entries.length).toBe(2);
+	expect((await readBackup(new Blob([good.replace('"version":2', '"version":1')]))).entries.length).toBe(2); // files from before stay good
 	const withPin = good.replace('"settings":{', '"settings":{"pin":"",');
 	expect(withPin).not.toBe(good);
 	expect((await readBackup(new Blob([withPin]))).settings).toEqual(settings);

@@ -1,6 +1,7 @@
 <script lang="ts">
-	import { untrack } from 'svelte';
-	import { MediaQuery } from 'svelte/reactivity';
+	import { tick, untrack } from 'svelte';
+	import { prefersReducedMotion } from 'svelte/motion';
+	import { MediaQuery, SvelteSet } from 'svelte/reactivity';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { goBack } from '#lib/back.ts';
@@ -19,7 +20,7 @@
 	import Glyph from '#lib/Glyph.svelte';
 	import Header from '#lib/Header.svelte';
 	import Sheet from '#lib/Sheet.svelte';
-	import { deleteEntry, entries, saveEntry, store } from '#lib/store.svelte.ts';
+	import { deleteEntry, entries, isMain, saveBlocks, saveEntry, store } from '#lib/store.svelte.ts';
 	import { t } from '#lib/text.ts';
 
 	// A missing, broken or future date shows today.
@@ -39,7 +40,22 @@
 		void date;
 		return untrack(() => store.blocks.filter(uses).map((b) => b.id));
 	});
-	const blocks = $derived(store.blocks.filter((b) => !b.hidden || before.includes(b.id) || uses(b)));
+	// The rest waits under 'Log more', and stays on the page once it is opened, until another day is.
+	const opened = $derived.by(() => {
+		void date;
+		return new SvelteSet<string>();
+	});
+	const blocks = $derived(store.blocks.filter((b) => (!b.hidden && (isMain(b) || opened.has(b.id))) || before.includes(b.id) || uses(b)));
+	const rest = $derived(store.blocks.filter((b) => !b.hidden && !blocks.includes(b)));
+
+	async function show(block: Block) {
+		opened.add(block.id);
+		if (block.collapsed) saveBlocks(store.blocks.map((b) => (b.id === block.id ? { ...b, collapsed: false } : b)));
+		await tick();
+		const card = document.getElementById(`block-${block.id}`)!;
+		card.focus({ preventScroll: true });
+		card.scrollIntoView({ behavior: prefersReducedMotion.current ? 'auto' : 'smooth' });
+	}
 
 	const narrow = new MediaQuery('max-width: 389px'); // "Wednesday, September 30" doesn't fit there
 	const title = $derived(narrow.current ? shortDate(date) : longDate(date));
@@ -80,6 +96,7 @@
 
 	{#key date}
 		{#each blocks as block (block.id)}
+			<div class="block" id="block-{block.id}" tabindex="-1" role="group" aria-label={block.name}>
 			{#if block.kind === 'goals'}<Goals {block} {date} />
 			{:else if block.kind === 'scales'}<Scales {block} {date} />
 			{:else if block.kind === 'sleep'}<Sleep {block} {date} />
@@ -89,8 +106,16 @@
 			{:else if block.kind === 'icons'}<Icons {block} {date} />
 			{:else if block.kind === 'note'}<Note {block} {date} />
 			{:else}<Photos {block} {date} />{/if}
+			</div>
 		{/each}
 	{/key}
+
+	{#if rest.length}
+		<section class="card">
+			<div class="title"><h3>{t('Log more')}</h3></div>
+			<div class="rest">{#each rest as block (block.id)}<button onclick={() => show(block)}><Glyph name="plus" size={16} />{block.name}</button>{/each}</div>
+		</section>
+	{/if}
 
 	{#if entry}<button class="quiet" onclick={() => (deleting = true)}>{t('Delete this day')}</button>{/if}
 	<footer><button class="primary" onclick={goBack}>{t('Done')}</button></footer>
@@ -111,4 +136,9 @@
 	h2 { margin: 0; font-size: 1rem; font-weight: 600; text-align: center; }
 	.beans { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin-top: 14px; }
 	.beans button { padding: 0; border: 0; background: none; }
+
+	.block { outline: none; }
+	h3 { margin: 0; font-size: 0.97rem; font-weight: 650; }
+	.rest { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+	.rest button { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; min-height: 44px; padding: 0 14px 0 11px; border: 0; border-radius: 99px; background: var(--soft); color: var(--soft-text); font-size: 0.875rem; font-weight: 550; overflow-wrap: anywhere; text-align: start; }
 </style>

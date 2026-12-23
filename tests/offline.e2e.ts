@@ -24,6 +24,7 @@ test('the question can be opened from a link', async ({ page }) => {
 
 test('a day logged without a network is there after a restart', async ({ page }) => {
 	await page.getByRole('button', { name: 'good', exact: true }).click();
+	await page.getByRole('button', { name: 'Hobbies' }).click(); // waits under 'Log more'
 	await page.getByRole('button', { name: 'walk' }).click();
 	await page.waitForTimeout(100); // a tap reaches the disk within about 10 ms
 	await page.reload();
@@ -82,6 +83,7 @@ test('changes made in two windows are all kept', async ({ page, context }) => {
 
 test('a backup brings the days to a device that starts empty', async ({ page, browser, baseURL }) => {
 	await page.getByRole('button', { name: 'good', exact: true }).click();
+	await page.getByRole('button', { name: 'Hobbies' }).click();
 	await page.getByRole('button', { name: 'walk' }).click();
 	await page.waitForTimeout(100); // a tap reaches the disk within about 10 ms
 	await page.goto('/backup');
@@ -114,6 +116,7 @@ test('a tap in another window does not undo a restore', async ({ page, context }
 	const other = await context.newPage();
 	await other.goto('/entry');
 	await other.getByRole('button', { name: 'awful', exact: true }).click();
+	await other.getByRole('button', { name: 'Hobbies' }).click();
 	await page.getByLabel('Restore a backup').setInputFiles(file);
 	await page.getByRole('button', { name: 'Replace everything' }).click();
 	await page.waitForTimeout(600); // a double tap doesn't confirm

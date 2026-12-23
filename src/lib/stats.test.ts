@@ -1,11 +1,17 @@
 import { expect, test } from 'vitest';
-import { averageTime, bestAndWorst, moodsWith, night, percentages, sleepMinutes, sleepSpans, topIcons } from './stats.ts';
+import { averageTime, bedtime, bestAndWorst, moodsWith, night, percentages, sleepMinutes, sleepSpans, topIcons } from './stats.ts';
 
 test('sleep crosses midnight and adds naps', () => {
 	expect(sleepMinutes([{ start: '23:30', end: '07:00' }])).toBe(450);
 	expect(sleepMinutes([{ start: '01:20', end: '08:50' }])).toBe(450);
 	expect(sleepMinutes([{ start: '23:00', end: '04:15' }, { start: '13:00', end: '14:00' }])).toBe(375);
 	expect(sleepMinutes([])).toBe(0);
+	expect(sleepMinutes([{ minutes: 390 }])).toBe(390);
+});
+
+test('a bedtime goes back over midnight', () => {
+	expect(bedtime('07:00', 450)).toBe('23:30');
+	expect(bedtime('09:15', 435)).toBe('02:00');
 });
 
 test('percentages always add up to 100', () => {
@@ -54,6 +60,7 @@ test('the usual bedtime is right around midnight and around 6 PM', () => {
 test('the night is the longest period, wherever it stands in the list', () => {
 	expect(night([{ start: '13:00', end: '14:00' }, { start: '23:00', end: '04:15' }])).toEqual({ start: '23:00', end: '04:15' });
 	expect(night([])).toBeUndefined();
+	expect(night([{ minutes: 450 }])).toBeUndefined(); // nobody knows when
 	expect(night([{ start: '13:00', end: '13:30' }])).toBeUndefined(); // only a nap
 	expect(night([{ start: '03:00', end: '05:00' }])).toEqual({ start: '03:00', end: '05:00' }); // a short night
 	expect(night([{ start: '09:00', end: '16:00' }])).toEqual({ start: '09:00', end: '16:00' }); // after a night shift

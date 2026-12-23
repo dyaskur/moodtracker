@@ -11,8 +11,9 @@
 	import { SCALES } from '#lib/levels.ts';
 	import { IMAGES } from '#lib/seed.ts';
 	import { settings } from '#lib/settings.svelte.ts';
+	import RowSheet from '#lib/RowSheet.svelte';
 	import Sheet from '#lib/Sheet.svelte';
-	import { entries, saveBlocks, store } from '#lib/store.svelte.ts';
+	import { entries, isMain, saveBlocks, store } from '#lib/store.svelte.ts';
 	import { t } from '#lib/text.ts';
 	import Tile from '#lib/Tile.svelte';
 
@@ -75,7 +76,7 @@
 		event.preventDefault();
 		const text = name.text.trim();
 		if (name.id) change(name.id, { name: text });
-		else saveBlocks([{ id: newId(), name: text, kind: 'icons', order: 0, icons: [] }, ...store.blocks]); // saveBlocks sets the order
+		else saveBlocks([{ id: newId(), name: text, kind: 'icons', order: 0, always: true, icons: [] }, ...store.blocks]); // saveBlocks sets the order
 		naming = false;
 	}
 	function saveIcon(event: SubmitEvent) {
@@ -86,8 +87,18 @@
 		drawing = false;
 	}
 
-	const scales = Object.keys(SCALES) as Scale[];
-	const toggle = (scale: Scale) => { settings.scales = scales.filter((s) => (s === scale) !== settings.scales.includes(s)); };
+	const main = $derived(isMain(store.blocks.find((b) => b.id === block.id) ?? block));
+	let rowing = $state(false);
+	let row = $state<string>(); // the one the sheet renames; missing = a new one
+	function openRow(id?: string) {
+		row = id;
+		rowing = true;
+	}
+	const shown = $derived(store.scales.filter(({ hidden }) => !hidden));
+	function toggle(id: string) {
+		if (id in SCALES) settings.scales = (Object.keys(SCALES) as Scale[]).filter((s) => (s === id) !== settings.scales.includes(s));
+		else change('scales', ({ rows }) => ({ rows: rows?.map((r) => (r.id === id ? { ...r, hidden: !r.hidden } : r)) }));
+	}
 </script>
 
 <!-- The library doesn't listen for a touch that the phone cancels, for a call for example, and the card would stay in the air. -->
@@ -178,14 +189,19 @@
 
 <Sheet bind:open={menu} title={block.name}>
 	{#if block.kind === 'scales'}
-		{#each scales as scale (scale)}
-			{const on = $derived(settings.scales.includes(scale))}
-			<label class="row">
-				<i class="dot" style:background="var(--{scale}-2)"></i>{t(SCALES[scale].label)}
-				<input type="checkbox" role="switch" checked={on} disabled={on && settings.scales.length === 1} onchange={() => toggle(scale)} />
-			</label>
+		{#each store.scales as { id, name, colour, hidden } (id)}
+			<div class="row">
+				<i class="dot" style:background="var(--{colour}-2)"></i><span>{name}</span>
+				<button class="pencil" aria-label={t('Rename {name}', { name })} onclick={() => openRow(id)}><Glyph name="pencil" size={16} /></button>
+				<input type="checkbox" role="switch" aria-label={name} checked={!hidden} disabled={!hidden && shown.length === 1} onchange={() => toggle(id)} />
+			</div>
 		{/each}
+		<button class="text" onclick={() => openRow()}>{t('+ Add your own')}</button>
 	{/if}
+	<label class="row main">
+		{t('Always show on a day')}
+		<input type="checkbox" role="switch" checked={main} onchange={() => change(block.id, { always: !main })} />
+	</label>
 	<button class="soft" onclick={() => { change(block.id, { hidden: true }); menu = false; }}>{t('Hide')}</button>
 	{#if block.kind === 'icons' && block.id !== 'symptoms' && !store.blocks.find((b) => b.id === block.id)?.icons.some((i) => used.has(i.id))}
 		<button class="quiet" onclick={() => { saveBlocks(store.blocks.filter((b) => b.id !== block.id)); menu = false; }}>{t('Delete')}</button>
@@ -193,6 +209,8 @@
 		<p class="note">{t('Days that use it keep it.')}</p>
 	{/if}
 </Sheet>
+
+<RowSheet bind:open={rowing} id={row} />
 
 <Sheet bind:open={naming} title={t(name.id ? 'Rename block' : 'New block')}>
 	<form onsubmit={saveName}>
@@ -258,8 +276,11 @@
 	.card > .med { padding: 8px 0; }
 	small { color: var(--muted); font-size: 0.78rem; }
 
-	.row { display: flex; align-items: center; gap: 8px; min-height: 48px; font-size: 0.97rem; cursor: pointer; }
-	[role='switch'] { flex: none; width: 46px; height: 28px; margin: 0 0 0 auto; border-radius: 14px; background: var(--faint); appearance: none; cursor: inherit; transition: background 0.15s; }
+	.row { display: flex; align-items: center; gap: 8px; min-height: 48px; font-size: 0.97rem; }
+	.row span { min-width: 0; overflow-wrap: anywhere; }
+	.row .pencil { display: grid; flex: none; place-items: center; width: 44px; height: 44px; margin-left: -8px; padding: 0; border: 0; background: none; color: var(--muted); }
+	.main { margin-top: 4px; cursor: pointer; }
+	[role='switch'] { flex: none; width: 46px; height: 28px; margin: 0 0 0 auto; border-radius: 14px; background: var(--faint); appearance: none; cursor: pointer; transition: background 0.15s; }
 	[role='switch']::before { content: ''; display: block; width: 22px; height: 22px; margin: 3px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px #0003; transition: translate 0.15s; }
 	[role='switch']:checked { background: var(--accent-strong); }
 	[role='switch']:checked::before { translate: 18px; }

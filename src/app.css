@@ -42,6 +42,18 @@
 	--anxious-1: #d8cef3;
 	--anxious-2: #a78fdd;
 	--anxious-3: #6d50b4;
+	--teal-1: #ade0da; /* these four are for rows the person added */
+	--teal-2: #52b8ac;
+	--teal-3: #237d73;
+	--pink-1: #f7c6de;
+	--pink-2: #e37fb3;
+	--pink-3: #b03f7b;
+	--olive-1: #dde2a4;
+	--olive-2: #aeb94a;
+	--olive-3: #74801f;
+	--brown-1: #e4d0bc;
+	--brown-2: #c0976f;
+	--brown-3: #865f39;
 	--level-0: light-dark(#c6cac1, #8c9189); /* 'none', once chosen */
 
 	/* Movement */

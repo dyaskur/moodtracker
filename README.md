@@ -21,7 +21,8 @@ A mood tracker and journal for people who live with bipolar disorder, depression
 **Log a day**
 
 - Pick one of five moods, and tap icons for symptoms, emotions, people, hobbies, weather and more
-- Record sleep and naps, medications, exercise and steps
+- Record how long you slept, or when, and your medications, exercise and steps
+- Start with a short page: what you use less waits under "Log more"
 - Set goals, such as a walk three times a week
 
 **Look back**
@@ -34,6 +35,7 @@ A mood tracker and journal for people who live with bipolar disorder, depression
 **Make it yours**
 
 - Choose what you track, and add, rename, hide or reorder blocks and icons
+- Add rows of your own to "Highs & lows", such as energy, and rename the ones that are there
 - Pick a bean theme (the classic beans, Sky or Garden) and light or dark mode
 - Turn on a PIN lock
 - Use the app in English or Indonesian; it starts in the language of your phone

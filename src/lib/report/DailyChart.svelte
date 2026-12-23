@@ -1,10 +1,9 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import { dayCount, daysOf, weekday } from '#lib/dates.ts';
-	import type { Entry, Scale } from '#lib/db.ts';
+	import type { Entry } from '#lib/db.ts';
 	import { exerciseMinutes, stepCount } from '#lib/exercise.ts';
-	import { LEVELS, SCALES } from '#lib/levels.ts';
-	import { settings } from '#lib/settings.svelte.ts';
+	import { LEVELS } from '#lib/levels.ts';
 	import { average, duration, sleepMinutes, topIcons } from '#lib/stats.ts';
 	import { entries, store } from '#lib/store.svelte.ts';
 	import { named, number, t } from '#lib/text.ts';
@@ -14,9 +13,10 @@
 	const dates = $derived(daysOf(month));
 	const nth = (day: Entry) => Number(day.date.slice(8));
 
-	const scales = $derived(settings.scales.filter((scale) => days.some((day) => day.scales[scale] !== undefined)));
-	const poles = $derived((['elevated', 'depressed'] as const).filter((scale) => scales.includes(scale)));
-	const others = $derived((['irritable', 'anxious'] as const).filter((scale) => scales.includes(scale)));
+	const scales = $derived(store.scales.filter(({ id, hidden }) => !hidden && days.some((day) => day.scales[id] !== undefined)));
+	const isPole = ({ id }: { id: string }) => id === 'elevated' || id === 'depressed'; // these two share one row, up and down from the middle
+	const poles = $derived(scales.filter(isPole));
+	const others = $derived(scales.filter((scale) => !isPole(scale)));
 	const nights = $derived(days.flatMap((day) => (day.sleep ? { n: nth(day), minutes: sleepMinutes(day.sleep) } : [])));
 	const moves = $derived(days.flatMap((day) => (day.exercise ? { n: nth(day), value: exerciseMinutes(day.exercise) } : [])));
 	const walks = $derived(days.flatMap((day) => (day.steps === undefined ? [] : { n: nth(day), value: day.steps })));
@@ -40,8 +40,8 @@
 	/** What the rows have for one day, in words. */
 	function words(day?: Entry) {
 		if (!day) return t('Not logged');
-		const levels = scales.filter((scale) => day.scales[scale] !== undefined);
-		const parts = levels.filter((scale) => day.scales[scale]).map((scale) => `${t(SCALES[scale].label)} ${t(LEVELS[day.scales[scale]!]).toLowerCase()}`);
+		const levels = scales.filter(({ id }) => day.scales[id] !== undefined);
+		const parts = levels.filter(({ id }) => day.scales[id]).map(({ id, name }) => `${name} ${t(LEVELS[day.scales[id]!]).toLowerCase()}`);
 		if (levels.length && !Object.values(day.scales).some(Boolean)) parts.push(t('Steady day')); // also looks at scales that are off in Settings
 
 		if (day.sleep) parts.push(day.sleep.length ? t('{time} sleep', { time: duration(sleepMinutes(day.sleep)) }) : t('No sleep'));
@@ -82,8 +82,8 @@
 	}
 </script>
 
-{#snippet label(text: string, note = '', scale?: Scale)}
-	<div class="label"><span>{#if scale}<i class="dot" style:background="var(--{scale}-2)"></i>{/if}{text}</span><span>{note}</span></div>
+{#snippet label(text: string, note = '', colour = '')}
+	<div class="label"><span>{#if colour}<i class="dot" style:background="var(--{colour}-2)"></i>{/if}{text}</span><span>{note}</span></div>
 {/snippet}
 
 {#snippet bars(list: typeof moves, full: number, colour: string)}
@@ -114,26 +114,26 @@
 				<div class="guide" style:left="{x(chosen)}px"></div>
 
 				{#if poles.length}
-					{#if poles.includes('elevated')}{@render label(t('Elevated'), '', 'elevated')}{/if}
+					{#each poles.filter(({ id }) => id === 'elevated') as { id, name } (id)}{@render label(name, '', id)}{/each}
 					<svg {width} height="84" aria-hidden="true">
 						<line x2={width} y1="42" y2="42" />
 						{#each days as day (day.date)}
-							{#each poles as scale (scale)}
-								{const level = $derived(day.scales[scale])}
-								{#if level}<rect x={x(nth(day)) - bar / 2} y={scale === 'elevated' ? 42 - 13 * level : 43} width={bar} height={13 * level - 1} rx="3" fill="var(--{scale}-{level})" />{/if}
+							{#each poles as { id } (id)}
+								{const level = $derived(day.scales[id])}
+								{#if level}<rect x={x(nth(day)) - bar / 2} y={id === 'elevated' ? 42 - 13 * level : 43} width={bar} height={13 * level - 1} rx="3" fill="var(--{id}-{level})" />{/if}
 							{/each}
-							{#if poles.some((scale) => day.scales[scale] === 0) && !poles.some((scale) => day.scales[scale])}<circle cx={x(nth(day))} cy="42" r="2.4" fill="var(--accent)" />{/if}
+							{#if poles.some(({ id }) => day.scales[id] === 0) && !poles.some(({ id }) => day.scales[id])}<circle cx={x(nth(day))} cy="42" r="2.4" fill="var(--accent)" />{/if}
 						{/each}
 					</svg>
-					{#if poles.includes('depressed')}{@render label(t('Depressed'), '', 'depressed')}{/if}
+					{#each poles.filter(({ id }) => id === 'depressed') as { id, name } (id)}{@render label(name, '', id)}{/each}
 				{/if}
 
-				{#each others as scale (scale)}
-					{@render label(t(SCALES[scale].label), '', scale)}
+				{#each others as { id, name, colour } (id)}
+					{@render label(name, '', colour)}
 					<svg {width} height="20" aria-hidden="true">
 						{#each days as day (day.date)}
-							{const level = $derived(day.scales[scale])}
-							{#if level}<rect x={x(nth(day)) - bar / 2} y={19 - 6 * level} width={bar} height={6 * level} rx="2.5" fill="var(--{scale}-{level})" />
+							{const level = $derived(day.scales[id])}
+							{#if level}<rect x={x(nth(day)) - bar / 2} y={19 - 6 * level} width={bar} height={6 * level} rx="2.5" fill="var(--{colour}-{level})" />
 							{:else if level === 0}<circle cx={x(nth(day))} cy="17.5" r="1.4" fill="var(--faint)" />{/if}
 						{/each}
 					</svg>

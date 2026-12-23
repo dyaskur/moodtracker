@@ -1,9 +1,9 @@
 <script lang="ts">
 	import Bean from '#lib/Bean.svelte';
 	import { weekday } from '#lib/dates.ts';
-	import { MOODS, type Entry, type Scale } from '#lib/db.ts';
+	import { MOODS, type Entry } from '#lib/db.ts';
 	import { exerciseMinutes, stepCount } from '#lib/exercise.ts';
-	import { LEVELS, SCALES } from '#lib/levels.ts';
+	import { LEVELS } from '#lib/levels.ts';
 	import { doses } from '#lib/meds.ts';
 	import Photo from '#lib/Photo.svelte';
 	import { duration, sleepMinutes } from '#lib/stats.ts';
@@ -13,9 +13,9 @@
 
 	const chips = $derived.by(() => {
 		const list: { colour: string; text: string }[] = [];
-		for (const scale of Object.keys(SCALES) as Scale[]) {
-			const level = entry.scales[scale];
-			if (level) list.push({ colour: `${scale}-${level}`, text: `${t(SCALES[scale].label)} · ${t(LEVELS[level]).toLowerCase()}` });
+		for (const { id, name, colour } of store.scales) {
+			const level = entry.scales[id];
+			if (level) list.push({ colour: `${colour}-${level}`, text: `${name} · ${t(LEVELS[level]).toLowerCase()}` });
 		}
 		if (!list.length && Object.keys(entry.scales).length) list.push({ colour: 'level-0', text: t('Steady day') });
 		if (entry.sleep) list.push({ colour: 'sleep', text: entry.sleep.length ? t('{time} sleep', { time: duration(sleepMinutes(entry.sleep)) }) : t('No sleep') });
@@ -39,7 +39,7 @@
 	<div class="right" data-empty={t('Tap to add more.')}>
 		{#if chips.length}
 			<div class="chips">
-				{#each chips as { colour, text } (text)}<span><i class="dot" style:background="var(--{colour})"></i>{text}</span>{/each}
+				{#each chips as { colour, text }, i (i)}<span><i class="dot" style:background="var(--{colour})"></i>{text}</span>{/each}
 			</div>
 		{/if}
 		{#if icons.length}

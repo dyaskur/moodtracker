@@ -1,8 +1,10 @@
 import { SvelteMap } from 'svelte/reactivity';
 import { toKey } from './dates.ts';
-import { db, type Block, type Entry, type Goal, type Med } from './db.ts';
+import { db, type Block, type Entry, type Goal, type Med, type Scale } from './db.ts';
+import { ANY_HINTS, SCALES } from './levels.ts';
 import { seedBlocks } from './seed.ts';
-import { named } from './text.ts';
+import { settings } from './settings.svelte.ts';
+import { named, t } from './text.ts';
 
 /** Every logged day, by date. Screens read this; only the functions below change it. */
 export const entries = new SvelteMap<string, Entry>();
@@ -17,6 +19,14 @@ const rename = (list: Block[], change: (name: string, ours: string) => string) =
 let savedBlocks = $state.raw<Block[]>([]);
 const blocks = $derived(rename(savedBlocks, (name, ours) => (name === ours ? named(name) : name)));
 const icons = $derived(new Map(blocks.flatMap((block) => block.icons).map((icon) => [icon.id, icon]))); // hidden ones too: past days use them
+const scales = $derived.by(() => {
+	const rows = blocks.find(({ kind }) => kind === 'scales')?.rows ?? [];
+	const ours = (Object.keys(SCALES) as Scale[]).map((id) => {
+		const name = rows.find((row) => row.id === id)?.name;
+		return { id: id as string, name: name ?? t(SCALES[id].label), colour: id as string, hints: name ? ANY_HINTS : SCALES[id].hints, hidden: !settings.scales.includes(id) };
+	});
+	return [...ours, ...rows.flatMap(({ id, name, colour, hidden = false }) => (colour ? { id, name, colour: colour as string, hints: ANY_HINTS, hidden } : []))];
+});
 let meds = $state.raw<Med[]>([]);
 let goals = $state.raw<Goal[]>([]);
 const liveGoals = $derived(goals.filter(({ id }) => icons.has(id))); // a deleted icon takes its goal along
@@ -28,12 +38,21 @@ export const store = {
 	get blocks() { return blocks; },
 	get savedBlocks() { return savedBlocks; }, // with the English names, for a backup
 	get icons() { return icons; },
+	get scales() { return scales; }, // the rows of Highs & lows, ours and added ones, hidden ones too
 	get meds() { return meds; },
 	get goals() { return liveGoals; },
 	get today() { return today; },
 	get restoring() { return restoring; }, // here or in another window. Restoring.svelte covers the app, because a tap would save an old copy over the restored day
 	get saveFailed() { return failed.size > 0; }
 };
+
+/** Whether every day shows this block. The others wait under 'Log more', so a day starts short. */
+export function isMain({ always, kind, id }: Block) {
+	if (always !== undefined) return always;
+	if (kind === 'goals') return liveGoals.length > 0;
+	if (kind === 'meds') return meds.length > 0;
+	return ['scales', 'sleep', 'emotions', 'note'].includes(id);
+}
 
 /** Adds the special blocks that came with a later version, each after its neighbour in seed.ts. They reach the disk with the next change of the blocks. */
 export function withNew(saved: Block[]) {

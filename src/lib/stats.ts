@@ -1,10 +1,20 @@
+import type { Period, Sleep } from './db.ts';
 import { t } from './text.ts';
 
 const minutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
 
 /** A period that ends earlier than it starts crossed midnight. */
-export const sleepMinutes = (periods: { start: string; end: string }[]) =>
-	periods.reduce((sum, { start, end }) => sum + ((minutes(end) - minutes(start) + 1440) % 1440), 0);
+export const sleepMinutes = (sleep: Sleep[]) =>
+	sleep.reduce((sum, part) => sum + ('minutes' in part ? part.minutes : (minutes(part.end) - minutes(part.start) + 1440) % 1440), 0);
+
+/** The parts of a day's sleep with a bedtime and a wake-up time. */
+export const periodsOf = (sleep: Sleep[]) => sleep.filter((part) => 'start' in part);
+
+/** The bedtime for a wake-up time and a length. */
+export function bedtime(end: string, length: number) {
+	const start = (minutes(end) - length + 1440) % 1440;
+	return `${String(Math.floor(start / 60)).padStart(2, '0')}:${String(start % 60).padStart(2, '0')}`;
+}
 
 /** '7h 30m', '7h' or '45m' */
 export const duration = (total: number) =>
@@ -52,14 +62,14 @@ export function averageTime(times: string[]) {
 }
 
 /** A nap starts between 9 AM and 6 PM and takes less than 3 hours. Two hours of sleep at 3 AM are a short night. */
-const isNap = (period: { start: string; end: string }) => period.start >= '09:00' && period.start < '18:00' && sleepMinutes([period]) < 180;
+const isNap = (period: Period) => period.start >= '09:00' && period.start < '18:00' && sleepMinutes([period]) < 180;
 
-/** The night of a day is its longest period. A day with only naps has none. */
-export const night = (periods: { start: string; end: string }[]) =>
-	periods.filter((period) => !isNap(period)).reduce<{ start: string; end: string } | undefined>((longest, period) => (longest && sleepMinutes([longest]) >= sleepMinutes([period]) ? longest : period), undefined);
+/** The night of a day is its longest period. A day with only naps has none, and neither has one with only the hours. */
+export const night = (sleep: Sleep[]) =>
+	periodsOf(sleep).filter((period) => !isNap(period)).reduce<Period | undefined>((longest, period) => (longest && sleepMinutes([longest]) >= sleepMinutes([period]) ? longest : period), undefined);
 
 /** Where a period lies on a day that runs from 6 PM to 6 PM, in minutes. One that is still going at 6 PM continues at the start. */
-export function sleepSpans(period: { start: string; end: string }) {
+export function sleepSpans(period: Period) {
 	const from = (minutes(period.start) - 1080 + 1440) % 1440;
 	const to = from + sleepMinutes([period]);
 	return to > 1440 ? [{ from, to: 1440 }, { from: 0, to: to - 1440 }] : [{ from, to }];

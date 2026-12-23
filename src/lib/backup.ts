@@ -1,5 +1,5 @@
 import { fromKey, toKey } from './dates.ts';
-import { db, type Block, type Entry, type Goal, type Med, type Scale } from './db.ts';
+import { COLOURS, db, type Block, type Entry, type Goal, type Med, type Scale } from './db.ts';
 import { MOST } from './goals.ts';
 import { SCALES } from './levels.ts';
 import { MAX_PHOTOS } from './photos.ts';
@@ -8,7 +8,7 @@ import { changeEverything, entries, store, withNew } from './store.svelte.ts';
 import { t } from './text.ts';
 import { THEMES, type Theme } from './themes.ts';
 
-const VERSION = 1; // raise it when an older app would read a new file wrongly
+const VERSION = 2; // raise it when an older app would read a new file wrongly. 2: added rows in Highs & lows, and sleep with only the hours
 const START = '{"app":"moodtracker",';
 
 /** The settings that belong to the person. The PIN and what this device was told or asked stay out. */
@@ -69,7 +69,8 @@ const start: Check = (v) => typeof v === 'string' && /^\d{4,6}-\d\d-\d\d$/.test(
 const time: Check = (v) => typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(v);
 const image: Check = (v) => typeof v === 'string' && /^[a-z0-9-]+$/.test(v);
 const yesNo = maybe(oneOf([true, false]));
-const scale = oneOf(Object.keys(SCALES));
+const period = shape({ start: time, end: time });
+const hours = shape({ minutes: whole(1, 1440) });
 const photo = shape({ id: text, jpeg: text });
 
 const valid = shape({
@@ -79,13 +80,13 @@ const valid = shape({
 		beans: oneOf(Object.keys(THEMES)),
 		weekStart: whole(0, 1),
 		conditions: list(oneOf(Object.keys(PRESETS))),
-		scales: list(scale, 1)
+		scales: list(oneOf(Object.keys(SCALES)))
 	}),
 	entries: list(shape({
 		date,
 		mood: maybe(whole(1, 5)),
-		scales: record(scale, whole(0, 3)),
-		sleep: maybe(list(shape({ start: time, end: time }))),
+		scales: record(text, whole(0, 3)),
+		sleep: maybe(list((v) => period(v) || hours(v))),
 		meds: maybe(record(text, shape({ dose: text, taken: whole(0, 1000), of: whole(0, 1000) }))),
 		exercise: maybe(list(shape({ name: text, minutes: whole(1, 1440) }), 1)),
 		steps: maybe(whole(0, 999_999)),
@@ -99,7 +100,9 @@ const valid = shape({
 		name: text,
 		kind: oneOf(['goals', 'scales', 'sleep', 'exercise', 'steps', 'meds', 'icons', 'note', 'photos']),
 		hidden: yesNo,
+		always: yesNo,
 		collapsed: yesNo,
+		rows: maybe(list(shape({ id: text, name: text, colour: maybe(oneOf(COLOURS)), hidden: yesNo }))),
 		icons: list(shape({ id: text, label: text, image, hidden: yesNo }))
 	}), 1),
 	meds: list(shape({ id: text, name: text, dose: text, perDay: whole(0, 4), from: maybe(start), until: maybe(date), pauses: maybe(list(shape({ from: date, until: date }))) })),
@@ -149,13 +152,14 @@ export async function readBackup(file: Blob): Promise<Backup> {
 /** Everything in `mine`, and what only `theirs` has. */
 const both = <Item extends { id: string }>(mine: Item[], theirs: Item[]) => [...mine, ...theirs.filter(({ id }) => !mine.some((item) => item.id === id))];
 
-/** Blocks keep the names and order they have here. Icons that are missing here come along, because the days in the file use them. */
+/** Blocks keep the names and order they have here. Icons and added rows that are missing here come along, because the days in the file use them. */
 function bothBlocks(mine: Block[], theirs: Block[]) {
 	const known = new Set(mine.flatMap((block) => block.icons.map(({ id }) => id)));
-	const fresh = theirs.map((block) => ({ ...block, icons: block.icons.filter(({ id }) => !known.has(id)) }));
+	const fresh = theirs.map((block) => ({ ...block, icons: block.icons.filter(({ id }) => !known.has(id)), rows: block.rows?.filter(({ colour }) => colour) }));
 	return both(mine, fresh).map((block) => {
-		const more = mine.includes(block) ? fresh.find(({ id }) => id === block.id)?.icons : undefined;
-		return more?.length ? { ...block, icons: [...block.icons, ...more] } : block;
+		const other = mine.includes(block) && fresh.find(({ id }) => id === block.id);
+		if (!other) return block;
+		return { ...block, icons: [...block.icons, ...other.icons], ...(other.rows?.length && { rows: both(block.rows ?? [], other.rows) }) };
 	});
 }
 

@@ -22,7 +22,7 @@
 		failed = false;
 		open = true;
 		try {
-			const made = kind === 'backup' ? await makeBackup(settings) : new File([toCsv([...entries.values()], store.blocks)], `moodtracker-${store.today}.csv`, { type: 'text/csv' });
+			const made = kind === 'backup' ? await makeBackup(settings) : new File([toCsv([...entries.values()], store.blocks, store.scales)], `moodtracker-${store.today}.csv`, { type: 'text/csv' });
 			if (what === kind) file = made;
 		} catch (error) {
 			console.error(error);
