@@ -12,6 +12,7 @@
 	import { dayCount, daysOf, longDate, monthName, toKey } from '#lib/dates.ts';
 	import DayCard from '#lib/DayCard.svelte';
 	import { MOODS, type Entry, type Scale } from '#lib/db.ts';
+	import Fortune from '#lib/Fortune.svelte';
 	import Glyph from '#lib/Glyph.svelte';
 	import Header from '#lib/Header.svelte';
 	import { iPhone } from '#lib/install.svelte.ts';
@@ -100,6 +101,7 @@
 		</button>
 	{/snippet}
 	<button class="month" onclick={() => (choosing = true)}>{title} <Glyph name="down" size={16} /></button>
+	{#snippet right()}<Fortune />{/snippet}
 </Header>
 
 {#if iPhone || entries.size >= 3}<InstallCard />{/if}

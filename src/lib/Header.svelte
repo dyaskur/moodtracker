@@ -13,7 +13,7 @@
 
 <style>
 	header { display: grid; grid-template-columns: 56px 1fr 56px; align-items: center; min-height: 52px; }
-	h1 { margin: 0; font-size: 1.06rem; font-weight: 650; text-align: center; }
+	h1 { margin: 0; font-size: min(1.06rem, 8vw); font-weight: 650; text-align: center; }
 	h1 :global(svg) { color: var(--muted); }
 	.right { justify-self: end; }
 	button { display: grid; place-items: center start; width: 44px; height: 44px; padding: 0; border: 0; background: none; }

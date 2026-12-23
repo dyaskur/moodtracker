@@ -62,3 +62,12 @@ Typed in by hand, because a web app can't read Apple Health or Health Connect. [
 - A day has `exercise`, a list of a name and minutes, and `steps`. Zero steps is an answer, an empty field is "not logged". An empty exercise list isn't kept.
 - "+" offers 15 activities, and starts with the minutes of the last time. A number of minutes that can't be right isn't saved, and the field goes back to the last good one.
 - Both are chips on the day card, words in the journal's search, and rows in the daily chart.
+
+## 7 Fortune cookie
+
+One friendly line per day, as in [dailybean-fortune.jpg](../ref/dailybean-fortune.jpg).
+
+- The cookie is at the top right of the calendar, with a red dot until it is opened that day. A tap breaks it, and the line stays there for the rest of the day.
+- `src/lib/fortunes.ts` has the lines. The date picks one, so every line comes once before the first comes back, and two phones show the same one.
+- The lines are our own. They are read on bad days too, so they give no orders and promise nothing about money, luck or getting well.
+- The day it was last opened is `settings.fortune`.
