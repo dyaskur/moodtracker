@@ -26,7 +26,8 @@ Screens read days from memory. `saveEntry` changes memory first and the database
 import { Dexie, type EntityTable } from 'dexie';
 import { seedBlocks } from './seed.ts';
 
-export type Mood = 1 | 2 | 3 | 4 | 5; // 5 great, 4 good, 3 okay, 2 bad, 1 awful
+export type Mood = 1 | 2 | 3 | 4 | 5;
+export const MOODS: Record<Mood, string> = { 5: 'great', 4: 'good', 3: 'okay', 2: 'bad', 1: 'awful' };
 export type Level = 0 | 1 | 2 | 3; // none, mild, moderate, severe
 export type Scale = 'elevated' | 'depressed' | 'irritable' | 'anxious';
 
@@ -69,11 +70,14 @@ export interface Med {
 	order: number;
 }
 
+/** For new medications and photos. crypto.randomUUID() doesn't exist when a phone opens the app over plain http on the same Wi-Fi. */
+export const newId = () => crypto.getRandomValues(new Uint32Array(4)).join('-');
+
 export const db = new Dexie('moodtracker') as Dexie & {
 	entries: EntityTable<Entry, 'date'>;
 	blocks: EntityTable<Block, 'id'>;
 	meds: EntityTable<Med, 'id'>;
-	photos: EntityTable<{ id: string; blob: Blob }, 'id'>;
+	photos: EntityTable<{ id: string; jpeg: ArrayBuffer }, 'id'>; // not a Blob: Safari can't store one in a private window
 };
 
 db.version(1).stores({ entries: 'date', blocks: 'id, order', meds: 'id, order', photos: 'id' });
@@ -324,7 +328,7 @@ test('"none" and "did not sleep" are kept, because they differ from "not logged"
 });
 
 test('deleting a day removes its photos and no others', async () => {
-	await db.photos.bulkAdd([{ id: 'mine', blob: new Blob() }, { id: 'other', blob: new Blob() }]);
+	await db.photos.bulkAdd([{ id: 'mine', jpeg: new ArrayBuffer() }, { id: 'other', jpeg: new ArrayBuffer() }]);
 	await saveEntry(day, (e) => { e.photos = ['mine']; });
 	await deleteEntry(day);
 	expect(entries.has(day)).toBe(false);

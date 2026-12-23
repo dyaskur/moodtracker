@@ -32,7 +32,7 @@ test('"none" and "did not sleep" are kept, because they differ from "not logged"
 });
 
 test('deleting a day removes its photos and no others', async () => {
-	await db.photos.bulkAdd([{ id: 'mine', blob: new Blob() }, { id: 'other', blob: new Blob() }]);
+	await db.photos.bulkAdd([{ id: 'mine', jpeg: new ArrayBuffer() }, { id: 'other', jpeg: new ArrayBuffer() }]);
 	await saveEntry(day, (e) => { e.photos = ['mine']; });
 	await deleteEntry(day);
 	expect(entries.has(day)).toBe(false);

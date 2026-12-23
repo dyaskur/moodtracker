@@ -74,10 +74,12 @@ body {
 
 button, input, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; touch-action: manipulation; }
+::placeholder { color: var(--muted); opacity: 1; } /* browsers pick a grey that is too faint in the dark */
 :focus-visible { outline: 2.5px solid var(--accent-text); outline-offset: 2px; }
 
 .card { margin-top: 12px; padding: 16px; border-radius: 18px; background: var(--card); }
 .primary { width: 100%; min-height: 50px; border: 0; border-radius: 14px; background: var(--accent-strong); color: #fff; font-weight: 650; }
+.danger { background: var(--irritable-3); }
 .soft { display: grid; place-items: center; width: 100%; min-height: 46px; margin-top: 12px; border: 0; border-radius: 12px; background: var(--soft); color: var(--soft-text); font-size: 0.94rem; font-weight: 600; text-decoration: none; }
 .quiet { width: 100%; min-height: 44px; margin-top: 12px; border: 0; background: none; color: var(--muted); font-size: 0.9rem; }
 .empty { margin: 36px 16px; color: var(--muted); font-size: 0.9rem; text-align: center; }
@@ -85,7 +87,7 @@ button { cursor: pointer; touch-action: manipulation; }
 /* The parts of an entry block. Buttons are 44 px to tap, and the negative margin keeps the title row as low as its text. */
 .title { display: flex; align-items: center; min-height: 22px; }
 .title h2 { flex: 1; margin: 0; font-size: 0.97rem; font-weight: 650; }
-.title button { margin: -12px 0; }
+.title :is(button, label) { margin: -12px 0; }
 .plus, .clear { display: grid; place-items: center end; width: 44px; height: 44px; padding: 0; border: 0; background: none; color: var(--muted); }
 .clear { place-items: center; }
 button.clear svg { padding: 3px; border-radius: 50%; background: var(--faint); color: var(--card); stroke-width: 3.4; }

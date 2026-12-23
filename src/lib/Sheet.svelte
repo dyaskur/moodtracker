@@ -26,6 +26,7 @@
 	dialog[open] { animation: up 0.2s ease-out; }
 	dialog::backdrop { background: #0006; }
 	div { padding: 20px 16px calc(20px + env(safe-area-inset-bottom)); }
+	div > :global(p) { margin: 0 0 16px; text-align: center; text-wrap: balance; }
 	h2 { margin: 0 0 12px; outline: none; font-size: 1rem; text-align: center; }
 	@keyframes up { from { transform: translateY(40%); opacity: 0; } }
 </style>

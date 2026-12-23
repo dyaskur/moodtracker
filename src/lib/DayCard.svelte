@@ -4,6 +4,7 @@
 	import { MOODS, type Entry, type Scale } from '#lib/db.ts';
 	import { LEVELS, SCALES } from '#lib/levels.ts';
 	import { doses } from '#lib/meds.ts';
+	import Photo from '#lib/Photo.svelte';
 	import { duration, sleepMinutes } from '#lib/stats.ts';
 	import { store } from '#lib/store.svelte.ts';
 	let { entry }: { entry: Entry } = $props();
@@ -44,6 +45,7 @@
 			</div>
 		{/if}
 		{#if entry.note.trim()}<p>{entry.note}</p>{/if}
+		{#if entry.photos.length}<div class="photo"><Photo id={entry.photos[0]} /></div>{/if}
 	</div>
 </a>
 
@@ -57,5 +59,6 @@
 	.chips span { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px 3px 7px; border-radius: 99px; background: var(--tile); font-size: 0.75rem; }
 	img { width: 34px; padding: 7px; border-radius: 50%; background: var(--tile-on); }
 	.icons span { color: var(--muted); font-size: 0.8rem; }
+	.photo { height: 130px; border-radius: 12px; background: var(--tile); }
 	p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; line-clamp: 4; margin: 0; overflow: hidden; font-size: 0.9rem; line-height: 1.45; white-space: pre-line; overflow-wrap: anywhere; }
 </style>

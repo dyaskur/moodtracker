@@ -52,7 +52,7 @@ export const db = new Dexie('moodtracker') as Dexie & {
 	entries: EntityTable<Entry, 'date'>;
 	blocks: EntityTable<Block, 'id'>;
 	meds: EntityTable<Med, 'id'>;
-	photos: EntityTable<{ id: string; blob: Blob }, 'id'>;
+	photos: EntityTable<{ id: string; jpeg: ArrayBuffer }, 'id'>; // not a Blob: Safari can't store one in a private window
 };
 
 db.version(1).stores({ entries: 'date', blocks: 'id, order', meds: 'id, order', photos: 'id' });
