@@ -71,3 +71,13 @@ One friendly line per day, as in [dailybean-fortune.jpg](../ref/dailybean-fortun
 - `src/lib/fortunes.ts` has the lines. The date picks one, so every line comes once before the first comes back, and two phones show the same one.
 - The lines are our own. They are read on bad days too, so they give no orders and promise nothing about money, luck or getting well.
 - The day it was last opened is `settings.fortune`.
+
+## Done when
+
+The first one needs a real phone.
+
+- [ ] On a real iPhone and a real Android phone: "Share" on the month's picture opens the phone's share menu with the picture in it, and "Save Image" works in the iPhone's Home Screen app.
+- [x] Days and blocks saved by the version before stay as they are after the update.
+- [x] Every new screen looks right in light and dark, at 320 px, and with text twice as large.
+- [x] Changes made in two windows are all kept, and a double tap on × removes one exercise.
+- [x] `npm run check` and `npm test` pass.

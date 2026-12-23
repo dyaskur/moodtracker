@@ -32,3 +32,14 @@ The person can save everything to a file, bring it back on another phone, and ha
 - The paper has two columns and is always light. Buttons, the tab bar and the line for one day are left out, and no card is cut in two. A month fits on one or two A4 pages.
 - The charts were drawn for the width of the screen, so a column keeps that width and the whole page is made smaller.
 - In a Home Screen app on iOS 27, `window.print()` [does nothing and gives no error](https://bugs.webkit.org/show_bug.cgi?id=327504). It was [reported to work again in 27.3](https://tips.ojapp.app/en/ios-pwa-window-print-2/). If `beforeprint` doesn't come within a second, the report says so.
+
+## Done when
+
+The first three need a real phone.
+
+- [ ] On an iPhone: a backup made in Safari is saved to Files, and "Restore a backup" on the welcome screen of the Home Screen app brings the days along.
+- [ ] On an Android phone: the backup is in Downloads, and the file picker lets the person choose it.
+- [ ] On an iPhone with iOS 27.3 or later, the print screen opens from the Home Screen app.
+- [x] A backup with 300 photos (160 MB) restores to exactly the same data. On a computer, reading and checking it takes about 6 seconds.
+- [x] A damaged file, a file from a newer version and a restore that fails halfway change nothing.
+- [x] `npm run check` and `npm test` pass.

@@ -44,10 +44,10 @@ After task 6 the app is already a simple, usable DailyBean.
 
 ## Later, after the MVP
 
-These files are short on purpose. Decide the details when you get there.
+19 and 20 are built. Like 18, they get their tick after the checks on a real phone at the end of each file. 21 and 22 are short on purpose: decide the details when you get there.
 
-- [ ] [19 More from DailyBean](tasks/19-dailybean-extras.md): themes, goals, PIN lock, fortune cookie
-- [ ] [20 Export and import](tasks/20-export-import.md)
+- [ ] [19 More from DailyBean](tasks/19-dailybean-extras.md): goals, themes, more report cards, PIN lock, sharing, exercise and steps, fortune cookie
+- [ ] [20 Export and import](tasks/20-export-import.md): backup file, restore, spreadsheet, printing
 - [ ] [21 Cloud sync](tasks/21-cloud-sync.md)
 - [ ] [22 Reminders](tasks/22-reminders.md): these need a server, so they come after sync
 
@@ -74,6 +74,8 @@ These files are short on purpose. Decide the details when you get there.
 | `/journal` | All days, with search | [journal](ref/mock-journal.png) |
 | `/settings` | Settings | [settings](ref/mock-settings.png) |
 | `/customize` | Blocks and icons | [customize](ref/mock-customize.png) |
+| `/goals` | Goals | |
+| `/backup` | Backup, restore and spreadsheet | |
 | `/medications` | Medication list | [medications](ref/mock-medications.png) |
 | `/welcome` | First start | [welcome](ref/mock-welcome.png) |
 
@@ -109,13 +111,18 @@ src/
     settings.svelte.ts                theme, week start, conditions
     install.svelte.ts                 whether and how this browser can install the app
     meds.ts  photos.ts                logging a dose, adding a photo
+    goals.ts  exercise.ts             progress of a goal, the list of activities
+    themes.ts  picture.ts             the shapes of the beans, the month as a picture
+    backup.ts  csv.ts  files.ts       backup and restore, the spreadsheet, sharing and saving a file
+    lock.svelte.ts  fortunes.ts       the PIN lock, a line for every day
     stats.ts  levels.ts  presets.ts   calculations, level texts, symptoms per condition
-    Bean  Tile  Level  Glyph  Sheet  Header  TabBar  DayCard  MonthPicker  Photo  Conditions  InstallCard  InstallSheet   (.svelte)
+    Bean  Tile  Level  Glyph  Sheet  Header  TabBar  DayCard  MonthPicker  Photo  Conditions  InstallCard  InstallSheet
+    Backdrop  Cookie  Fortune  Lock  PinPad  ShareMonth  FileButtons  Restore   (.svelte)
     blocks/                           one component per block on the entry page
     report/                           one component per report card
   routes/
     (tabs)/                           calendar, report, journal, settings
-    entry/  customize/  medications/  welcome/
+    entry/  customize/  medications/  goals/  backup/  welcome/
 ```
 
 ## Choices you may want to change
