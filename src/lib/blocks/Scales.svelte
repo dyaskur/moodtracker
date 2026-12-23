@@ -54,7 +54,7 @@
 		{/each}
 	</div>
 
-	<p aria-live="polite">
+	<p class="hint" aria-live="polite">
 		{#if last && lastLevel !== undefined}
 			<i class="dot" style:background="var(--{last}-2)"></i><b>{LEVELS[lastLevel]}:</b> {SCALES[last].hints[lastLevel]}
 		{:else}
@@ -75,6 +75,5 @@
 	label { position: relative; display: grid; place-items: center; height: 44px; cursor: pointer; }
 	:focus-visible + :global(.level) { outline: 2.5px solid var(--accent-text); outline-offset: 2px; }
 
-	p { margin: 8px 0 0; padding: 8px 10px; border-radius: 10px; background: var(--inset); font-size: 0.81rem; line-height: 1.35; }
-	p .dot { margin-right: 6px; }
+	.hint .dot { margin-right: 6px; }
 </style>

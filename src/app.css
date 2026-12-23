@@ -78,6 +78,17 @@ button { cursor: pointer; touch-action: manipulation; }
 .primary { width: 100%; min-height: 50px; border: 0; border-radius: 14px; background: var(--accent-strong); color: #fff; font-weight: 650; }
 .empty { margin: 36px 16px; color: var(--muted); font-size: 0.9rem; text-align: center; }
 .tiles { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px 6px; }
+/* The parts of an entry block. Buttons are 44 px to tap, and the negative margin keeps the title row as low as its text. */
+.title { display: flex; align-items: center; min-height: 22px; }
+.title h2 { flex: 1; margin: 0; font-size: 0.97rem; font-weight: 650; }
+.title button { margin: -12px 0; }
+.plus, .clear { display: grid; place-items: center end; width: 44px; height: 44px; padding: 0; border: 0; background: none; color: var(--muted); }
+.clear { place-items: center; }
+button.clear svg { padding: 3px; border-radius: 50%; background: var(--faint); color: var(--card); stroke-width: 3.4; }
+.field { display: flex; align-items: center; min-height: 46px; padding: 0 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--inset); }
+.field input { outline: none; }
+.field:focus-visible, .field:has(input:focus) { outline: 2px solid var(--accent-text); outline-offset: -1px; }
+.hint { margin: 8px 0 0; padding: 8px 10px; border-radius: 10px; background: var(--inset); font-size: 0.81rem; line-height: 1.35; }
 .dot { flex: none; display: inline-block; width: 9px; height: 9px; border-radius: 50%; }
 .text { min-height: 44px; padding: 0; border: 0; background: none; color: var(--accent-text); font-size: 0.875rem; font-weight: 600; }
 /* A picked bean, icon or level grows to 1.08 and settles back: linear() overshoots the tiny step to 1.001 by 80 times.

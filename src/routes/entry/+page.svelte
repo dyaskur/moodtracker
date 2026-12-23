@@ -6,6 +6,7 @@
 	import Bean from '#lib/Bean.svelte';
 	import Icons from '#lib/blocks/Icons.svelte';
 	import Scales from '#lib/blocks/Scales.svelte';
+	import Sleep from '#lib/blocks/Sleep.svelte';
 	import { fromKey, longDate, shortDate, toKey } from '#lib/dates.ts';
 	import { MOODS, type Mood } from '#lib/db.ts';
 	import Glyph from '#lib/Glyph.svelte';
@@ -57,6 +58,7 @@
 	{#key date}
 		{#each store.blocks.filter((b) => !b.hidden) as block (block.id)}
 			{#if block.kind === 'scales'}<Scales {block} {date} />
+			{:else if block.kind === 'sleep'}<Sleep {block} {date} />
 			{:else if block.kind === 'icons'}<Icons {block} {date} />{/if}
 		{/each}
 	{/key}

@@ -3,6 +3,7 @@
 	import { weekday } from '#lib/dates.ts';
 	import { MOODS, type Entry, type Scale } from '#lib/db.ts';
 	import { LEVELS, SCALES } from '#lib/levels.ts';
+	import { duration, sleepMinutes } from '#lib/stats.ts';
 	import { store } from '#lib/store.svelte.ts';
 	let { entry }: { entry: Entry } = $props();
 
@@ -13,6 +14,7 @@
 			if (level) list.push({ colour: `${scale}-${level}`, text: `${SCALES[scale].label} · ${LEVELS[level].toLowerCase()}` });
 		}
 		if (!list.length && Object.keys(entry.scales).length) list.push({ colour: 'level-0', text: 'Steady day' });
+		if (entry.sleep) list.push({ colour: 'sleep', text: entry.sleep.length ? `${duration(sleepMinutes(entry.sleep))} sleep` : 'No sleep' });
 		return list;
 	});
 	// In the order of the blocks. Icons that are hidden now still show, because the day used them.
