@@ -1,0 +1,87 @@
+<script lang="ts">
+	import { readBackup, restore, type Backup } from '#lib/backup.ts';
+	import { dayCount, mediumDate } from '#lib/dates.ts';
+	import { lock } from '#lib/lock.svelte.ts';
+	import { settings } from '#lib/settings.svelte.ts';
+	import Sheet from '#lib/Sheet.svelte';
+	/** The button that picks a backup file, and the question what to do with it. `fresh` is for a device without anything on it, where there is nothing to ask. */
+	let { fresh = false, onrestored }: { fresh?: boolean; onrestored?: () => void } = $props();
+
+	let busy = $state(false);
+	let message = $state('');
+	let backup = $state.raw<Backup>();
+	let replacing = $state(false); // asked once more, because it can't be undone
+	let asked = 0; // when that was, so a double tap doesn't answer it
+	const dates = $derived(backup?.entries.map(({ date }) => date).sort() ?? []);
+
+	async function pick(input: HTMLInputElement) {
+		const file = input.files![0];
+		input.value = ''; // or picking the same file again would do nothing
+		if (!file) return;
+		busy = true;
+		message = '';
+		replacing = false;
+		try {
+			backup = await readBackup(file);
+		} catch (error) {
+			message = (error as Error).message;
+		}
+		busy = false;
+	}
+
+	async function put(how: 'merge' | 'replace') {
+		const chosen = backup!;
+		busy = true;
+		try {
+			await restore(chosen, how);
+			if (how === 'replace') Object.assign(settings, chosen.settings);
+			settings.welcomed = true;
+			message = how === 'merge' ? 'Done. The backup is merged with what was here.' : `Done. ${dayCount(chosen.entries.length)} restored.`;
+			onrestored?.();
+		} catch (error) {
+			console.error(error);
+			message = "This backup doesn't fit here. Nothing was changed. Free some space on this device, then try again.";
+		}
+		busy = false;
+		backup = undefined;
+	}
+</script>
+
+<div>
+	<input id="restore" class="visually-hidden" type="file" accept=".json,application/json" disabled={busy} onchange={(e) => pick(e.currentTarget)} />
+	<label class="soft" for="restore">{busy ? 'One moment…' : 'Restore a backup'}</label>
+</div>
+{#if message}<p class="hint" role="alert">{message}</p>{/if}
+
+<!-- Picking a file can take long enough for the app to lock, and a sheet that opens then would lie above the lock. It waits for the PIN instead. -->
+<Sheet bind:open={() => !!backup && !lock.on, (open) => { if (!open && !busy && !lock.on) backup = undefined; }} title={replacing ? 'Replace everything?' : 'Restore this backup?'}>
+	{#if backup}
+		{#if replacing}
+			<p>Everything that is on this device now will be gone, and the backup takes its place.</p>
+			<button class="primary danger" disabled={busy} onclick={() => { if (performance.now() - asked > 500) put('replace'); }}>{busy ? 'One moment…' : 'Replace everything'}</button>
+			<button class="quiet" disabled={busy} onclick={() => (replacing = false)}>Go back</button>
+		{:else}
+			<p>
+				<b>{dayCount(backup.entries.length)}{#if backup.photos.size}{' '}and {backup.photos.size} {backup.photos.size === 1 ? 'photo' : 'photos'}{/if}</b><br />
+				{#if dates.length}{mediumDate(dates[0])}{#if dates.length > 1}{' '}to {mediumDate(dates.at(-1)!)}{/if}<br />{/if}
+				Saved on {mediumDate(backup.saved)}
+			</p>
+			{#if fresh}
+				<button class="primary" disabled={busy} onclick={() => put('replace')}>{busy ? 'One moment…' : 'Restore'}</button>
+			{:else}
+				<button class="primary" disabled={busy} onclick={() => put('merge')}>{busy ? 'One moment…' : 'Merge'}</button>
+				<p class="about">Adds the backup to what is here. If a day is in both, the version you changed last stays.</p>
+				<button class="soft" disabled={busy} onclick={() => { replacing = true; asked = performance.now(); }}>Replace everything</button>
+			{/if}
+		{/if}
+	{/if}
+</Sheet>
+
+<style>
+	div { position: relative; }
+	label { cursor: pointer; }
+	:focus-visible + label { outline: 2.5px solid var(--accent-text); outline-offset: 2px; }
+	:disabled { opacity: 0.6; cursor: default; }
+	b { font-size: 1.06rem; font-weight: 650; }
+	.about { margin: 8px 8px 4px !important; color: var(--muted); font-size: 0.81rem; }
+</style>

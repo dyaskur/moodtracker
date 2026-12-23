@@ -5,12 +5,15 @@
 	import { page } from '$app/state';
 	import { goBack } from '#lib/back.ts';
 	import Bean from '#lib/Bean.svelte';
+	import Exercise from '#lib/blocks/Exercise.svelte';
+	import Goals from '#lib/blocks/Goals.svelte';
 	import Icons from '#lib/blocks/Icons.svelte';
 	import Meds from '#lib/blocks/Meds.svelte';
 	import Note from '#lib/blocks/Note.svelte';
 	import Photos from '#lib/blocks/Photos.svelte';
 	import Scales from '#lib/blocks/Scales.svelte';
 	import Sleep from '#lib/blocks/Sleep.svelte';
+	import Steps from '#lib/blocks/Steps.svelte';
 	import { fromKey, longDate, shortDate, toKey } from '#lib/dates.ts';
 	import { MOODS, type Block, type Mood } from '#lib/db.ts';
 	import Glyph from '#lib/Glyph.svelte';
@@ -25,10 +28,10 @@
 
 	/** Whether the day has something in this block. */
 	function uses({ kind, icons }: Block) {
-		if (!entry) return false;
+		if (!entry || kind === 'goals') return false;
 		if (kind === 'icons') return icons.some(({ id }) => entry.icons.includes(id));
 		if (kind === 'scales') return Object.keys(entry.scales).length > 0;
-		return kind === 'note' || kind === 'photos' ? entry[kind].length > 0 : !!entry[kind];
+		return kind === 'note' || kind === 'photos' ? entry[kind].length > 0 : entry[kind] !== undefined;
 	}
 	// A block that was hidden later still shows on days that use it. One the day had when it opened stays, so emptying a note doesn't take its field away.
 	const before = $derived.by(() => {
@@ -76,8 +79,11 @@
 
 	{#key date}
 		{#each blocks as block (block.id)}
-			{#if block.kind === 'scales'}<Scales {block} {date} />
+			{#if block.kind === 'goals'}<Goals {block} {date} />
+			{:else if block.kind === 'scales'}<Scales {block} {date} />
 			{:else if block.kind === 'sleep'}<Sleep {block} {date} />
+			{:else if block.kind === 'exercise'}<Exercise {block} {date} />
+			{:else if block.kind === 'steps'}<Steps {block} {date} />
 			{:else if block.kind === 'meds'}<Meds {block} {date} />
 			{:else if block.kind === 'icons'}<Icons {block} {date} />
 			{:else if block.kind === 'note'}<Note {block} {date} />

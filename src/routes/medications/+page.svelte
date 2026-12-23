@@ -89,7 +89,7 @@
 		</fieldset>
 		<label for="from">Started (optional)</label>
 		<div class="field">
-			<input id="from" type="date" bind:this={from} bind:value={draft.from} class={{ unset: !draft.from }} />
+			<input id="from" type="date" min="1900-01-01" bind:this={from} bind:value={draft.from} class={{ unset: !draft.from }} />
 			{#if draft.from}<button type="button" class="clear" aria-label="Clear the start date" onclick={clearStart}><Glyph name="close" /></button>{/if}
 		</div>
 		<button class="primary">Save</button>

@@ -7,10 +7,12 @@
 
 <script lang="ts">
 	import { goto } from '$app/navigation';
+	import Backdrop from '#lib/Backdrop.svelte';
 	import Bean from '#lib/Bean.svelte';
 	import { dayCount, daysOf, longDate, monthName, toKey } from '#lib/dates.ts';
 	import DayCard from '#lib/DayCard.svelte';
 	import { MOODS, type Entry, type Scale } from '#lib/db.ts';
+	import Fortune from '#lib/Fortune.svelte';
 	import Glyph from '#lib/Glyph.svelte';
 	import Header from '#lib/Header.svelte';
 	import { iPhone } from '#lib/install.svelte.ts';
@@ -88,6 +90,7 @@
 	}
 </script>
 
+<Backdrop />
 <Header>
 	{#snippet left()}
 		<button class="lens" aria-label="Show on calendar: {icon?.label ?? (scale ? SCALES[scale].label : 'Mood')}" onclick={() => (looking = true)}>
@@ -98,6 +101,7 @@
 		</button>
 	{/snippet}
 	<button class="month" onclick={() => (choosing = true)}>{title} <Glyph name="down" size={16} /></button>
+	{#snippet right()}<Fortune />{/snippet}
 </Header>
 
 {#if iPhone || entries.size >= 3}<InstallCard />{/if}

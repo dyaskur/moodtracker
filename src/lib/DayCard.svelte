@@ -2,6 +2,7 @@
 	import Bean from '#lib/Bean.svelte';
 	import { weekday } from '#lib/dates.ts';
 	import { MOODS, type Entry, type Scale } from '#lib/db.ts';
+	import { exerciseMinutes, stepCount } from '#lib/exercise.ts';
 	import { LEVELS, SCALES } from '#lib/levels.ts';
 	import { doses } from '#lib/meds.ts';
 	import Photo from '#lib/Photo.svelte';
@@ -17,9 +18,11 @@
 		}
 		if (!list.length && Object.keys(entry.scales).length) list.push({ colour: 'level-0', text: 'Steady day' });
 		if (entry.sleep) list.push({ colour: 'sleep', text: entry.sleep.length ? `${duration(sleepMinutes(entry.sleep))} sleep` : 'No sleep' });
+		if (entry.exercise) list.push({ colour: 'exercise', text: `${duration(exerciseMinutes(entry.exercise))} exercise` });
+		if (entry.steps !== undefined) list.push({ colour: 'steps', text: stepCount(entry.steps) });
 		if (entry.meds) {
 			const { taken, of, asNeeded } = doses(entry.meds);
-			list.push({ colour: 'mood-3', text: of ? `Meds ${taken}/${of}` : `Meds ×${asNeeded}` });
+			list.push({ colour: 'accent', text: of ? `Meds ${taken}/${of}` : `Meds ×${asNeeded}` });
 		}
 		return list;
 	});

@@ -1,0 +1,193 @@
+import { fromKey, toKey } from './dates.ts';
+import { db, type Block, type Entry, type Goal, type Med, type Scale } from './db.ts';
+import { MOST } from './goals.ts';
+import { SCALES } from './levels.ts';
+import { MAX_PHOTOS } from './photos.ts';
+import { PRESETS } from './presets.ts';
+import { changeEverything, entries, store, withNew } from './store.svelte.ts';
+import { THEMES, type Theme } from './themes.ts';
+
+const VERSION = 1; // raise it when an older app would read a new file wrongly
+const START = '{"app":"moodtracker",';
+
+/** The settings that belong to the person. The PIN and what this device was told or asked stay out. */
+export interface SavedSettings {
+	theme: 'system' | 'light' | 'dark';
+	beans: Theme;
+	weekStart: 0 | 1;
+	conditions: string[];
+	scales: Scale[];
+}
+export interface Backup {
+	saved: string; // the day it was made
+	settings: SavedSettings;
+	entries: Entry[];
+	blocks: Block[];
+	meds: Med[];
+	goals: Goal[];
+	photos: Map<string, ArrayBuffer>;
+}
+
+const toBase64 = (bytes: Uint8Array) => {
+	let text = '';
+	for (let i = 0; i < bytes.length; i += 0x8000) text += String.fromCharCode(...bytes.subarray(i, i + 0x8000)); // all at once is too many arguments
+	return btoa(text);
+};
+const fromBase64 = (text: string) => Uint8Array.from(atob(text), (c) => c.charCodeAt(0)).buffer;
+
+/** Everything in one JSON file. Each photo has a line of its own, so nobody ever needs the whole file as one text: browsers limit how long that can be. */
+export async function makeBackup({ theme, beans, weekStart, conditions, scales }: SavedSettings) {
+	const days = [...entries.values()];
+	const saved = toKey(new Date());
+	const head = { app: 'moodtracker', version: VERSION, saved, settings: { theme, beans, weekStart, conditions, scales }, entries: days, blocks: store.blocks, meds: store.meds, goals: store.goals };
+	if (!valid(head)) throw new Error('Restoring would refuse this backup.'); // better now than when the old phone is gone
+	const parts: BlobPart[] = [`${JSON.stringify(head).slice(0, -1)},"photos":[\n`];
+	let comma = '';
+	for (const id of days.flatMap((day) => day.photos)) {
+		const photo = await db.photos.get(id);
+		if (!photo) continue;
+		parts.push(new Blob([`${comma}${JSON.stringify({ id, jpeg: toBase64(new Uint8Array(photo.jpeg)) })}`])); // a Blob, so the browser can move it out of memory
+		comma = ',\n';
+	}
+	return new File([...parts, '\n]}\n'], `moodtracker-${saved}.json`, { type: 'application/json' });
+}
+
+// What a file must look like. One wrong value could keep a screen from opening, so a file with one is refused as a whole.
+type Check = (value: unknown) => boolean;
+const text: Check = (v) => typeof v === 'string';
+const whole = (from: number, to: number): Check => (v) => Number.isInteger(v) && (v as number) >= from && (v as number) <= to;
+const oneOf = (values: readonly unknown[]): Check => (v) => values.includes(v);
+const maybe = (check: Check): Check => (v) => v === undefined || check(v);
+const list = (check: Check, from = 0, to = Infinity): Check => (v) => Array.isArray(v) && v.length >= from && v.length <= to && v.every(check);
+const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+const record = (key: Check, value: Check): Check => (v) => isObject(v) && Object.entries(v).every(([k, x]) => key(k) && value(x));
+const shape = (checks: Record<string, Check>): Check => (v) => isObject(v) && Object.entries(checks).every(([key, check]) => check(v[key]));
+
+const date: Check = (v) => typeof v === 'string' && /^\d{4}-\d\d-\d\d$/.test(v) && toKey(fromKey(v)) === v;
+const start: Check = (v) => typeof v === 'string' && /^\d{4,6}-\d\d-\d\d$/.test(v); // of a medication: it is typed in, and years such as 0026 were saved before the field refused them
+const time: Check = (v) => typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(v);
+const image: Check = (v) => typeof v === 'string' && /^[a-z0-9-]+$/.test(v);
+const yesNo = maybe(oneOf([true, false]));
+const scale = oneOf(Object.keys(SCALES));
+const photo = shape({ id: text, jpeg: text });
+
+const valid = shape({
+	saved: date,
+	settings: shape({
+		theme: oneOf(['system', 'light', 'dark']),
+		beans: oneOf(Object.keys(THEMES)),
+		weekStart: whole(0, 1),
+		conditions: list(oneOf(Object.keys(PRESETS))),
+		scales: list(scale, 1)
+	}),
+	entries: list(shape({
+		date,
+		mood: maybe(whole(1, 5)),
+		scales: record(scale, whole(0, 3)),
+		sleep: maybe(list(shape({ start: time, end: time }))),
+		meds: maybe(record(text, shape({ dose: text, taken: whole(0, 1000), of: whole(0, 1000) }))),
+		exercise: maybe(list(shape({ name: text, minutes: whole(1, 1440) }), 1)),
+		steps: maybe(whole(0, 999_999)),
+		icons: list(text),
+		note: text,
+		photos: list(text, 0, MAX_PHOTOS),
+		updatedAt: whole(0, Number.MAX_SAFE_INTEGER)
+	})),
+	blocks: list(shape({
+		id: text,
+		name: text,
+		kind: oneOf(['goals', 'scales', 'sleep', 'exercise', 'steps', 'meds', 'icons', 'note', 'photos']),
+		hidden: yesNo,
+		collapsed: yesNo,
+		icons: list(shape({ id: text, label: text, image, hidden: yesNo }))
+	}), 1),
+	meds: list(shape({ id: text, name: text, dose: text, perDay: whole(0, 4), from: maybe(start), until: maybe(date), pauses: maybe(list(shape({ from: date, until: date }))) })),
+	goals: list((goal) => ['week', 'month'].some((period) => shape({ id: text, times: whole(1, MOST[period as Goal['period']]), period: oneOf([period]) })(goal)))
+});
+
+async function* linesOf(file: Blob) {
+	const reader = file.stream().pipeThrough(new TextDecoderStream()).getReader();
+	let rest = '';
+	for (let next = await reader.read(); !next.done; next = await reader.read()) {
+		const lines = (rest + next.value).split('\n');
+		rest = lines.pop()!;
+		yield* lines;
+	}
+	yield rest;
+}
+
+/** Reads and checks a whole file. It changes nothing, and throws an error whose message is for the person. */
+export async function readBackup(file: Blob): Promise<Backup> {
+	if ((await file.slice(0, START.length).text()) !== START) throw new Error("That isn't a Moodtracker backup. Its name starts with 'moodtracker' and ends with '.json'.");
+	let head: Omit<Backup, 'photos'> & { version: number };
+	const photos: Backup['photos'] = new Map();
+	let complete = false;
+	try {
+		const lines = linesOf(file);
+		head = JSON.parse(`${(await lines.next()).value}]}`);
+		if (!(head.version > VERSION)) {
+			for await (const line of lines) {
+				if (line === ']}') complete = true;
+				else if (line) {
+					const saved = JSON.parse(line.replace(/,$/, ''));
+					if (!photo(saved)) throw new Error('not a photo');
+					photos.set(saved.id, fromBase64(saved.jpeg));
+				}
+			}
+			complete &&= valid(head);
+		}
+	} catch {
+		throw new Error('This backup is damaged or incomplete. Nothing was changed.');
+	}
+	if (head.version > VERSION) throw new Error('This backup comes from a newer version of the app. Close the app, open it again, then try once more.');
+	if (!complete) throw new Error('This backup is damaged or incomplete. Nothing was changed.');
+	const { theme, beans, weekStart, conditions, scales } = head.settings; // nothing else, or a file could take the PIN off
+	return { ...head, settings: { theme, beans, weekStart, conditions, scales }, photos };
+}
+
+/** Everything in `mine`, and what only `theirs` has. */
+const both = <Item extends { id: string }>(mine: Item[], theirs: Item[]) => [...mine, ...theirs.filter(({ id }) => !mine.some((item) => item.id === id))];
+
+/** Blocks keep the names and order they have here. Icons that are missing here come along, because the days in the file use them. */
+function bothBlocks(mine: Block[], theirs: Block[]) {
+	const known = new Set(mine.flatMap((block) => block.icons.map(({ id }) => id)));
+	const fresh = theirs.map((block) => ({ ...block, icons: block.icons.filter(({ id }) => !known.has(id)) }));
+	return both(mine, fresh).map((block) => {
+		const more = mine.includes(block) ? fresh.find(({ id }) => id === block.id)?.icons : undefined;
+		return more?.length ? { ...block, icons: [...block.icons, ...more] } : block;
+	});
+}
+
+/** Medications keep the name and dose they have here. Stopping or starting one again on the other device counts here too. */
+function bothMeds(mine: Med[], theirs: Med[]) {
+	const stopped = (med: Med, other: Med) => (med.until === other.until || !other.pauses?.some(({ from }) => from === med.until) ? med.until : undefined); // a pause that begins on that day: it was started again
+	return both(mine, theirs).map((med) => {
+		const other = mine.includes(med) && theirs.find(({ id }) => id === med.id);
+		if (!other) return med;
+		const pauses = [...(med.pauses ?? []), ...(other.pauses ?? []).filter(({ from }) => !med.pauses?.some((pause) => pause.from === from))];
+		return { ...med, until: stopped(med, other) ?? stopped(other, med), pauses: pauses.length ? pauses : undefined };
+	});
+}
+
+/** Puts a checked backup on this device, in place of everything or next to it. When merging, the version of a day that was changed last wins. */
+export const restore = (backup: Backup, how: 'replace' | 'merge') => changeEverything(async () => {
+	let { entries: days, blocks, meds, goals } = backup;
+	if (how === 'merge') {
+		const newest = new Map((await db.entries.toArray()).map((day) => [day.date, day]));
+		for (const day of days) if (day.updatedAt > (newest.get(day.date)?.updatedAt ?? -1)) newest.set(day.date, day);
+		days = [...newest.values()];
+		blocks = bothBlocks(withNew(await db.blocks.orderBy('order').toArray()), blocks);
+		meds = bothMeds(await db.meds.orderBy('order').toArray(), meds);
+		goals = both(await db.goals.orderBy('order').toArray(), goals);
+	}
+	const here = new Set(await db.photos.toCollection().primaryKeys());
+	const exists = (id: string) => here.has(id) || backup.photos.has(id);
+	days = days.map((day) => (day.photos.every(exists) ? day : { ...day, photos: day.photos.filter(exists) }));
+	const used = new Set(days.flatMap((day) => day.photos));
+
+	await db.photos.bulkDelete([...here].filter((id) => !used.has(id)));
+	for (const [id, jpeg] of backup.photos) if (used.has(id)) await db.photos.put({ id, jpeg });
+	const inOrder = <Item>(items: Item[]) => items.map((item, order) => ({ ...item, order }));
+	await Promise.all([db.entries.clear(), db.blocks.clear(), db.meds.clear(), db.goals.clear()]);
+	await Promise.all([db.entries.bulkPut(days), db.blocks.bulkPut(inOrder(blocks)), db.meds.bulkPut(inOrder(meds)), db.goals.bulkPut(inOrder(goals))]);
+});

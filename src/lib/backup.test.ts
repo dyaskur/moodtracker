@@ -1,0 +1,161 @@
+import 'fake-indexeddb/auto';
+import { beforeEach, expect, test, vi } from 'vitest';
+import { makeBackup, readBackup, restore, type SavedSettings } from './backup.ts';
+import { db, type Entry, type Med } from './db.ts';
+import { addPhoto } from './photos.ts';
+import { deleteEntry, entries, load, saveBlocks, saveEntry, saveGoals, saveMeds, store } from './store.svelte.ts';
+
+const settings: SavedSettings = { theme: 'dark', beans: 'sky', weekStart: 1, conditions: ['PTSD'], scales: ['anxious'] };
+const jpeg = (size: number) => Uint8Array.from({ length: size }, (_, i) => (i * 7) % 256).buffer;
+const day = (date: string, updatedAt: number, fields: Partial<Entry>): Entry => ({ date, scales: {}, icons: [], note: '', photos: [], updatedAt, ...fields });
+const everything = async () => JSON.stringify(await Promise.all(db.tables.map((table) => table.toArray().then((rows) => rows.map((row) => (row.jpeg ? { ...row, jpeg: row.jpeg.byteLength } : row))))));
+
+beforeEach(async () => {
+	await db.delete();
+	await db.open();
+	await db.entries.bulkAdd([
+		day('2026-12-01', 100, { mood: 4, sleep: [], steps: 0, note: 'line one\nline two "quoted" 🫘', photos: ['p1'] }),
+		day('2026-12-02', 100, { scales: { anxious: 0 }, icons: ['mine.tea'], exercise: [{ name: 'Yoga', minutes: 30 }], photos: ['p2'], meds: { m1: { dose: '5 mg', taken: 1, of: 2 } } })
+	]);
+	await db.photos.bulkAdd([{ id: 'p1', jpeg: jpeg(100_001) }, { id: 'p2', jpeg: jpeg(3) }]); // longer than one piece of the encoder, and no multiple of 3
+	await load();
+	await saveBlocks([{ id: 'mine', name: 'Mine', kind: 'icons', order: 0, icons: [{ id: 'mine.tea', label: 'tea', image: 'herb' }] }, ...store.blocks]);
+	await saveMeds([{ id: 'm1', name: 'Lithium', dose: '5 mg', perDay: 2, order: 0 }]);
+	await saveGoals([{ id: 'mine.tea', times: 28, period: 'month', order: 0 }]);
+});
+
+test('a backup brings everything to an empty device', async () => {
+	const before = await everything();
+	const file = await makeBackup({ ...settings, pin: '1234' } as SavedSettings);
+	expect(await file.text()).not.toContain('1234');
+	expect(JSON.parse(await file.text()).photos.length).toBe(2); // also readable for other programs
+
+	await db.delete();
+	await db.open();
+	await load();
+	expect(entries.size).toBe(0);
+	const backup = await readBackup(file);
+	expect(backup.settings).toEqual(settings);
+	await restore(backup, 'replace');
+	expect(await everything()).toBe(before);
+	expect(new Uint8Array((await db.photos.get('p1'))!.jpeg)).toEqual(new Uint8Array(jpeg(100_001)));
+	expect(store.icons.get('mine.tea')?.label).toBe('tea');
+});
+
+test('replacing removes what the backup does not have', async () => {
+	const file = await makeBackup(settings);
+	await db.photos.add({ id: 'later', jpeg: jpeg(9) });
+	await saveEntry('2026-12-03', (e) => { e.mood = 1; e.photos = ['later']; });
+	await restore(await readBackup(file), 'replace');
+	expect([...entries.keys()]).toEqual(['2026-12-01', '2026-12-02']);
+	expect(await db.photos.toCollection().primaryKeys()).toEqual(['p1', 'p2']);
+});
+
+test('merging keeps the newer version of each day, its photos, and icons from both sides', async () => {
+	const file = await makeBackup(settings);
+	// Here: the 1st was changed later, the 2nd is an older version, and the 3rd is only here.
+	await db.photos.bulkAdd([{ id: 'new', jpeg: jpeg(5) }, { id: 'old', jpeg: jpeg(5) }]);
+	await db.photos.bulkDelete(['p1', 'p2']);
+	await db.entries.bulkPut([day('2026-12-01', 200, { mood: 1, photos: ['new'] }), day('2026-12-02', 50, { mood: 2, photos: ['old'] }), day('2026-12-03', 10, { mood: 3 })]);
+	await load();
+	await saveBlocks(store.blocks.filter(({ id }) => id !== 'mine').map((b) => (b.id === 'weather' ? { ...b, name: 'Sky', icons: b.icons.slice(1) } : b)));
+	await saveMeds([{ id: 'm2', name: 'Other', dose: '', perDay: 1, order: 0 }]);
+	await saveGoals([]);
+
+	await restore(await readBackup(file), 'merge');
+	expect([...entries.values()].map(({ date, mood, updatedAt }) => [date, mood, updatedAt])).toEqual([['2026-12-01', 1, 200], ['2026-12-02', undefined, 100], ['2026-12-03', 3, 10]]);
+	expect(await db.photos.toCollection().primaryKeys()).toEqual(['new', 'p2']);
+	const weather = store.blocks.find(({ id }) => id === 'weather')!;
+	expect(weather.name).toBe('Sky');
+	expect(weather.icons.filter(({ id }) => id === 'weather.sunny').length).toBe(1);
+	expect(store.blocks.at(-1)?.id).toBe('mine');
+	expect(store.blocks[0].id).toBe('goals');
+	expect(store.meds.map(({ id }) => id)).toEqual(['m2', 'm1']);
+	expect(store.goals.length).toBe(1);
+	const ids = store.blocks.flatMap((b) => b.icons.map(({ id }) => id));
+	expect(new Set(ids).size).toBe(ids.length);
+});
+
+test('merging blocks from before an update keeps the new ones in their place', async () => {
+	const backup = await readBackup(await makeBackup(settings));
+	await db.blocks.where('id').anyOf('goals', 'exercise', 'steps').delete();
+	await load();
+	const before = store.blocks.map(({ id }) => id);
+	await restore(backup, 'merge');
+	expect(store.blocks.map(({ id }) => id)).toEqual(before);
+});
+
+test('merging takes over that a medication was stopped or started again on the other device', async () => {
+	const lithium = { id: 'm1', name: 'Lithium', dose: '5 mg', perDay: 2, order: 0 };
+	const stopped = { ...lithium, until: '2026-12-10' };
+	const again = { ...lithium, pauses: [{ from: '2026-12-10', until: '2026-12-15' }] };
+	const merged = async (mine: Med, theirs: Med) => {
+		await saveMeds([theirs]);
+		const backup = await readBackup(await makeBackup(settings));
+		await saveMeds([{ ...mine, dose: '10 mg' }]);
+		await restore(backup, 'merge');
+		const { dose, until, pauses } = store.meds[0];
+		expect([store.meds.length, dose]).toEqual([1, '10 mg']);
+		return { until, pauses };
+	};
+	expect(await merged(lithium, stopped)).toEqual({ until: '2026-12-10', pauses: undefined });
+	expect(await merged(stopped, lithium)).toEqual({ until: '2026-12-10', pauses: undefined });
+	expect(await merged(again, stopped)).toEqual({ until: undefined, pauses: again.pauses }); // the file is the older one
+	expect(await merged(stopped, again)).toEqual({ until: undefined, pauses: again.pauses });
+	expect(await merged({ ...again, until: '2026-12-20' }, stopped)).toEqual({ until: '2026-12-20', pauses: again.pauses });
+	expect(await merged({ ...stopped, pauses: [{ from: '2026-12-10', until: '2026-12-10' }] }, { ...stopped, pauses: [{ from: '2026-12-10', until: '2026-12-10' }] })).toMatchObject({ until: '2026-12-10' }); // stopped twice on one day
+});
+
+test('a backup that could not be restored is never made', async () => {
+	await saveMeds([{ id: 'm1', name: 'Lithium', dose: '', perDay: 1, from: '0026-01-12', order: 0 }]); // saved before the field refused such a year
+	expect((await readBackup(await makeBackup(settings))).meds[0].from).toBe('0026-01-12');
+	await saveMeds([{ id: 'm1', name: 'Lithium', dose: '', perDay: 9, order: 0 }]);
+	await expect(makeBackup(settings)).rejects.toThrow();
+});
+
+test('a file with anything wrong in it is refused', async () => {
+	const good = await (await makeBackup(settings)).text();
+	const broken = {
+		'cut off in a photo': good.slice(0, 60_000),
+		'cut off between photos': good.slice(0, good.lastIndexOf(',\n')),
+		'without its last line': good.slice(0, good.lastIndexOf(']}')),
+		'an impossible date': good.replace('"date":"2026-12-01"', '"date":"2026-02-30"'),
+		'an unknown mood': good.replace('"mood":4', '"mood":6'),
+		'a bad time': good.replace('"sleep":[]', '"sleep":[{"start":"25:00","end":"07:00"}]'),
+		'an unknown theme': good.replace('"beans":"sky"', '"beans":"sea"'),
+		'a goal out of reach': good.replace('"period":"month"', '"period":"week"'),
+		'a photo without its id': good.replace('{"id":"p1","jpeg"', '{"jpeg"'),
+		'a photo that is no base64': good.replace('"jpeg":"', '"jpeg":"!'),
+		'a newer version': good.replace('"version":1', '"version":2'),
+		'another file': '{"app":"other"}'
+	};
+	for (const [what, text] of Object.entries(broken)) {
+		expect(text, what).not.toBe(good);
+		await expect(readBackup(new Blob([text])), what).rejects.toThrow(what === 'another file' ? "isn't a Moodtracker" : what === 'a newer version' ? 'newer version' : 'damaged');
+	}
+	expect((await readBackup(new Blob([good]))).entries.length).toBe(2);
+	const withPin = good.replace('"settings":{', '"settings":{"pin":"",');
+	expect(withPin).not.toBe(good);
+	expect((await readBackup(new Blob([withPin]))).settings).toEqual(settings);
+});
+
+test('a photo that gets ready during a restore does not bring the old day back', async () => {
+	const backup = await readBackup(await makeBackup(settings));
+	await saveEntry('2026-12-01', (e) => { e.note = 'old'; e.photos = []; });
+	const restoring = restore(backup, 'replace');
+	expect(await addPhoto('2026-12-01', jpeg(3), performance.now())).toContain("couldn't be saved");
+	await restoring;
+	expect(entries.get('2026-12-01')?.photos).toEqual(['p1']);
+	expect((await db.entries.get('2026-12-01'))?.note).toContain('line one');
+});
+
+test('a restore that fails halfway changes nothing', async () => {
+	const backup = await readBackup(await makeBackup(settings));
+	await deleteEntry('2026-12-01');
+	const before = await everything();
+	const put = vi.spyOn(db.goals, 'bulkPut').mockRejectedValueOnce(new Error('full'));
+	await expect(restore(backup, 'replace')).rejects.toThrow('full');
+	put.mockRestore();
+	expect(await everything()).toBe(before);
+	expect(entries.has('2026-12-01')).toBe(false);
+});

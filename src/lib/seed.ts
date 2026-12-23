@@ -23,8 +23,11 @@ const slug = (s: string) => s.toLowerCase().replaceAll(' ', '-');
 const special = (kind: Block['kind'], name: string) => ({ id: kind, name, kind, icons: [] });
 
 const blocks: Omit<Block, 'order'>[] = [
+	special('goals', 'Goals'),
 	special('scales', 'Highs & lows'),
 	special('sleep', 'Sleep'),
+	special('exercise', 'Exercise'),
+	special('steps', 'Steps'),
 	special('meds', 'Medications'),
 	...ICONS.map(([name, hidden, icons]) => ({
 		id: slug(name),

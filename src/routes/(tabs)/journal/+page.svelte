@@ -20,7 +20,7 @@
 	const texts = $derived.by(() => {
 		const meds = new Map(store.meds.map((med) => [med.id, med.name]));
 		return days.map((day) =>
-			[day.note, ...day.icons.map((id) => store.icons.get(id)?.label), ...Object.keys(day.meds ?? {}).map((id) => meds.get(id))].join('\n').toLowerCase()
+			[day.note, ...day.icons.map((id) => store.icons.get(id)?.label), ...Object.keys(day.meds ?? {}).map((id) => meds.get(id)), ...(day.exercise ?? []).map(({ name }) => name)].join('\n').toLowerCase()
 		);
 	});
 	const words = $derived(query.toLowerCase().split(/\s+/).filter(Boolean));

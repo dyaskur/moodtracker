@@ -2,15 +2,18 @@
 	import Glyph from '#lib/Glyph.svelte';
 	import { install, iPhone } from '#lib/install.svelte.ts';
 	import Sheet from '#lib/Sheet.svelte';
+	import { entries } from '#lib/store.svelte.ts';
 </script>
 
 <Sheet bind:open={install.explaining} title="Install the app">
 	{#if iPhone}
 		<ol>
+			{#if entries.size}<li><span><a href="/backup" onclick={() => (install.explaining = false)}>Make a backup</a> and save it to Files.</span></li>{/if}
 			<li><span>Tap <b>Share</b>. If you don't see it, tap <b>•••</b> first.</span><Glyph name="share" size={26} /></li>
 			<li><span>Choose <b>Add to Home Screen</b>.</span><Glyph name="add" size={26} /></li>
+			{#if entries.size}<li><span>Open the new app and tap <b>Restore a backup</b>.</span></li>{/if}
 		</ol>
-		<p class="hint">The app on your Home Screen starts empty. Days you logged here stay in this browser, which can delete them after a week without a visit.</p>
+		<p class="hint">The app on your Home Screen starts empty{#if entries.size}, so the backup brings your days along{/if}. This browser can delete what you log here after a week without a visit.</p>
 	{:else}
 		<ol>
 			<li><span>Open your browser's menu.</span><Glyph name="more" size={26} /></li>
@@ -26,5 +29,6 @@
 	li::before { content: counter(step); display: grid; flex: none; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--soft); color: var(--soft-text); font-size: 0.875rem; font-weight: 650; }
 	li :global(svg) { margin-left: auto; color: var(--accent-text); }
 	b { font-weight: 650; }
+	a { color: var(--accent-text); font-weight: 650; }
 	.hint { margin: 12px 0 0; text-align: start; text-wrap: wrap; }
 </style>

@@ -10,10 +10,18 @@ export const daysOf = (month: string) => {
 	const [y, m] = month.split('-').map(Number);
 	return Array.from({ length: new Date(y, m, 0).getDate() }, (_, i) => `${month}-${pad(i + 1)}`);
 };
+/** The seven days of the week a day is in. The week starts on Sunday (0) or Monday (1). */
+export const weekOf = (key: string, weekStart: 0 | 1) => {
+	const day = fromKey(key);
+	const first = day.getDate() - ((day.getDay() - weekStart + 7) % 7);
+	return Array.from({ length: 7 }, (_, i) => toKey(new Date(day.getFullYear(), day.getMonth(), first + i)));
+};
 export const dayCount = (n: number) => `${n} ${n === 1 ? 'day' : 'days'}`;
 
 const format = (options: Intl.DateTimeFormatOptions) => (key: string) => fromKey(key).toLocaleDateString('en-US', options);
 export const longDate = format({ weekday: 'long', month: 'long', day: 'numeric' }); // Tuesday, December 22
 export const shortDate = format({ weekday: 'short', month: 'short', day: 'numeric' }); // Tue, Dec 22
+export const mediumDate = format({ month: 'short', day: 'numeric', year: 'numeric' }); // Dec 22, 2026
 export const monthName = format({ month: 'long', year: 'numeric' }); // December 2026
+export const clock = (time: string) => new Date(`2000-01-01T${time}`).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }); // '23:30' becomes 11:30 PM
 export const weekday = format({ weekday: 'short' }); // Tue

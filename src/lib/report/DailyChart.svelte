@@ -2,6 +2,7 @@
 	import { untrack } from 'svelte';
 	import { dayCount, daysOf, weekday } from '#lib/dates.ts';
 	import type { Entry, Scale } from '#lib/db.ts';
+	import { exerciseMinutes, stepCount } from '#lib/exercise.ts';
 	import { LEVELS, SCALES } from '#lib/levels.ts';
 	import { settings } from '#lib/settings.svelte.ts';
 	import { average, duration, sleepMinutes, topIcons } from '#lib/stats.ts';
@@ -16,6 +17,8 @@
 	const poles = $derived((['elevated', 'depressed'] as const).filter((scale) => scales.includes(scale)));
 	const others = $derived((['irritable', 'anxious'] as const).filter((scale) => scales.includes(scale)));
 	const nights = $derived(days.flatMap((day) => (day.sleep ? { n: nth(day), minutes: sleepMinutes(day.sleep) } : [])));
+	const moves = $derived(days.flatMap((day) => (day.exercise ? { n: nth(day), value: exerciseMinutes(day.exercise) } : [])));
+	const walks = $derived(days.flatMap((day) => (day.steps === undefined ? [] : { n: nth(day), value: day.steps })));
 	const meds = $derived(
 		store.meds.flatMap(({ id, name }) => {
 			const logged = days.flatMap((day) => (day.meds?.[id] ? { n: nth(day), ...day.meds[id] } : []));
@@ -41,6 +44,9 @@
 		if (levels.length && !Object.values(day.scales).some(Boolean)) parts.push('Steady day'); // also looks at scales that are off in Settings
 
 		if (day.sleep) parts.push(day.sleep.length ? `${duration(sleepMinutes(day.sleep))} sleep` : 'No sleep');
+
+		for (const { name, minutes } of day.exercise ?? []) parts.push(`${name} ${duration(minutes)}`);
+		if (day.steps !== undefined) parts.push(stepCount(day.steps));
 
 		const doses = store.meds.flatMap(({ id, name }) => (day.meds?.[id] ? { name, ...day.meds[id] } : []));
 		const planned = doses.filter(({ of }) => of);
@@ -79,9 +85,19 @@
 	<div class="label"><span>{#if scale}<i class="dot" style:background="var(--{scale}-2)"></i>{/if}{text}</span><span>{note}</span></div>
 {/snippet}
 
+{#snippet bars(list: typeof moves, full: number, colour: string)}
+	{const most = $derived(Math.max(full, ...list.map(({ value }) => value)))}
+	<svg {width} height="28" aria-hidden="true">
+		{#each list as { n, value } (n)}
+			{const height = $derived(Math.max(2, (value / most) * 27))}
+			<rect x={x(n) - bar / 2} y={28 - height} width={bar} {height} rx={Math.min(3, height / 2)} fill={colour} />
+		{/each}
+	</svg>
+{/snippet}
+
 <section class="card">
 	<div class="title"><h2>Daily chart</h2></div>
-	{#if scales.length || nights.length || meds.length || symptoms.length}
+	{#if scales.length || nights.length || moves.length || walks.length || meds.length || symptoms.length}
 		<div class="hint readout">
 			{#each dates as date, i (date)}<p class={{ chosen: i + 1 === chosen }}><b>{weekday(date)} {i + 1}</b> {texts[i]}</p>{/each}
 		</div>
@@ -134,14 +150,23 @@
 					</svg>
 				{/if}
 
+				{#if moves.length}
+					{@render label('Exercise', `${duration(moves.reduce((sum, { value }) => sum + value, 0))} in ${dayCount(moves.length)}`)}
+					{@render bars(moves, 60, 'var(--exercise)')}
+				{/if}
+				{#if walks.length}
+					{@render label('Steps', `avg ${Math.round(average(walks.map(({ value }) => value))).toLocaleString('en-US')}`)}
+					{@render bars(walks, 10000, 'var(--steps)')}
+				{/if}
+
 				{#each meds as med (med.id)}
 					{@render label(med.label, med.note)}
 					<svg {width} height="14" aria-hidden="true">
 						{#each med.logged as { n, taken, of } (n)}
-							{#if taken >= of}<circle cx={x(n)} cy="7" r="3.7" fill="var(--mood-3)" />
+							{#if taken >= of}<circle cx={x(n)} cy="7" r="3.7" fill="var(--accent)" />
 							{:else}
 								<circle class="ring" cx={x(n)} cy="7" r="3.1" />
-								{#if taken}<path d="M{x(n)} 3.9a3.1 3.1 0 0 0 0 6.2z" fill="var(--mood-3)" />{/if}
+								{#if taken}<path d="M{x(n)} 3.9a3.1 3.1 0 0 0 0 6.2z" fill="var(--accent)" />{/if}
 							{/if}
 						{/each}
 					</svg>
@@ -158,7 +183,7 @@
 				{/each}
 			{/if}
 		</div>
-		{#if symptoms.length > 5}<button class="text" onclick={() => (all = !all)}>{all ? 'Show fewer' : `Show all ${symptoms.length}`}</button>{/if}
+		{#if symptoms.length > 5}<button class="text no-print" onclick={() => (all = !all)}>{all ? 'Show fewer' : `Show all ${symptoms.length}`}</button>{/if}
 	{:else}
 		<p class="hint">Log highs & lows, sleep or medications to see them side by side.</p>
 	{/if}
@@ -169,6 +194,8 @@
 	.readout { display: grid; }
 	.readout p { grid-area: 1 / 1; margin: 0; overflow-wrap: anywhere; visibility: hidden; }
 	.readout .chosen { visibility: visible; }
+
+	@media print { .readout, .guide { display: none; } } /* both are about one day */
 
 	.rows { position: relative; margin-top: 8px; touch-action: pan-y pinch-zoom; user-select: none; -webkit-user-select: none; }
 	.rows:has(:focus-visible) { outline: 2.5px solid var(--accent-text); outline-offset: 4px; border-radius: 4px; }

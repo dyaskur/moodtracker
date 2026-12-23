@@ -15,7 +15,7 @@
 <section class="card">
 	<div class="title">
 		<h2>Frequently Recorded</h2>
-		{#if icons.length > 3}<button onclick={() => (open = true)}>More <Glyph name="right" size={16} /></button>{/if}
+		{#if icons.length > 3}<button class="no-print" onclick={() => (open = true)}>More <Glyph name="right" size={16} /></button>{/if}
 	</div>
 	{#if icons.length}
 		<Boxes list={icons.slice(0, 3)} children={times} />

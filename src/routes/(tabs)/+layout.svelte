@@ -12,8 +12,9 @@
 </script>
 
 <main inert={logging}>{@render children()}</main>
-<TabBar bind:open={logging} />
+<div class="no-print"><TabBar bind:open={logging} /></div>
 
 <style>
 	main { padding: env(safe-area-inset-top) 16px calc(112px + env(safe-area-inset-bottom)); }
+	@media print { main { padding: 0; } }
 </style>

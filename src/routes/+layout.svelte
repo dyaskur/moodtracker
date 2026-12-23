@@ -4,10 +4,20 @@
 	import { page } from '$app/state';
 	import '../app.css';
 	import InstallSheet from '#lib/InstallSheet.svelte';
+	import Lock from '#lib/Lock.svelte';
+	import { checkLock } from '#lib/lock.svelte.ts';
+	import Restoring from '#lib/Restoring.svelte';
 	import { settings } from '#lib/settings.svelte.ts';
 	import { entries, load, refreshToday, store } from '#lib/store.svelte.ts';
 	import type { LayoutProps } from './$types';
 	let { children }: LayoutProps = $props();
+
+	/** At the start, every minute, and when the app goes to the background or comes back. */
+	function look() {
+		refreshToday();
+		checkLock();
+	}
+	look();
 
 	/** A new person first sees /welcome, and nobody else does: its button would hide symptoms they have chosen. */
 	async function start() {
@@ -24,22 +34,25 @@
 	const dark = new MediaQuery('prefers-color-scheme: dark');
 	$effect(() => {
 		document.documentElement.dataset.theme = settings.theme;
+		document.documentElement.dataset.beans = settings.beans;
 		void dark.current; // the page changes its colour by itself, and the phone's status bar has to follow
 		document.querySelector<HTMLMetaElement>('[name=theme-color]')!.content = getComputedStyle(document.body).backgroundColor;
 	});
 	$effect(() => {
-		const timer = setInterval(refreshToday, 60_000); // the app can stay open past midnight
+		const timer = setInterval(look, 60_000); // the app can stay open past midnight
 		return () => clearInterval(timer);
 	});
 </script>
 
-<svelte:document onvisibilitychange={refreshToday} />
+<svelte:document onvisibilitychange={look} />
 
 {#if store.saveFailed}<p class="banner" role="alert">Your last change wasn't saved. Free some space on this device, then try again.</p>{/if}
 
 {#await start() then}
 	{@render children()}
 	<InstallSheet />
+	<Lock />
+	<Restoring />
 {:catch}
 	<p class="banner" role="alert">Your journal can't be opened. If this is a private window, open the app in a normal one.</p>
 {/await}

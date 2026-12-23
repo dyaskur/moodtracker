@@ -1,6 +1,7 @@
 import { SvelteMap } from 'svelte/reactivity';
 import { toKey } from './dates.ts';
-import { db, type Block, type Entry, type Med } from './db.ts';
+import { db, type Block, type Entry, type Goal, type Med } from './db.ts';
+import { seedBlocks } from './seed.ts';
 
 /** Every logged day, by date. Screens read this; only the functions below change it. */
 export const entries = new SvelteMap<string, Entry>();
@@ -8,28 +9,43 @@ export const entries = new SvelteMap<string, Entry>();
 let blocks = $state.raw<Block[]>([]);
 const icons = $derived(new Map(blocks.flatMap((block) => block.icons).map((icon) => [icon.id, icon]))); // hidden ones too: past days use them
 let meds = $state.raw<Med[]>([]);
+let goals = $state.raw<Goal[]>([]);
+const liveGoals = $derived(goals.filter(({ id }) => icons.has(id))); // a deleted icon takes its goal along
 let today = $state(toKey(new Date()));
+let restoring = $state(false);
 const failed = new SvelteMap<string, () => Promise<unknown>>(); // writes that never reached the disk, by what they save
 
 export const store = {
 	get blocks() { return blocks; },
 	get icons() { return icons; },
 	get meds() { return meds; },
+	get goals() { return liveGoals; },
 	get today() { return today; },
+	get restoring() { return restoring; }, // here or in another window. Restoring.svelte covers the app, because a tap would save an old copy over the restored day
 	get saveFailed() { return failed.size > 0; }
 };
 
+/** Adds the special blocks that came with a later version, each after its neighbour in seed.ts. They reach the disk with the next change of the blocks. */
+export function withNew(saved: Block[]) {
+	const list = [...saved];
+	for (const [i, block] of seedBlocks.entries())
+		if (block.kind !== 'icons' && !list.some(({ id }) => id === block.id)) list.splice(list.findIndex(({ id }) => id === seedBlocks[i - 1]?.id) + 1, 0, block);
+	return list;
+}
+
 /** Call once, from the root layout, and wait for it before showing any page. */
 export async function load() {
-	const [e, b, m] = await Promise.all([
+	const [e, b, m, g] = await Promise.all([
 		db.entries.toArray(),
 		db.blocks.orderBy('order').toArray(),
-		db.meds.orderBy('order').toArray()
+		db.meds.orderBy('order').toArray(),
+		db.goals.orderBy('order').toArray()
 	]);
 	entries.clear();
 	for (const entry of e) entries.set(entry.date, entry);
-	blocks = b;
+	blocks = withNew(b);
 	meds = m;
+	goals = g;
 }
 
 /** Call when the app comes back to the front, and every minute: a phone left open overnight must move to the new day. */
@@ -38,7 +54,12 @@ export const refreshToday = () => { today = toKey(new Date()); };
 // Two windows on one device: when another window saves, read everything again, or the next tap here would save an old copy
 // of the day over it. Changes that couldn't be saved exist only in this window's memory, so then it stays as it is.
 const otherWindows = new BroadcastChannel('moodtracker');
-otherWindows.onmessage = () => { if (!failed.size) load(); };
+otherWindows.onmessage = async ({ data }) => {
+	if (failed.size) return;
+	if (data !== 'restoring') return load();
+	restoring = true;
+	await load().finally(() => { restoring = false; }); // the database lets it read only after the restore, also when that fails or its window is closed
+};
 
 async function attempt(what: string, save: () => Promise<unknown>) {
 	try {
@@ -60,14 +81,30 @@ async function write(what: string, save: () => Promise<unknown>) {
 	return saved;
 }
 
+/** For a restore, which can touch every table: either all of it is saved or nothing is, and then this throws. */
+export async function changeEverything(change: () => Promise<void>) {
+	restoring = true;
+	try {
+		for (const [what, save] of [...failed]) if (!(await attempt(what, save))) throw new Error('An earlier change is not on the disk yet, and reading the disk again would lose it.');
+		await db.transaction('rw', db.tables, () => {
+			otherWindows.postMessage('restoring'); // from in here, so that what they read next waits for this transaction
+			return change();
+		});
+		await load();
+	} finally {
+		restoring = false;
+	}
+}
+
 const blank = (date: string): Entry => ({ date, scales: {}, icons: [], note: '', photos: [], updatedAt: 0 });
 
 const isBlank = (e: Entry) =>
-	!e.mood && !e.sleep && !e.meds && !e.note.trim() && !e.icons.length && !e.photos.length && !Object.keys(e.scales).length;
+	!e.mood && !e.sleep && !e.meds && !e.exercise && e.steps === undefined && !e.note.trim() && !e.icons.length && !e.photos.length && !Object.keys(e.scales).length;
 
 /** The only way to change a day. Memory changes at once, so the screen is instant and fast taps add up; the database write follows.
  * A photo that comes or goes with the change is written or deleted in the same transaction. */
 export function saveEntry(date: string, change: (entry: Entry) => void, photo?: { id: string; save: () => Promise<unknown> }) {
+	if (restoring) return Promise.resolve(false); // a photo that was still being made smaller would save an old copy over the restored day
 	const entry = structuredClone(entries.get(date) ?? blank(date));
 	change(entry);
 	entry.updatedAt = Date.now();
@@ -80,6 +117,10 @@ export function saveEntry(date: string, change: (entry: Entry) => void, photo?: 
 	if (!photo) return write(date, save);
 	return write(photo.id, () => db.transaction('rw', db.entries, db.photos, () => Promise.all([save(), photo.save()])));
 }
+
+export const toggleIcon = (date: string, id: string) => saveEntry(date, (e) => {
+	e.icons = e.icons.includes(id) ? e.icons.filter((i) => i !== id) : [...e.icons, id];
+});
 
 /** When a day was last deleted. A photo picked before that must not bring the day back. */
 export const deletedAt = new Map<string, number>();
@@ -103,4 +144,9 @@ export function saveBlocks(next: Block[]) {
 export function saveMeds(next: Med[]) {
 	meds = next.map((med, order) => ({ ...med, order }));
 	return write('meds', () => db.transaction('rw', db.meds, () => db.meds.clear().then(() => db.meds.bulkAdd(meds))));
+}
+
+export function saveGoals(next: Goal[]) {
+	goals = next.map((goal, order) => ({ ...goal, order }));
+	return write('goals', () => db.transaction('rw', db.goals, () => db.goals.clear().then(() => db.goals.bulkAdd(goals))));
 }

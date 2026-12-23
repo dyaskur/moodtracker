@@ -8,7 +8,7 @@ After this task the app installs like a native one and is ready for daily use. T
 - iPhones have no such event. The same row opens a sheet with two steps: tap Share, then "Add to Home Screen".
 - Hide the row when the app already runs from the Home Screen: `matchMedia('(display-mode: standalone)').matches`.
 - After the third logged day, show the same offer as a small card on the calendar, with a × to dismiss it for good. Show it only if the browser is known to be able to install.
-- On an iPhone, show that card from the start, on the welcome screen too. A Home Screen app there [gets the cookies of the browser and no other data](https://webkit.org/blog/14787/webkit-features-in-safari-17-2/), so days logged before installing don't move along. Until there is an export (task 20), installing first is the only way to keep them together.
+- On an iPhone, show that card from the start, on the welcome screen too. A Home Screen app there [gets the cookies of the browser and no other data](https://webkit.org/blog/14787/webkit-features-in-safari-17-2/), so days logged before installing only move along with a [backup file](20-export-import.md). Once there are days, the card and the sheet say so.
 - From the first saved day on, call `navigator.storage.persist()` at every start. Chrome decides by itself and may say yes later, for example once the app is installed.
 - Add `"shortcuts": [{ "name": "Log today", "url": "/?log" }]` to the manifest. On Android, a long press on the app icon then leads straight to the question.
 
