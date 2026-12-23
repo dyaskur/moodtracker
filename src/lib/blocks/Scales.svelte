@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import Fold from '#lib/blocks/Fold.svelte';
 	import type { Block, Level as Step, Scale } from '#lib/db.ts';
 	import Level from '#lib/Level.svelte';
@@ -9,7 +10,8 @@
 
 	const levels = $derived(entries.get(date)?.scales ?? {});
 	// A scale that was switched off later still shows on days that use it, like a hidden icon.
-	const scales = $derived((Object.keys(SCALES) as Scale[]).filter((scale) => settings.scales.includes(scale) || levels[scale] !== undefined));
+	const before = untrack(() => levels); // it stays after that, or the next row moves under the finger of a double tap
+	const scales = $derived((Object.keys(SCALES) as Scale[]).filter((scale) => settings.scales.includes(scale) || before[scale] !== undefined || levels[scale] !== undefined));
 	let last = $state<Scale>(); // the row tapped last; the line under the grid explains its level
 	const lastLevel = $derived(last && levels[last]);
 
