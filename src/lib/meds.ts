@@ -1,7 +1,8 @@
 import type { Entry, Med } from './db.ts';
 import { saveEntry, store } from './store.svelte.ts';
 
-export const currentOn = (med: Med, date: string) => (!med.from || med.from <= date) && (!med.until || date < med.until);
+export const currentOn = (med: Med, date: string) =>
+	(!med.from || med.from <= date) && (!med.until || date < med.until) && !med.pauses?.some((pause) => pause.from <= date && date < pause.until);
 
 /** '300 mg · 3 a day'. The dose is free text and may be empty. */
 export const plan = (dose: string, perDay: number) => (dose ? `${dose} · ` : '') + (perDay ? `${perDay} a day` : 'as needed');

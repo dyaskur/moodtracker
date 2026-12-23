@@ -24,6 +24,8 @@ test('start and stop dates decide which days ask for it', async () => {
 	expect(['2026-12-09', '2026-12-10'].map((d) => currentOn(lamotrigine, d))).toEqual([false, true]);
 	const stopped = { ...lithium, until: '2026-12-22' };
 	expect(['2026-12-21', '2026-12-22'].map((d) => currentOn(stopped, d))).toEqual([true, false]);
+	const startedAgain = { ...lithium, pauses: [{ from: '2026-12-10', until: '2026-12-12' }, { from: '2026-12-22', until: '2026-12-23' }] };
+	expect(['09', '10', '11', '12', '21', '22', '23'].filter((d) => !currentOn(startedAgain, `2026-12-${d}`))).toEqual(['10', '11', '22']);
 });
 
 test('a dose taken as needed and taken back leaves nothing behind', async () => {

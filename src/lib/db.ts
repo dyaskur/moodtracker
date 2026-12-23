@@ -42,6 +42,7 @@ export interface Med {
 	perDay: number; // 1 to 4; 0 = as needed
 	from?: string; // first day; missing = since before the app
 	until?: string; // first day without it
+	pauses?: { from: string; until: string }[]; // times it was stopped and started again
 	order: number;
 }
 

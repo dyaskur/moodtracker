@@ -11,7 +11,7 @@ After this task the person keeps a medication list and ticks off each dose with 
 - The add and edit sheet has a name, a dose as free text, how often (as needed, or 1 to 4 a day), and an optional start date.
 - Below the current ones, a "Stopped" group lists the rest with a "Start again" button.
 - Editing a dose changes it from now on. Say so in the sheet: "Days you already logged keep the old dose."
-- "Stop" sets `until` to today. "Delete" appears only for a medication no day has ever used.
+- "Stop" sets `until` to today. "Start again" moves that time to `pauses`, so the days in between never count as missed. "Delete" appears only for a medication no day has ever used.
 - Never calculate with the dose text. "1,5 mg" and "half a tablet" would turn into wrong numbers, so show "300 mg ×3".
 
 ## The entry block
@@ -34,7 +34,8 @@ The first tap on a day also writes down the other scheduled medications with 0 t
 import type { Entry, Med } from './db.ts';
 import { saveEntry, store } from './store.svelte.ts';
 
-export const currentOn = (med: Med, date: string) => (!med.from || med.from <= date) && (!med.until || date < med.until);
+export const currentOn = (med: Med, date: string) =>
+	(!med.from || med.from <= date) && (!med.until || date < med.until) && !med.pauses?.some((pause) => pause.from <= date && date < pause.until);
 
 /** '300 mg · 3 a day'. The dose is free text and may be empty. */
 export const plan = (dose: string, perDay: number) => (dose ? `${dose} · ` : '') + (perDay ? `${perDay} a day` : 'as needed');
@@ -95,6 +96,8 @@ test('start and stop dates decide which days ask for it', async () => {
 	expect(['2026-12-09', '2026-12-10'].map((d) => currentOn(lamotrigine, d))).toEqual([false, true]);
 	const stopped = { ...lithium, until: '2026-12-22' };
 	expect(['2026-12-21', '2026-12-22'].map((d) => currentOn(stopped, d))).toEqual([true, false]);
+	const startedAgain = { ...lithium, pauses: [{ from: '2026-12-10', until: '2026-12-12' }, { from: '2026-12-22', until: '2026-12-23' }] };
+	expect(['09', '10', '11', '12', '21', '22', '23'].filter((d) => !currentOn(startedAgain, `2026-12-${d}`))).toEqual(['10', '11', '22']);
 });
 
 test('a dose taken as needed and taken back leaves nothing behind', async () => {

@@ -36,6 +36,7 @@
 		change(draft.id, { until: store.today });
 		open = false;
 	}
+	const startAgain = (med: Med) => change(med.id, { until: undefined, pauses: [...(med.pauses ?? []), { from: med.until!, until: store.today }] });
 	function remove() {
 		saveMeds(store.meds.filter((m) => m.id !== draft.id));
 		open = false;
@@ -65,7 +66,7 @@
 		<h2>Stopped</h2>
 		<section class="card">
 			{#each stopped as med (med.id)}
-				<div class="med">{@render about(med)}<button class="text" onclick={() => change(med.id, { until: undefined })}>Start again</button></div>
+				<div class="med">{@render about(med)}<button class="text" onclick={() => startAgain(med)}>Start again</button></div>
 			{/each}
 		</section>
 	{/if}
