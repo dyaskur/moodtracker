@@ -104,6 +104,7 @@ const isBlank = (e: Entry) =>
 /** The only way to change a day. Memory changes at once, so the screen is instant and fast taps add up; the database write follows.
  * A photo that comes or goes with the change is written or deleted in the same transaction. */
 export function saveEntry(date: string, change: (entry: Entry) => void, photo?: { id: string; save: () => Promise<unknown> }) {
+	if (restoring) return Promise.resolve(false); // a photo that was still being made smaller would save an old copy over the restored day
 	const entry = structuredClone(entries.get(date) ?? blank(date));
 	change(entry);
 	entry.updatedAt = Date.now();

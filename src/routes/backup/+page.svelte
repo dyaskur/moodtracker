@@ -40,7 +40,7 @@
 	<section class="card">
 		<div class="title"><h2>Back up</h2></div>
 		<p>Your days, photos, blocks, medications and goals in one file. Keep it somewhere safe: anyone who has it can read it.</p>
-		<button class="primary" disabled={!entries.size} onclick={() => make('backup')}>Make a backup</button>
+		<button class="primary" onclick={() => make('backup')}>Make a backup</button>
 		<small>{settings.backedUp ? `Last backup: ${mediumDate(settings.backedUp)}` : 'No backup yet'}</small>
 	</section>
 

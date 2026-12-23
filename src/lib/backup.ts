@@ -69,6 +69,7 @@ const time: Check = (v) => typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.
 const image: Check = (v) => typeof v === 'string' && /^[a-z0-9-]+$/.test(v);
 const yesNo = maybe(oneOf([true, false]));
 const scale = oneOf(Object.keys(SCALES));
+const photo = shape({ id: text, jpeg: text });
 
 const valid = shape({
 	saved: date,
@@ -128,8 +129,9 @@ export async function readBackup(file: Blob): Promise<Backup> {
 			for await (const line of lines) {
 				if (line === ']}') complete = true;
 				else if (line) {
-					const { id, jpeg } = JSON.parse(line.replace(/,$/, ''));
-					photos.set(id, fromBase64(jpeg));
+					const saved = JSON.parse(line.replace(/,$/, ''));
+					if (!photo(saved)) throw new Error('not a photo');
+					photos.set(saved.id, fromBase64(saved.jpeg));
 				}
 			}
 			complete &&= valid(head);
@@ -139,7 +141,8 @@ export async function readBackup(file: Blob): Promise<Backup> {
 	}
 	if (head.version > VERSION) throw new Error('This backup comes from a newer version of the app. Close the app, open it again, then try once more.');
 	if (!complete) throw new Error('This backup is damaged or incomplete. Nothing was changed.');
-	return { ...head, photos };
+	const { theme, beans, weekStart, conditions, scales } = head.settings; // nothing else, or a file could take the PIN off
+	return { ...head, settings: { theme, beans, weekStart, conditions, scales }, photos };
 }
 
 /** Everything in `mine`, and what only `theirs` has. */

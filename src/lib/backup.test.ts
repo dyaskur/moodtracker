@@ -2,6 +2,7 @@ import 'fake-indexeddb/auto';
 import { beforeEach, expect, test, vi } from 'vitest';
 import { makeBackup, readBackup, restore, type SavedSettings } from './backup.ts';
 import { db, type Entry, type Med } from './db.ts';
+import { addPhoto } from './photos.ts';
 import { deleteEntry, entries, load, saveBlocks, saveEntry, saveGoals, saveMeds, store } from './store.svelte.ts';
 
 const settings: SavedSettings = { theme: 'dark', beans: 'sky', weekStart: 1, conditions: ['PTSD'], scales: ['anxious'] };
@@ -123,6 +124,7 @@ test('a file with anything wrong in it is refused', async () => {
 		'a bad time': good.replace('"sleep":[]', '"sleep":[{"start":"25:00","end":"07:00"}]'),
 		'an unknown theme': good.replace('"beans":"sky"', '"beans":"sea"'),
 		'a goal out of reach': good.replace('"period":"month"', '"period":"week"'),
+		'a photo without its id': good.replace('{"id":"p1","jpeg"', '{"jpeg"'),
 		'a photo that is no base64': good.replace('"jpeg":"', '"jpeg":"!'),
 		'a newer version': good.replace('"version":1', '"version":2'),
 		'another file': '{"app":"other"}'
@@ -132,6 +134,19 @@ test('a file with anything wrong in it is refused', async () => {
 		await expect(readBackup(new Blob([text])), what).rejects.toThrow(what === 'another file' ? "isn't a Moodtracker" : what === 'a newer version' ? 'newer version' : 'damaged');
 	}
 	expect((await readBackup(new Blob([good]))).entries.length).toBe(2);
+	const withPin = good.replace('"settings":{', '"settings":{"pin":"",');
+	expect(withPin).not.toBe(good);
+	expect((await readBackup(new Blob([withPin]))).settings).toEqual(settings);
+});
+
+test('a photo that gets ready during a restore does not bring the old day back', async () => {
+	const backup = await readBackup(await makeBackup(settings));
+	await saveEntry('2026-12-01', (e) => { e.note = 'old'; e.photos = []; });
+	const restoring = restore(backup, 'replace');
+	expect(await addPhoto('2026-12-01', jpeg(3), performance.now())).toContain("couldn't be saved");
+	await restoring;
+	expect(entries.get('2026-12-01')?.photos).toEqual(['p1']);
+	expect((await db.entries.get('2026-12-01'))?.note).toContain('line one');
 });
 
 test('a restore that fails halfway changes nothing', async () => {
