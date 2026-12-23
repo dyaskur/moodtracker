@@ -115,7 +115,7 @@
 
 <Sheet bind:open={tracking} title={t('What I track')}>
 	<Conditions picked={settings.conditions} ontoggle={track} />
-	<p class="note">{t('Adding one shows its symptoms on each day. Removing one hides none of them, but with nothing picked they wait under "Log more".')}</p>
+	<p class="note">{t('Adding one shows its symptoms, and removing one hides none. While any is picked, Symptoms is on every day, unless you changed that in "Customize blocks".')}</p>
 </Sheet>
 
 <style>

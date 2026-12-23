@@ -88,7 +88,7 @@ The offline tests now start on this screen, so let them tap "Start" before they 
 | --- | --- |
 | Customize blocks | Opens `/customize` |
 | Medications | Opens `/medications`, with the number of current ones |
-| What I track | Opens the five conditions. Adding one calls `alsoTrack`, which also brings back a hidden Symptoms block. Removing one hides no symptom, but without any the block waits under "Log more" |
+| What I track | Opens the five conditions. Adding one calls `alsoTrack`, which also brings back a hidden Symptoms block. Removing one hides no symptom, but without any the block waits under "Log more". "Always show on a day" in Customize wins over both |
 | Theme | System, Light or Dark |
 | Week starts on | Sunday or Monday |
 | Install the app | Added in task 18 |

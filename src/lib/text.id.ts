@@ -317,7 +317,7 @@ export const ID = {
 	'The app asks for your PIN when it opens, and after a minute in the background.': 'Aplikasi meminta PIN saat dibuka, dan setelah satu menit di latar belakang.',
 	'Change PIN': 'Ganti PIN',
 	'Turn off': 'Matikan',
-	'Adding one shows its symptoms on each day. Removing one hides none of them, but with nothing picked they wait under "Log more".': 'Kalau ditambah, gejalanya muncul di catatan tiap hari. Kalau dilepas, tidak ada gejala yang disembunyikan, tapi kalau tidak ada yang dipilih, gejala pindah ke "Catat lainnya".',
+	'Adding one shows its symptoms, and removing one hides none. While any is picked, Symptoms is on every day, unless you changed that in "Customize blocks".': 'Kalau ditambah, gejalanya ikut ditampilkan, dan kalau dilepas tidak ada yang disembunyikan. Selama ada yang dipilih, Gejala muncul di catatan tiap hari, kecuali kamu mengubahnya di "Atur blok".',
 	Conditions: 'Kondisi',
 	'Bipolar I': 'Bipolar I',
 	'Bipolar II': 'Bipolar II',
