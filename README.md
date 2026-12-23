@@ -55,11 +55,11 @@ You can preview the production build with `npm run preview`.
 
 ## Previews and releases
 
-The [CI workflow](.github/workflows/ci.yml) tests every pull request, puts it online at `https://pr-NUMBER.moodtracker-3zj.pages.dev`, and comments with screenshots of every screen next to the ones of `main`. A push to `main` is tested the same way and then goes live at https://moodtracker-3zj.pages.dev.
+The [CI workflow](.github/workflows/ci.yml) tests every pull request, puts it online at `https://pr-NUMBER.moodtracker-39h.pages.dev`, and comments with screenshots of every screen next to the ones of `main`. A push to `main` is tested the same way and then goes live at https://moodtracker-39h.pages.dev.
 
 It needs two repository secrets: `CLOUDFLARE_ACCOUNT_ID`, and `CLOUDFLARE_API_TOKEN` with the permission to edit Cloudflare Pages.
 
-To deploy from your own computer:
+To deploy from your own computer, log in with the Cloudflare account that has the site:
 
 ```sh
 npx wrangler login

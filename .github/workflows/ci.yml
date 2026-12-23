@@ -47,7 +47,7 @@ jobs:
           RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           sudo apt-get install -y fonts-roboto > /dev/null
-          node scripts/preview.mjs "${{ steps.site.outputs.url }}" https://moodtracker-shots.pages.dev
+          node scripts/preview.mjs "${{ steps.site.outputs.url }}" https://moodtracker-shots-1du.pages.dev
 
       # On main these become the pictures that the next pull requests are compared with.
       - name: Publish the screenshots
