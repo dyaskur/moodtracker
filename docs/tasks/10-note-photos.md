@@ -26,13 +26,13 @@ export async function addPhoto(date: string, file: Blob) {
 	const blob = await shrink(file).catch(() => undefined);
 	if (!blob) return false;
 	const id = crypto.randomUUID();
-	if (await write(db.photos.put({ id, blob }))) await saveEntry(date, (e) => { e.photos.push(id); });
+	if (await write(id, () => db.photos.put({ id, blob }))) await saveEntry(date, (e) => { e.photos.push(id); });
 	return true;
 }
 
 export async function removePhoto(date: string, id: string) {
 	await saveEntry(date, (e) => { e.photos = e.photos.filter((photo) => photo !== id); });
-	await write(db.photos.delete(id));
+	await write(id, () => db.photos.delete(id));
 }
 ```
 

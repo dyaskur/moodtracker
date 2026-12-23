@@ -126,7 +126,9 @@ self.addEventListener('install', (event) => {
 
 self.addEventListener('activate', (event) => {
 	event.waitUntil(
-		caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+		caches.keys()
+			.then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+			.then(() => self.clients.claim()) // or the very first visit stays online-only until it is reloaded
 	);
 });
 
@@ -188,7 +190,7 @@ test('opens without a network', async ({ page, context }) => {
 
 ## Done when
 
-- [ ] `npm run check` shows 0 errors and 0 warnings.
-- [ ] `npm run test:e2e` passes.
-- [ ] After `npm run build` and `npm run preview`, Chrome offers to install the app from the address bar.
-- [ ] With "Offline" ticked in DevTools, a reload still shows the page.
+- [x] `npm run check` shows 0 errors and 0 warnings.
+- [x] `npm run test:e2e` passes.
+- [x] After `npm run build` and `npm run preview`, Chrome offers to install the app from the address bar.
+- [x] With "Offline" ticked in DevTools, a reload still shows the page.

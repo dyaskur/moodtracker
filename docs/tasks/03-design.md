@@ -276,7 +276,7 @@ export const goBack = () => (window.navigation?.canGoBack ? history.back() : got
 
 ## Done when
 
-- [ ] Beans, tiles and sheet match the pictures in light and dark.
-- [ ] The sheet closes with Escape and with a tap outside it, and it can be opened again afterwards.
-- [ ] At 320 px wide, a row of five tiles fits, "hallucinations" included.
-- [ ] With "reduce motion" on, nothing moves.
+- [x] Beans, tiles and sheet match the pictures in light and dark.
+- [x] The sheet closes with Escape and with a tap outside it, and it can be opened again afterwards.
+- [x] At 320 px wide, a row of five tiles fits, "hallucinations" included.
+- [x] With "reduce motion" on, nothing moves.

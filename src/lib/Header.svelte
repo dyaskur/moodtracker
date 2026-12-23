@@ -1,0 +1,20 @@
+<script lang="ts">
+	import type { Snippet } from 'svelte';
+	import { goBack } from '#lib/back.ts';
+	import Glyph from '#lib/Glyph.svelte';
+	let { children, back = false, left, right }: { children: Snippet; back?: boolean; left?: Snippet; right?: Snippet } = $props();
+</script>
+
+<header>
+	<span>{#if back}<button aria-label="Back" onclick={goBack}><Glyph name="left" size={26} /></button>{:else}{@render left?.()}{/if}</span>
+	<h1>{@render children()}</h1>
+	<span class="right">{@render right?.()}</span>
+</header>
+
+<style>
+	header { display: grid; grid-template-columns: 56px 1fr 56px; align-items: center; min-height: 52px; }
+	h1 { margin: 0; font-size: 1.06rem; font-weight: 650; text-align: center; }
+	h1 :global(svg) { color: var(--muted); }
+	.right { justify-self: end; }
+	button { display: grid; place-items: center start; width: 44px; height: 44px; padding: 0; border: 0; background: none; }
+</style>
