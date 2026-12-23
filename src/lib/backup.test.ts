@@ -128,11 +128,12 @@ test('a file with anything wrong in it is refused', async () => {
 		'a photo without its id': good.replace('{"id":"p1","jpeg"', '{"jpeg"'),
 		'a photo that is no base64': good.replace('"jpeg":"', '"jpeg":"!'),
 		'a tag that is no text': good.replace('"tags":["work"]', '"tags":[1]'),
+		'the same tag twice': good.replace('"tags":["work"]', '"tags":["work","work"]'),
 		'sleep of no length': good.replace('{"minutes":450}', '{"minutes":0}'),
 		'sleep of a whole day, which has no bedtime': good.replace('{"minutes":450}', '{"minutes":1440}'),
 		'sleep that is hours and times at once': good.replace('{"minutes":450}', '{"minutes":450,"start":null}'),
 		'sleep with hours next to times': good.replace('{"minutes":450}', '{"minutes":450},{"start":"23:00","end":"07:00"}'),
-		'a newer version': good.replace('"version":2', '"version":3'),
+		'a newer version': good.replace('"version":3', '"version":4'),
 		'another file': '{"app":"other"}'
 	};
 	for (const [what, text] of Object.entries(broken)) {
@@ -140,7 +141,7 @@ test('a file with anything wrong in it is refused', async () => {
 		await expect(readBackup(new Blob([text])), what).rejects.toThrow(what === 'another file' ? "isn't a Moodtracker" : what === 'a newer version' ? 'newer version' : 'damaged');
 	}
 	expect((await readBackup(new Blob([good]))).entries.length).toBe(2);
-	expect((await readBackup(new Blob([good.replace('"version":2', '"version":1')]))).entries.length).toBe(2); // files from before stay good
+	for (const old of [1, 2]) expect((await readBackup(new Blob([good.replace('"version":3', `"version":${old}`)]))).entries.length).toBe(2); // files from before stay good
 	const withPin = good.replace('"settings":{', '"settings":{"pin":"",');
 	expect(withPin).not.toBe(good);
 	expect((await readBackup(new Blob([withPin]))).settings).toEqual(settings);

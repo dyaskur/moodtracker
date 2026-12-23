@@ -7,7 +7,7 @@ export interface Part {
 }
 
 const LINES: [Part['kind'], RegExp][] = [['heading', /^#{1,3}\s+(?=\S)/], ['quote', /^>\s*/], ['list', /^[-*]\s+(?=\S)/], ['numbers', /^\d{1,3}\.\s+(?=\S)/]];
-const MARKS = /\*\*(\S(?:[^*]*\S)?)\*\*|\*(\S(?:[^*]*\S)?)\*/g;
+const MARKS = /\*\*([^\s*](?:[^*]*[^\s*])?)\*\*|\*([^\s*](?:[^*]*[^\s*])?)\*/g;
 
 function read(line: string) {
 	const [kind, sign] = LINES.find(([, sign]) => sign.test(line)) ?? (['text', /^/] as const);
@@ -52,5 +52,5 @@ export const plain = (note: string) =>
 		return (kind === 'list' ? '• ' : kind === 'numbers' ? `${parseInt(line)}. ` : '') + text.replace(MARKS, '$1$2');
 	}).join('\n').trim();
 
-/** A lone sign, such as the > of a quote, is no word. */
-export const wordCount = (note: string) => note.match(/[^\s\p{P}\p{S}]\S*/gu)?.length ?? 0;
+/** A lone sign, such as the > of a quote or the 1. of a list, is no word. */
+export const wordCount = (note: string) => note.split('\n').map((line) => read(line).text).join('\n').match(/[^\s\p{P}\p{S}]\S*/gu)?.length ?? 0;

@@ -8,7 +8,7 @@ The person can save everything to a file, bring it back on another phone, and ha
 
 - `makeBackup` in `src/lib/backup.ts` puts the entries, blocks, medications, goals, settings and photos in one JSON file, `moodtracker-2026-12-22.json`. Photos are base64.
 - Every photo has a line of its own. The file is valid JSON, but the app writes and reads it line by line: browsers don't allow a text of more than about 500 MB, and with a photo a day that is reached within a few years.
-- `version` is 1. Raise it when an older app would read a new file wrongly. An app that finds a higher number asks for an update and changes nothing.
+- `version` is 3. Raise it when an older app would read a new file wrongly. An app that finds a higher number asks for an update and changes nothing.
 - The PIN stays out, and so do the things that belong to one device, such as the dismissed install card.
 - The file is ready before "Share or save" shows. See part 5 of [task 19](19-dailybean-extras.md) for why. Chrome on Android can't share a `.json`, so there it is a download.
 

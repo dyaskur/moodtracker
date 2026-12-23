@@ -15,7 +15,7 @@ test('a note is read as headings, quotes, lists and marks', () => {
 });
 
 test('signs that are no Markdown stay as they were typed', () => {
-	for (const text of ['3 * 4 * 5', '-5 degrees', '#work', '**', '2026. A good year', '<b>hi</b>']) {
+	for (const text of ['3 * 4 * 5', '** so **', '-5 degrees', '#work', '**', '2026. A good year', '<b>hi</b>']) {
 		expect(plain(text)).toBe(text);
 		expect(parts(text)).toEqual([{ kind: 'text', lines: [[{ text }]] }]);
 	}
@@ -23,5 +23,6 @@ test('signs that are no Markdown stay as they were typed', () => {
 
 test('words are counted without lone signs', () => {
 	expect(wordCount("> What's new, at 7:30?\n- well-known *thing* & more")).toBe(7);
+	expect(wordCount('Ran 5 km\n1. one\n2. two')).toBe(5); // the numbers of a list are signs too
 	expect(wordCount(' \n> ')).toBe(0);
 });

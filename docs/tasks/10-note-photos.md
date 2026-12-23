@@ -74,7 +74,7 @@ In the test, a 4000 × 3000 photo of 750 KB became 1600 × 1200 and 166 KB, and 
 ## Build
 
 1. `src/lib/blocks/Note.svelte` is one text area that saves on every `input` event. Give it `field-sizing: content` so it grows with the text, and a minimum of three lines for browsers without it. The placeholder is "Anything you want to remember?" Around it are:
-   - the date, with the levels of Elevated and Depressed and the hours of sleep
+   - the date, with the levels of Elevated (↑) and Depressed (↓) and the hours of sleep
    - "Need an idea?", with six questions. A tap puts the question below the text as `> question`, and it takes the place of one that has no answer yet
    - a switch between a sans and a serif font, and a preview of the Markdown
    - an optional title, and tags (`blocks/Tags.svelte`). Both are in the journal search, the day card, the spreadsheet and the backup

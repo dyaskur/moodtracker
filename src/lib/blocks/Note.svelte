@@ -10,7 +10,7 @@
 	import { settings } from '#lib/settings.svelte.ts';
 	import { duration, sleepMinutes } from '#lib/stats.ts';
 	import { entries, saveEntry, store } from '#lib/store.svelte.ts';
-	import { t, type Text } from '#lib/text.ts';
+	import { inEvery, t, type Text } from '#lib/text.ts';
 	let { block, date }: { block: Block; date: string } = $props();
 
 	const QUESTIONS: Text[] = [
@@ -26,7 +26,7 @@
 	const words = $derived(wordCount(note));
 	const poles = $derived(store.scales.flatMap(({ id, name, colour }) => {
 		const level = entry?.scales[id];
-		return (id === 'elevated' || id === 'depressed') && level !== undefined ? { id, colour, level, text: `${name} ${t(LEVELS[level]).toLowerCase()}` } : [];
+		return (id === 'elevated' || id === 'depressed') && level !== undefined ? { id, colour, level, arrow: id === 'elevated' ? '↑' : '↓', text: `${name} ${t(LEVELS[level]).toLowerCase()}` } : [];
 	}));
 	const slept = $derived(entry?.sleep && duration(sleepMinutes(entry.sleep)));
 
@@ -45,7 +45,7 @@
 	function ask(question: string) {
 		saveEntry(date, (e) => {
 			const lines = e.note.trimEnd().split('\n');
-			if (QUESTIONS.some((other) => `> ${t(other)}` === lines.at(-1))) lines.pop();
+			if (QUESTIONS.flatMap(inEvery).some((other) => `> ${other}` === lines.at(-1))) lines.pop();
 			const before = lines.join('\n').trimEnd();
 			e.note = `${before}${before && '\n\n'}> ${question}\n`;
 		});
@@ -67,7 +67,7 @@
 		<b>{shortDate(date)}</b>
 		{#if poles.length || slept}
 			<span role="img" aria-label={[...poles.map(({ text }) => text), ...(slept ? [`${t('Sleep')} ${slept}`] : [])].join(', ')}>
-				{#each poles as { id, colour, level } (id)}<span><i class="dot" style:background="var(--{colour}-2)"></i>{level}</span>{/each}
+				{#each poles as { id, colour, level, arrow } (id)}<span><i class="dot" style:background="var(--{colour}-2)"></i>{arrow} {level}</span>{/each}
 				{#if slept}<span>{slept}</span>{/if}
 			</span>
 		{/if}
