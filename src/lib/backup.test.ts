@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto';
 import { beforeEach, expect, test, vi } from 'vitest';
 import { makeBackup, readBackup, restore, type SavedSettings } from './backup.ts';
-import { db, type Entry } from './db.ts';
+import { db, type Entry, type Med } from './db.ts';
 import { deleteEntry, entries, load, saveBlocks, saveEntry, saveGoals, saveMeds, store } from './store.svelte.ts';
 
 const settings: SavedSettings = { theme: 'dark', beans: 'sky', weekStart: 1, conditions: ['PTSD'], scales: ['anxious'] };
@@ -68,10 +68,48 @@ test('merging keeps the newer version of each day, its photos, and icons from bo
 	expect(weather.name).toBe('Sky');
 	expect(weather.icons.filter(({ id }) => id === 'weather.sunny').length).toBe(1);
 	expect(store.blocks.at(-1)?.id).toBe('mine');
+	expect(store.blocks[0].id).toBe('goals');
 	expect(store.meds.map(({ id }) => id)).toEqual(['m2', 'm1']);
 	expect(store.goals.length).toBe(1);
 	const ids = store.blocks.flatMap((b) => b.icons.map(({ id }) => id));
 	expect(new Set(ids).size).toBe(ids.length);
+});
+
+test('merging blocks from before an update keeps the new ones in their place', async () => {
+	const backup = await readBackup(await makeBackup(settings));
+	await db.blocks.where('id').anyOf('goals', 'exercise', 'steps').delete();
+	await load();
+	const before = store.blocks.map(({ id }) => id);
+	await restore(backup, 'merge');
+	expect(store.blocks.map(({ id }) => id)).toEqual(before);
+});
+
+test('merging takes over that a medication was stopped or started again on the other device', async () => {
+	const lithium = { id: 'm1', name: 'Lithium', dose: '5 mg', perDay: 2, order: 0 };
+	const stopped = { ...lithium, until: '2026-12-10' };
+	const again = { ...lithium, pauses: [{ from: '2026-12-10', until: '2026-12-15' }] };
+	const merged = async (mine: Med, theirs: Med) => {
+		await saveMeds([theirs]);
+		const backup = await readBackup(await makeBackup(settings));
+		await saveMeds([{ ...mine, dose: '10 mg' }]);
+		await restore(backup, 'merge');
+		const { dose, until, pauses } = store.meds[0];
+		expect([store.meds.length, dose]).toEqual([1, '10 mg']);
+		return { until, pauses };
+	};
+	expect(await merged(lithium, stopped)).toEqual({ until: '2026-12-10', pauses: undefined });
+	expect(await merged(stopped, lithium)).toEqual({ until: '2026-12-10', pauses: undefined });
+	expect(await merged(again, stopped)).toEqual({ until: undefined, pauses: again.pauses }); // the file is the older one
+	expect(await merged(stopped, again)).toEqual({ until: undefined, pauses: again.pauses });
+	expect(await merged({ ...again, until: '2026-12-20' }, stopped)).toEqual({ until: '2026-12-20', pauses: again.pauses });
+	expect(await merged({ ...stopped, pauses: [{ from: '2026-12-10', until: '2026-12-10' }] }, { ...stopped, pauses: [{ from: '2026-12-10', until: '2026-12-10' }] })).toMatchObject({ until: '2026-12-10' }); // stopped twice on one day
+});
+
+test('a backup that could not be restored is never made', async () => {
+	await saveMeds([{ id: 'm1', name: 'Lithium', dose: '', perDay: 1, from: '0026-01-12', order: 0 }]); // saved before the field refused such a year
+	expect((await readBackup(await makeBackup(settings))).meds[0].from).toBe('0026-01-12');
+	await saveMeds([{ id: 'm1', name: 'Lithium', dose: '', perDay: 9, order: 0 }]);
+	await expect(makeBackup(settings)).rejects.toThrow();
 });
 
 test('a file with anything wrong in it is refused', async () => {

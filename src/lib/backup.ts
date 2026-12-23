@@ -4,7 +4,7 @@ import { MOST } from './goals.ts';
 import { SCALES } from './levels.ts';
 import { MAX_PHOTOS } from './photos.ts';
 import { PRESETS } from './presets.ts';
-import { changeEverything, entries, store } from './store.svelte.ts';
+import { changeEverything, entries, store, withNew } from './store.svelte.ts';
 import { THEMES, type Theme } from './themes.ts';
 
 const VERSION = 1; // raise it when an older app would read a new file wrongly
@@ -40,6 +40,7 @@ export async function makeBackup({ theme, beans, weekStart, conditions, scales }
 	const days = [...entries.values()];
 	const saved = toKey(new Date());
 	const head = { app: 'moodtracker', version: VERSION, saved, settings: { theme, beans, weekStart, conditions, scales }, entries: days, blocks: store.blocks, meds: store.meds, goals: store.goals };
+	if (!valid(head)) throw new Error('Restoring would refuse this backup.'); // better now than when the old phone is gone
 	const parts: BlobPart[] = [`${JSON.stringify(head).slice(0, -1)},"photos":[\n`];
 	let comma = '';
 	for (const id of days.flatMap((day) => day.photos)) {
@@ -63,6 +64,7 @@ const record = (key: Check, value: Check): Check => (v) => isObject(v) && Object
 const shape = (checks: Record<string, Check>): Check => (v) => isObject(v) && Object.entries(checks).every(([key, check]) => check(v[key]));
 
 const date: Check = (v) => typeof v === 'string' && /^\d{4}-\d\d-\d\d$/.test(v) && toKey(fromKey(v)) === v;
+const start: Check = (v) => typeof v === 'string' && /^\d{4,6}-\d\d-\d\d$/.test(v); // of a medication: it is typed in, and years such as 0026 were saved before the field refused them
 const time: Check = (v) => typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(v);
 const image: Check = (v) => typeof v === 'string' && /^[a-z0-9-]+$/.test(v);
 const yesNo = maybe(oneOf([true, false]));
@@ -98,7 +100,7 @@ const valid = shape({
 		collapsed: yesNo,
 		icons: list(shape({ id: text, label: text, image, hidden: yesNo }))
 	}), 1),
-	meds: list(shape({ id: text, name: text, dose: text, perDay: whole(0, 4), from: maybe(date), until: maybe(date), pauses: maybe(list(shape({ from: date, until: date }))) })),
+	meds: list(shape({ id: text, name: text, dose: text, perDay: whole(0, 4), from: maybe(start), until: maybe(date), pauses: maybe(list(shape({ from: date, until: date }))) })),
 	goals: list((goal) => ['week', 'month'].some((period) => shape({ id: text, times: whole(1, MOST[period as Goal['period']]), period: oneOf([period]) })(goal)))
 });
 
@@ -153,6 +155,17 @@ function bothBlocks(mine: Block[], theirs: Block[]) {
 	});
 }
 
+/** Medications keep the name and dose they have here. Stopping or starting one again on the other device counts here too. */
+function bothMeds(mine: Med[], theirs: Med[]) {
+	const stopped = (med: Med, other: Med) => (med.until === other.until || !other.pauses?.some(({ from }) => from === med.until) ? med.until : undefined); // a pause that begins on that day: it was started again
+	return both(mine, theirs).map((med) => {
+		const other = mine.includes(med) && theirs.find(({ id }) => id === med.id);
+		if (!other) return med;
+		const pauses = [...(med.pauses ?? []), ...(other.pauses ?? []).filter(({ from }) => !med.pauses?.some((pause) => pause.from === from))];
+		return { ...med, until: stopped(med, other) ?? stopped(other, med), pauses: pauses.length ? pauses : undefined };
+	});
+}
+
 /** Puts a checked backup on this device, in place of everything or next to it. When merging, the version of a day that was changed last wins. */
 export const restore = (backup: Backup, how: 'replace' | 'merge') => changeEverything(async () => {
 	let { entries: days, blocks, meds, goals } = backup;
@@ -160,8 +173,8 @@ export const restore = (backup: Backup, how: 'replace' | 'merge') => changeEvery
 		const newest = new Map((await db.entries.toArray()).map((day) => [day.date, day]));
 		for (const day of days) if (day.updatedAt > (newest.get(day.date)?.updatedAt ?? -1)) newest.set(day.date, day);
 		days = [...newest.values()];
-		blocks = bothBlocks(await db.blocks.orderBy('order').toArray(), blocks);
-		meds = both(await db.meds.orderBy('order').toArray(), meds);
+		blocks = bothBlocks(withNew(await db.blocks.orderBy('order').toArray()), blocks);
+		meds = bothMeds(await db.meds.orderBy('order').toArray(), meds);
 		goals = both(await db.goals.orderBy('order').toArray(), goals);
 	}
 	const here = new Set(await db.photos.toCollection().primaryKeys());

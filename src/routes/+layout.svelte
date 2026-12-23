@@ -6,6 +6,7 @@
 	import InstallSheet from '#lib/InstallSheet.svelte';
 	import Lock from '#lib/Lock.svelte';
 	import { checkLock } from '#lib/lock.svelte.ts';
+	import Restoring from '#lib/Restoring.svelte';
 	import { settings } from '#lib/settings.svelte.ts';
 	import { entries, load, refreshToday, store } from '#lib/store.svelte.ts';
 	import type { LayoutProps } from './$types';
@@ -51,6 +52,7 @@
 	{@render children()}
 	<InstallSheet />
 	<Lock />
+	<Restoring />
 {:catch}
 	<p class="banner" role="alert">Your journal can't be opened. If this is a private window, open the app in a normal one.</p>
 {/await}

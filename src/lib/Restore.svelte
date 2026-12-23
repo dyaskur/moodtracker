@@ -1,10 +1,11 @@
 <script lang="ts">
 	import { readBackup, restore, type Backup } from '#lib/backup.ts';
 	import { dayCount, mediumDate } from '#lib/dates.ts';
+	import { lock } from '#lib/lock.svelte.ts';
 	import { settings } from '#lib/settings.svelte.ts';
 	import Sheet from '#lib/Sheet.svelte';
 	/** The button that picks a backup file, and the question what to do with it. `fresh` is for a device without anything on it, where there is nothing to ask. */
-	let { fresh = false, onrestored }: { fresh?: boolean; onrestored: (backup: Backup) => void } = $props();
+	let { fresh = false, onrestored }: { fresh?: boolean; onrestored?: () => void } = $props();
 
 	let busy = $state(false);
 	let message = $state('');
@@ -35,7 +36,8 @@
 			await restore(chosen, how);
 			if (how === 'replace') Object.assign(settings, chosen.settings);
 			settings.welcomed = true;
-			onrestored(chosen);
+			message = how === 'merge' ? 'Done. The backup is merged with what was here.' : `Done. ${dayCount(chosen.entries.length)} restored.`;
+			onrestored?.();
 		} catch (error) {
 			console.error(error);
 			message = "This backup doesn't fit here. Nothing was changed. Free some space on this device, then try again.";
@@ -51,7 +53,8 @@
 </div>
 {#if message}<p class="hint" role="alert">{message}</p>{/if}
 
-<Sheet bind:open={() => !!backup, (open) => { if (!open && !busy) backup = undefined; }} title={replacing ? 'Replace everything?' : 'Restore this backup?'}>
+<!-- Picking a file can take long enough for the app to lock, and a sheet that opens then would lie above the lock. It waits for the PIN instead. -->
+<Sheet bind:open={() => !!backup && !lock.on, (open) => { if (!open && !busy && !lock.on) backup = undefined; }} title={replacing ? 'Replace everything?' : 'Restore this backup?'}>
 	{#if backup}
 		{#if replacing}
 			<p>Everything that is on this device now will be gone, and the backup takes its place.</p>

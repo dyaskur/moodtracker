@@ -14,7 +14,6 @@
 	let open = $state(false);
 	let file = $state.raw<File>(); // ready before its buttons show, because a browser only shares right after a tap
 	let failed = $state(false);
-	let restored = $state('');
 
 	async function make(kind: typeof what) {
 		what = kind;
@@ -48,8 +47,7 @@
 	<section class="card">
 		<div class="title"><h2>Restore</h2></div>
 		<p>Brings a backup from another phone, browser or web address to this one.</p>
-		<Restore onrestored={(backup) => { restored = `Done. ${dayCount(backup.entries.length)} restored.`; }} />
-		<small role="status">{restored}</small>
+		<Restore />
 	</section>
 
 	<section class="card">
@@ -77,6 +75,5 @@
 	section :global(label.soft) { margin-top: 0; }
 	button:disabled { opacity: 0.5; cursor: default; }
 	small { display: block; margin-top: 10px; color: var(--muted); font-size: 0.78rem; text-align: center; }
-	small:empty { display: none; }
 	span { color: var(--muted); font-size: 0.875rem; }
 </style>

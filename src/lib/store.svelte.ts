@@ -12,6 +12,7 @@ let meds = $state.raw<Med[]>([]);
 let goals = $state.raw<Goal[]>([]);
 const liveGoals = $derived(goals.filter(({ id }) => icons.has(id))); // a deleted icon takes its goal along
 let today = $state(toKey(new Date()));
+let restoring = $state(false);
 const failed = new SvelteMap<string, () => Promise<unknown>>(); // writes that never reached the disk, by what they save
 
 export const store = {
@@ -20,11 +21,12 @@ export const store = {
 	get meds() { return meds; },
 	get goals() { return liveGoals; },
 	get today() { return today; },
+	get restoring() { return restoring; }, // here or in another window. Restoring.svelte covers the app, because a tap would save an old copy over the restored day
 	get saveFailed() { return failed.size > 0; }
 };
 
 /** Adds the special blocks that came with a later version, each after its neighbour in seed.ts. They reach the disk with the next change of the blocks. */
-function withNew(saved: Block[]) {
+export function withNew(saved: Block[]) {
 	const list = [...saved];
 	for (const [i, block] of seedBlocks.entries())
 		if (block.kind !== 'icons' && !list.some(({ id }) => id === block.id)) list.splice(list.findIndex(({ id }) => id === seedBlocks[i - 1]?.id) + 1, 0, block);
@@ -52,7 +54,12 @@ export const refreshToday = () => { today = toKey(new Date()); };
 // Two windows on one device: when another window saves, read everything again, or the next tap here would save an old copy
 // of the day over it. Changes that couldn't be saved exist only in this window's memory, so then it stays as it is.
 const otherWindows = new BroadcastChannel('moodtracker');
-otherWindows.onmessage = () => { if (!failed.size) load(); };
+otherWindows.onmessage = async ({ data }) => {
+	if (failed.size) return;
+	if (data !== 'restoring') return load();
+	restoring = true;
+	await load().finally(() => { restoring = false; }); // the database lets it read only after the restore, also when that fails or its window is closed
+};
 
 async function attempt(what: string, save: () => Promise<unknown>) {
 	try {
@@ -76,10 +83,17 @@ async function write(what: string, save: () => Promise<unknown>) {
 
 /** For a restore, which can touch every table: either all of it is saved or nothing is, and then this throws. */
 export async function changeEverything(change: () => Promise<void>) {
-	for (const [what, save] of [...failed]) if (!(await attempt(what, save))) throw new Error('An earlier change is not on the disk yet, and reading the disk again would lose it.');
-	await db.transaction('rw', db.tables, change);
-	otherWindows.postMessage('saved');
-	await load();
+	restoring = true;
+	try {
+		for (const [what, save] of [...failed]) if (!(await attempt(what, save))) throw new Error('An earlier change is not on the disk yet, and reading the disk again would lose it.');
+		await db.transaction('rw', db.tables, () => {
+			otherWindows.postMessage('restoring'); // from in here, so that what they read next waits for this transaction
+			return change();
+		});
+		await load();
+	} finally {
+		restoring = false;
+	}
 }
 
 const blank = (date: string): Entry => ({ date, scales: {}, icons: [], note: '', photos: [], updatedAt: 0 });

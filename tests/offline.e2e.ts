@@ -102,6 +102,41 @@ test('a backup brings the days to a device that starts empty', async ({ page, br
 	await device.close();
 });
 
+test('a tap in another window does not undo a restore', async ({ page, context }) => {
+	await page.getByRole('button', { name: 'good', exact: true }).click();
+	await page.waitForTimeout(100); // a tap reaches the disk within about 10 ms
+	await page.goto('/backup');
+	await page.getByRole('button', { name: 'Make a backup' }).click();
+	const download = page.waitForEvent('download');
+	await page.getByRole('button', { name: 'Save to this device' }).click();
+	const file = await (await download).path();
+
+	const other = await context.newPage();
+	await other.goto('/entry');
+	await other.getByRole('button', { name: 'awful', exact: true }).click();
+	await page.getByLabel('Restore a backup').setInputFiles(file);
+	await page.getByRole('button', { name: 'Replace everything' }).click();
+	await page.waitForTimeout(600); // a double tap doesn't confirm
+	await other.evaluate(() => { // keeps the database busy for a second, as a large backup on a slow phone would
+		const open = indexedDB.open('moodtracker');
+		open.onsuccess = () => {
+			const days = open.result.transaction(open.result.objectStoreNames, 'readwrite').objectStore('entries');
+			const until = performance.now() + 1000;
+			const again = () => { if (performance.now() < until) days.count().onsuccess = again; };
+			again();
+		};
+		return new Promise((done) => { open.addEventListener('success', done); });
+	});
+	await page.getByRole('button', { name: 'Replace everything' }).click();
+	await expect(other.getByRole('dialog', { name: 'Restoring' })).toBeVisible();
+	await other.getByRole('button', { name: 'walk', includeHidden: true }).click(); // waits until nothing lies above it
+	await expect(other.getByRole('button', { name: 'good', exact: true })).toHaveAttribute('aria-pressed', 'true');
+	await other.waitForTimeout(100); // a tap reaches the disk within about 10 ms
+	await other.reload();
+	await expect(other.getByRole('button', { name: 'good', exact: true })).toHaveAttribute('aria-pressed', 'true');
+	await expect(other.getByRole('button', { name: 'walk' })).toHaveAttribute('aria-pressed', 'true');
+});
+
 test('the PIN is asked for after a restart, and Escape does not get around it', async ({ page }) => {
 	await page.goto('/settings');
 	await page.getByRole('button', { name: 'PIN lock' }).click();
