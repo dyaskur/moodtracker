@@ -83,7 +83,12 @@ button { cursor: pointer; touch-action: manipulation; }
 .soft { display: grid; place-items: center; width: 100%; min-height: 46px; margin-top: 12px; border: 0; border-radius: 12px; background: var(--soft); color: var(--soft-text); font-size: 0.94rem; font-weight: 600; text-decoration: none; }
 .quiet { width: 100%; min-height: 44px; margin-top: 12px; border: 0; background: none; color: var(--muted); font-size: 0.9rem; }
 .empty { margin: 36px 16px; color: var(--muted); font-size: 0.9rem; text-align: center; }
-.tiles { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px 6px; }
+.tiles { --columns: 5; display: grid; grid-template-columns: repeat(var(--columns), minmax(0, 1fr)); gap: 12px 6px; }
+/* Two views on one page, such as Monthly and Annual */
+.tabs { display: grid; grid-template-columns: 1fr 1fr; }
+.tabs button { position: relative; min-height: 44px; padding: 0; border: 0; background: none; color: var(--muted); font-size: 0.906rem; }
+.tabs [aria-pressed='true'] { color: var(--accent-text); font-weight: 650; }
+.tabs [aria-pressed='true']::after { content: ''; position: absolute; inset: auto 30% 2px; height: 2.5px; border-radius: 2px; background: var(--accent); }
 /* The parts of an entry block. Buttons are 44 px to tap, and the negative margin keeps the title row as low as its text. */
 .title { display: flex; align-items: center; min-height: 22px; }
 .title h2 { flex: 1; margin: 0; font-size: 0.97rem; font-weight: 650; }

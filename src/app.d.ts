@@ -1,13 +1,9 @@
-// See https://svelte.dev/docs/kit/types#app.d.ts
-// for information about these interfaces
-declare global {
-	namespace App {
-		// interface Error {}
-		// interface Locals {}
-		// interface PageData {}
-		// interface PageState {}
-		// interface Platform {}
+import type { DndEvent } from 'svelte-dnd-action';
+
+declare module 'svelte/elements' {
+	// Events sent by svelte-dnd-action.
+	interface DOMAttributes<T extends EventTarget> {
+		onconsider?: (event: CustomEvent<DndEvent<any>> & { currentTarget: EventTarget & T }) => void;
+		onfinalize?: (event: CustomEvent<DndEvent<any>> & { currentTarget: EventTarget & T }) => void;
 	}
 }
-
-export {};

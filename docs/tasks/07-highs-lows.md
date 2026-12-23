@@ -11,7 +11,7 @@ Paper mood charts used in care ask for the highest and the lowest point of the d
 ## Build
 
 1. `src/lib/Level.svelte` draws one level circle: colour from `--{scale}-{level}`, and a mark that grows from a dash to a large dot. The sizes are under `.level` in [mock.css](../ref/mock.css).
-2. `src/lib/blocks/Scales.svelte` shows one row per scale in `settings.scales`, with four levels each. Use real radio inputs, visually hidden inside their labels, so arrow keys and screen readers work.
+2. `src/lib/blocks/Scales.svelte` shows one row per scale in `settings.scales`, or that the day already has a level for, with four levels each. Use real radio inputs, visually hidden inside their labels, so arrow keys and screen readers work.
 3. Add the texts below, and the chips on the day card.
 
 `src/lib/levels.ts`

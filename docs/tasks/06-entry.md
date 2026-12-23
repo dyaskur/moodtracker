@@ -13,7 +13,7 @@ Build the header, the bean card, the icon blocks and Done now. Tasks 7 to 10 add
 - Write the date in full, such as "Tuesday, December 22". Below 390 px wide use "Tue, Dec 22", because "Wednesday, September 30" doesn't fit there.
 - Tapping the date opens the phone's own date picker. Changing the day replaces the address, so Back still leaves the page.
 - "How was your day?" shows five beans. With no mood yet, all five are in colour. After a pick, the other four turn grey. Tapping the picked bean again clears it.
-- Below it come `store.blocks` that aren't hidden, in their order, with one component per `kind`.
+- Below it come `store.blocks` that aren't hidden, in their order, with one component per `kind`. A block that was hidden later still shows on days that use it.
 - Done stays at the bottom of the screen and calls `goBack()`. Everything is already saved.
 - "Delete this day" is a quiet text button at the end of the page, shown only if the day has something. It asks once in a sheet, calls `deleteEntry(date)` and goes back.
 

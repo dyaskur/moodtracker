@@ -8,6 +8,8 @@
 	let { block, date }: { block: Block; date: string } = $props();
 
 	const levels = $derived(entries.get(date)?.scales ?? {});
+	// A scale that was switched off later still shows on days that use it, like a hidden icon.
+	const scales = $derived((Object.keys(SCALES) as Scale[]).filter((scale) => settings.scales.includes(scale) || levels[scale] !== undefined));
 	let last = $state<Scale>(); // the row tapped last; the line under the grid explains its level
 	const lastLevel = $derived(last && levels[last]);
 
@@ -25,7 +27,7 @@
 
 <Fold {block}>
 	{#snippet logged()}
-		{#each settings.scales as scale (scale)}
+		{#each scales as scale (scale)}
 			{const level = $derived(levels[scale])}
 			{#if level !== undefined}<i role="img" aria-label="{SCALES[scale].label} {LEVELS[level]}"><Level {scale} {level} /></i>{/if}
 		{/each}
@@ -35,7 +37,7 @@
 
 	<div class="grid">
 		<div class="head" aria-hidden="true"><span>Strongest today</span><span>None</span><span>Mild</span><span>Mod.</span><span>Severe</span></div>
-		{#each settings.scales as scale (scale)}
+		{#each scales as scale (scale)}
 			<div role="radiogroup" aria-label={SCALES[scale].label}>
 				<span><i class="dot" style:background="var(--{scale}-2)"></i>{SCALES[scale].label}</span>
 				{#each [0, 1, 2, 3] as const as level (level)}

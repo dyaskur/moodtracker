@@ -38,7 +38,7 @@ After task 6 the app is already a simple, usable DailyBean.
 
 ### Make it yours and finish
 
-- [ ] [16 Customize](tasks/16-customize.md): add, rename, hide and reorder blocks and icons
+- [x] [16 Customize](tasks/16-customize.md): add, rename, hide and reorder blocks and icons
 - [ ] [17 Welcome and settings](tasks/17-welcome-settings.md): choose conditions, theme and week start
 - [ ] [18 Install and polish](tasks/18-install-polish.md): Home Screen install, empty states, speed and accessibility
 

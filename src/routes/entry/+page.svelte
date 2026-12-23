@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import { MediaQuery } from 'svelte/reactivity';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
@@ -11,7 +12,7 @@
 	import Scales from '#lib/blocks/Scales.svelte';
 	import Sleep from '#lib/blocks/Sleep.svelte';
 	import { fromKey, longDate, shortDate, toKey } from '#lib/dates.ts';
-	import { MOODS, type Mood } from '#lib/db.ts';
+	import { MOODS, type Block, type Mood } from '#lib/db.ts';
 	import Glyph from '#lib/Glyph.svelte';
 	import Header from '#lib/Header.svelte';
 	import Sheet from '#lib/Sheet.svelte';
@@ -21,6 +22,19 @@
 	const asked = $derived(page.url.searchParams.get('date') ?? '');
 	const date = $derived(asked.length === 10 && toKey(fromKey(asked)) === asked && asked <= store.today ? asked : store.today);
 	const entry = $derived(entries.get(date));
+
+	/** Whether the day has something in this block. */
+	function uses({ kind, icons }: Block) {
+		if (!entry) return false;
+		if (kind === 'icons') return icons.some(({ id }) => entry.icons.includes(id));
+		if (kind === 'scales') return Object.keys(entry.scales).length > 0;
+		return kind === 'note' || kind === 'photos' ? entry[kind].length > 0 : !!entry[kind];
+	}
+	// A block that was hidden later still shows on days that use it. Decided once per day, so emptying a note doesn't take its field away.
+	const blocks = $derived.by(() => {
+		void date;
+		return untrack(() => store.blocks.filter((b) => !b.hidden || uses(b)).map((b) => b.id));
+	});
 
 	const narrow = new MediaQuery('max-width: 389px'); // "Wednesday, September 30" doesn't fit there
 	const title = $derived(narrow.current ? shortDate(date) : longDate(date));
@@ -45,6 +59,7 @@
 				onchange={(e) => goto(`/entry?date=${e.currentTarget.value || store.today}`, { replace: true })}
 			/>
 		</label>
+		{#snippet right()}<a class="gear" href="/customize" aria-label="Customize"><Glyph name="gear" size={23} /></a>{/snippet}
 	</Header>
 
 	<section class="card">
@@ -59,7 +74,7 @@
 	</section>
 
 	{#key date}
-		{#each store.blocks.filter((b) => !b.hidden) as block (block.id)}
+		{#each store.blocks.filter((b) => blocks.includes(b.id)) as block (block.id)}
 			{#if block.kind === 'scales'}<Scales {block} {date} />
 			{:else if block.kind === 'sleep'}<Sleep {block} {date} />
 			{:else if block.kind === 'meds'}<Meds {block} {date} />
@@ -83,6 +98,8 @@
 	main { display: flex; flex-direction: column; min-height: 100dvh; padding: env(safe-area-inset-top) 16px 0; }
 	.date { position: relative; display: inline-flex; align-items: center; gap: 4px; min-height: 44px; }
 	.date input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
+
+	.gear { display: grid; place-items: center end; width: 44px; height: 44px; color: var(--muted); }
 
 	h2 { margin: 0; font-size: 1rem; font-weight: 600; text-align: center; }
 	.beans { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin-top: 14px; }

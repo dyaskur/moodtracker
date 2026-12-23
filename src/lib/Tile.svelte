@@ -1,6 +1,6 @@
 <script lang="ts">
-	/** `on` gives it colour. A list where every tile has colour says which one is chosen with `pressed`. */
-	let { image, label, on = false, pressed = on, onclick }: { image: string; label: string; on?: boolean; pressed?: boolean; onclick?: () => void } = $props();
+	/** `on` gives it colour. A list where every tile has colour says which one is chosen with `pressed`, and null is for a tile that is only a button. */
+	let { image, label, on = false, pressed = on, onclick }: { image: string; label: string; on?: boolean; pressed?: boolean | null; onclick?: () => void } = $props();
 </script>
 
 <button class={{ on }} aria-pressed={pressed} {onclick}>

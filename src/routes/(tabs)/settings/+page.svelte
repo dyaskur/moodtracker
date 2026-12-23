@@ -8,6 +8,7 @@
 
 <Header>Settings</Header>
 <section class="card">
+	<a href="/customize">Customize blocks <span><Glyph name="right" size={18} /></span></a>
 	<a href="/medications">Medications <span>{store.meds.filter((m) => !m.until).length || ''}<Glyph name="right" size={18} /></span></a>
 </section>
 <p class="empty">Theme and other choices come in a later version.</p>

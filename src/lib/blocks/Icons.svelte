@@ -23,6 +23,7 @@
 			<Tile image={icon.image} label={icon.label} on={picked.includes(icon.id)} onclick={() => toggle(icon.id)} />
 		{/each}
 	</div>
+	{#if !icons.length}<a class="soft" href="/customize">Add icons</a>{/if}
 </Fold>
 
 <style>
