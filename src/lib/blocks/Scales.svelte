@@ -74,6 +74,11 @@
 	.grid span { display: flex; align-items: center; gap: 8px; font-size: 0.906rem; }
 	.grid .head span { min-height: 26px; color: var(--muted); font-size: 0.72rem; font-weight: 500; }
 	.head span + span { justify-content: center; }
+	@media (max-width: 17em) { /* large text: the name goes above its circles */
+		.grid { grid-template-columns: repeat(4, 1fr); }
+		.grid div > :first-child { grid-column: 1 / -1; }
+		.grid .head span { font-size: min(0.72rem, 5.5vw); }
+	}
 	label { position: relative; display: grid; place-items: center; height: 44px; cursor: pointer; }
 	:focus-visible + :global(.level) { outline: 2.5px solid var(--accent-text); outline-offset: 2px; }
 

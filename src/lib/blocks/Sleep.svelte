@@ -66,7 +66,7 @@
 	.total:last-child { margin-bottom: 0; }
 	.total span { margin-left: 2px; color: var(--muted); font-size: 0.94rem; font-weight: 550; }
 	.total .clear { position: absolute; top: -4px; right: 0; }
-	.field { gap: 6px; padding-right: 0; }
+	.field { flex-wrap: wrap; gap: 6px; padding-right: 0; }
 	.field + .field, .hint + .field { margin-top: 8px; }
 	.field .clear { margin-left: auto; }
 	input { font-variant-numeric: tabular-nums; text-align: center; }

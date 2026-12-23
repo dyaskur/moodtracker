@@ -2,6 +2,8 @@
 	import { goto } from '$app/navigation';
 	import Bean from '#lib/Bean.svelte';
 	import Conditions from '#lib/Conditions.svelte';
+	import { iPhone } from '#lib/install.svelte.ts';
+	import InstallCard from '#lib/InstallCard.svelte';
 	import { startWith } from '#lib/presets.ts';
 	import { settings } from '#lib/settings.svelte.ts';
 
@@ -16,6 +18,7 @@
 </script>
 
 <main class="with-button">
+	{#if iPhone}<InstallCard />{/if}
 	<div><Bean mood={4} /></div>
 	<h1>What would you like to keep an eye on?</h1>
 	<p>Pick any that fit. This chooses the symptoms you see first, and you can change it later.</p>

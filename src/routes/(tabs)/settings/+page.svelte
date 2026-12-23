@@ -3,6 +3,7 @@
 	import Conditions from '#lib/Conditions.svelte';
 	import Glyph from '#lib/Glyph.svelte';
 	import Header from '#lib/Header.svelte';
+	import { install } from '#lib/install.svelte.ts';
 	import { alsoTrack, PRESETS } from '#lib/presets.ts';
 	import { fillSample } from '#lib/sample.ts';
 	import { settings } from '#lib/settings.svelte.ts';
@@ -43,6 +44,12 @@
 		</div>
 	</div>
 </section>
+
+{#if !install.done}
+	<section class="card">
+		<button onclick={() => install.ask()}>Install the app <span><Glyph name="right" size={18} /></span></button>
+	</section>
+{/if}
 
 {#if dev}<button class="primary" onclick={() => fillSample(120)}>Fill 120 sample days</button>{/if}
 

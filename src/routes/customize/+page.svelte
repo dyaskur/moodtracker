@@ -208,6 +208,7 @@
 	.block .title .pencil { place-items: center start; padding-left: 6px; }
 	.pencil :global(svg) { fill: currentColor; }
 	.block .title .more { margin-left: auto; }
+	@media (max-width: 11em) { .block .title { flex-wrap: wrap; } .block h2 { flex-basis: 100%; } } /* large text */
 
 	/* 'New icon' has to stay out of the drag area, so it lies on top, in the first free cell. */
 	.tiles { margin-top: 14px; }

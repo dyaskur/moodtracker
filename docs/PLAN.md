@@ -107,9 +107,10 @@ src/
     db.ts  seed.ts  dates.ts          tables, starting blocks, local dates
     store.svelte.ts                   every day in memory, and the functions that change it
     settings.svelte.ts                theme, week start, conditions
+    install.svelte.ts                 whether and how this browser can install the app
     meds.ts  photos.ts                logging a dose, adding a photo
     stats.ts  levels.ts  presets.ts   calculations, level texts, symptoms per condition
-    Bean  Tile  Level  Glyph  Sheet  Header  TabBar  DayCard  MonthPicker  Photo  Conditions   (.svelte)
+    Bean  Tile  Level  Glyph  Sheet  Header  TabBar  DayCard  MonthPicker  Photo  Conditions  InstallCard  InstallSheet   (.svelte)
     blocks/                           one component per block on the entry page
     report/                           one component per report card
   routes/

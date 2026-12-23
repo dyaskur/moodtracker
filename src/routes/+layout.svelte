@@ -3,6 +3,7 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import '../app.css';
+	import InstallSheet from '#lib/InstallSheet.svelte';
 	import { settings } from '#lib/settings.svelte.ts';
 	import { entries, load, refreshToday, store } from '#lib/store.svelte.ts';
 	import type { LayoutProps } from './$types';
@@ -15,6 +16,10 @@
 		const welcome = page.url.pathname === '/welcome';
 		if (settings.welcomed === welcome) await goto(welcome ? '/' : '/welcome', { replace: true });
 	}
+
+	// Asks the browser to keep the days when the device runs low on space. Chrome decides by itself, more often yes for an installed app, so ask at every start.
+	const logged = $derived(entries.size > 0);
+	$effect(() => { if (logged) navigator.storage?.persist(); });
 
 	const dark = new MediaQuery('prefers-color-scheme: dark');
 	$effect(() => {
@@ -34,6 +39,7 @@
 
 {#await start() then}
 	{@render children()}
+	<InstallSheet />
 {:catch}
 	<p class="banner" role="alert">Your journal can't be opened. If this is a private window, open the app in a normal one.</p>
 {/await}
