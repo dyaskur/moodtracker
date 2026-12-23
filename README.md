@@ -1,57 +1,64 @@
-# sv
+# Moodtracker
 
-Everything you need to build a Svelte project, powered by [`sv`](https://github.com/sveltejs/cli).
+A mood tracker and journal for people who live with bipolar disorder, depression, PTSD or anxiety, and for anyone who wants to see what their good and bad days have in common. Logging a day takes a few taps, and it works without internet.
 
-## Creating a project
+**Open it at [moodtracker.gj.lc](https://moodtracker.gj.lc)**, on a phone or a computer. There is no account to make, and Settings has "Install the app" where the browser allows it.
 
-If you're seeing this, you've probably already done this step. Congrats!
+| Calendar | One day | Report |
+| --- | --- | --- |
+| <img src="docs/images/calendar.png" width="250" alt="A month with a bean for the mood of each day, and a card with what was logged on one of them"> | <img src="docs/images/entry.png" width="250" alt="The page of one day, with its mood, goals, and highs and lows"> | <img src="docs/images/report.png" width="250" alt="The daily chart, with highs, lows, sleep, exercise, steps and medications under each other"> |
+
+## What it helps with
+
+- **See highs and lows apart.** One day can have both, so the strongest elevated, depressed, irritable and anxious level each get their own mark.
+- **Spot patterns.** One chart puts mood swings, sleep, medications and symptoms under each other, so you can see what came before a bad week.
+- **Remember your medications.** Every dose is one tap, and the report shows the days when some were missed.
+- **Prepare for an appointment.** Print the monthly report or save it as PDF, or export the days as a spreadsheet, instead of telling the past month from memory.
+- **Keep a journal.** Add a note and up to three photos to a day, and find it again by searching.
+
+## What you can do
+
+**Log a day**
+
+- Pick one of five moods, and tap icons for symptoms, emotions, people, hobbies, weather and more
+- Record sleep and naps, medications, exercise and steps
+- Set goals, such as a walk three times a week
+
+**Look back**
+
+- Browse the month as a calendar, and filter it by a mood or an icon
+- Read the monthly report: daily chart, sleep, mood flow, and the icons of your best and worst days
+- See the whole year in the annual report
+- Share the month as a picture that shows only the moods
+
+**Make it yours**
+
+- Choose what you track, and add, rename, hide or reorder blocks and icons
+- Pick a bean theme (the classic beans, Sky or Garden) and light or dark mode
+- Turn on a PIN lock
+
+## Your data
+
+Everything you log stays in the browser of the device you use. Another browser, device or web address starts empty, and clearing the browser's data deletes the journal. **Make a backup now and then** in Settings, under "Backup & export". The file includes the photos, and you can restore it on another device.
+
+The PIN keeps curious people out of the app, but it doesn't encrypt the days or the backup file.
+
+There are no reminders and no sync between devices yet. Both need a server and come later. The app is in English only.
+
+## Development
+
+It is a SvelteKit app without a server: every page is a static file, and the days are stored in IndexedDB through Dexie. You need Node 24, and Google Chrome for the browser tests.
 
 ```sh
-# create a new project
-npx sv create my-app
+npm install
+npm run dev        # start it; Settings then has a button that fills in 120 sample days
+npm run check      # types
+npm test           # unit tests, then the browser tests on a real build
+npm run build      # the finished site, in build/
+npm run preview    # open that build, with offline use
 ```
 
-To recreate this project with the same configuration:
-
-```sh
-# recreate this project
-npx sv@1.12.1 create --template minimal --types ts --add sveltekit-adapter="adapter:static" vitest="usages:unit" playwright="demo:no" --no-download-check --install npm .
-```
-
-## Adding features
-
-Add features to your project with `sv add`:
-
-```sh
-npx sv add
-```
-
-For example, to add Tailwind CSS:
-
-```sh
-npx sv add tailwindcss
-```
-
-## Developing
-
-Once you've created a project and installed dependencies with `npm install` (or `pnpm install` or `yarn`), start a development server:
-
-```sh
-npm run dev
-
-# or start the server and open the app in a new browser tab
-npm run dev -- --open
-```
-
-## Building
-
-To create a production version of your app:
-
-```sh
-npm run build
-```
-
-You can preview the production build with `npm run preview`.
+[docs/PLAN.md](docs/PLAN.md) explains the design, the rules the code follows and where everything is. Each feature has its own file in [docs/tasks](docs/tasks).
 
 ## Previews and releases
 
