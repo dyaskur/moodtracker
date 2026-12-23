@@ -203,6 +203,6 @@
 	.lenses [aria-pressed='true'], .tiles .on { background: var(--soft); }
 	.lenses [aria-pressed='true'] { color: var(--soft-text); font-weight: 600; }
 	@media (max-width: 340px) { .lenses { margin: 0 -8px; } } /* room for 'Depressed' */
-	h3 { margin: 18px 0 12px; font-size: 0.875rem; font-weight: 650; }
+	h3 { margin: 18px 0 12px; overflow-wrap: anywhere; font-size: 0.875rem; font-weight: 650; }
 	.tiles .on { margin: -6px -3px; padding: 6px 3px; border-radius: 12px; }
 </style>

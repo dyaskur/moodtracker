@@ -16,7 +16,7 @@
 			<li><span>Open your browser's menu.</span><Glyph name="more" size={26} /></li>
 			<li><span>Choose <b>Install</b> or <b>Add to Home screen</b>.</span><Glyph name="add" size={26} /></li>
 		</ol>
-		<p class="hint">Not every browser on a computer can do this. Chrome and Edge can.</p>
+		<p class="hint">On a computer, Chrome and Edge can do this. In Safari on a Mac, choose <b>File</b>, then <b>Add to Dock</b>.</p>
 	{/if}
 </Sheet>
 
