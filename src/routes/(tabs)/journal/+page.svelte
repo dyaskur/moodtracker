@@ -6,11 +6,14 @@
 </script>
 
 <script lang="ts">
+	import { navigating } from '$app/state';
 	import { dayCount, monthName } from '#lib/dates.ts';
 	import DayCard from '#lib/DayCard.svelte';
 	import Glyph from '#lib/Glyph.svelte';
 	import Header from '#lib/Header.svelte';
 	import { entries, store } from '#lib/store.svelte.ts';
+
+	if (navigating.type !== 'popstate') shown = STEP; // the tab bar opens the top of the list, and a long one opens slowly
 
 	const days = $derived([...entries.values()].sort((a, b) => (a.date < b.date ? 1 : -1)));
 	/** What the search looks through. It is made once per day and not once per letter, so typing stays smooth with years of days. */
