@@ -55,7 +55,7 @@ You can preview the production build with `npm run preview`.
 
 ## Previews and releases
 
-The [CI workflow](.github/workflows/ci.yml) tests every pull request, puts it online at `https://pr-NUMBER.moodtracker-39h.pages.dev`, and comments with screenshots of every screen next to the ones of `main`. One from a fork is only tested, because GitHub gives forks no secrets. A push to `main` is tested the same way and then goes live at https://moodtracker-39h.pages.dev.
+The [CI workflow](.github/workflows/ci.yml) tests every pull request, puts it online at `https://pr-NUMBER.moodtracker-39h.pages.dev`, and comments with screenshots of every screen next to the ones of `main`. One from a fork is only tested, because GitHub gives forks no secrets. A push to `main` is tested the same way and then goes live at https://moodtracker.gj.lc.
 
 It needs two repository secrets: `CLOUDFLARE_ACCOUNT_ID`, and `CLOUDFLARE_API_TOKEN` with the permission to edit Cloudflare Pages.
 

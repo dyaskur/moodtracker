@@ -16,7 +16,7 @@ Installing matters most on iPhone. In Safari, [a website's data is deleted after
 
 ## Try it on a phone
 
-Service workers need HTTPS. Every pull request gets such an address from CI, `https://pr-NUMBER.moodtracker-39h.pages.dev`, and `main` is at https://moodtracker-39h.pages.dev. Each address keeps its own days. For Android there is a way without a host: run `npm run preview`, then `adb reverse tcp:4173 tcp:4173`, and open `http://localhost:4173` on the phone.
+Service workers need HTTPS. Every pull request gets such an address from CI, `https://pr-NUMBER.moodtracker-39h.pages.dev`, and `main` is at https://moodtracker.gj.lc. Each address keeps its own days. For Android there is a way without a host: run `npm run preview`, then `adb reverse tcp:4173 tcp:4173`, and open `http://localhost:4173` on the phone.
 
 ## Check every screen
 
