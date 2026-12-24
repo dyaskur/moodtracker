@@ -47,6 +47,14 @@
 		return new SvelteSet<string>();
 	});
 	const blocks = $derived(store.blocks.filter((b) => (!b.hidden && (isMain(b) || opened.has(b.id))) || before.includes(b.id) || uses(b)));
+	// Two columns on a wide screen. Which blocks go in the second one is decided when the day opens, so no card changes sides while you log, also when another window hides or moves blocks.
+	const right = $derived.by(() => {
+		void date;
+		return untrack(() => {
+			const first = blocks[Math.ceil(blocks.length / 2)];
+			return new Set(first && store.blocks.slice(store.blocks.indexOf(first)).map(({ id }) => id));
+		});
+	});
 	const rest = $derived(store.blocks.filter((b) => !b.hidden && !blocks.includes(b)));
 
 	async function show(block: Block) {
@@ -71,30 +79,7 @@
 	}
 </script>
 
-<main class="with-button">
-	<Header back>
-		<label class="date">
-			{title} <Glyph name="down" size={16} />
-			<input
-				type="date" aria-label={t('Change the day')} value={date} max={store.today}
-				onclick={(e) => e.currentTarget.showPicker()}
-				onchange={(e) => goto(`/entry?date=${e.currentTarget.value || store.today}`, { replace: true })}
-			/>
-		</label>
-		{#snippet right()}<a class="gear" href="/customize" aria-label={t('Customize')}><Glyph name="gear" size={23} /></a>{/snippet}
-	</Header>
-
-	<section class="card">
-		<h2>{t('How was your day?')}</h2>
-		<div class="beans">
-			{#each [5, 4, 3, 2, 1] as const as mood (mood)}
-				<button aria-label={t(MOODS[mood])} aria-pressed={entry?.mood === mood} onclick={() => rate(mood)}>
-					<Bean {mood} off={!!entry?.mood && entry.mood !== mood} />
-				</button>
-			{/each}
-		</div>
-	</section>
-
+{#snippet cards(blocks: Block[])}
 	{#key date}
 		{#each blocks as block (block.id)}
 			<div class="block" id="block-{block.id}" tabindex="-1" role="group" aria-label={block.name}>
@@ -110,6 +95,38 @@
 			</div>
 		{/each}
 	{/key}
+{/snippet}
+
+<main class="with-button">
+	<Header back>
+		<label class="date">
+			{title} <Glyph name="down" size={16} />
+			<input
+				type="date" aria-label={t('Change the day')} value={date} max={store.today}
+				onclick={(e) => e.currentTarget.showPicker()}
+				onchange={(e) => goto(`/entry?date=${e.currentTarget.value || store.today}`, { replace: true })}
+			/>
+		</label>
+		{#snippet right()}<a class="gear" href="/customize" aria-label={t('Customize')}><Glyph name="gear" size={23} /></a>{/snippet}
+	</Header>
+
+	<div class="sides">
+	<div>
+	<section class="card">
+		<h2>{t('How was your day?')}</h2>
+		<div class="beans">
+			{#each [5, 4, 3, 2, 1] as const as mood (mood)}
+				<button aria-label={t(MOODS[mood])} aria-pressed={entry?.mood === mood} onclick={() => rate(mood)}>
+					<Bean {mood} off={!!entry?.mood && entry.mood !== mood} />
+				</button>
+			{/each}
+		</div>
+	</section>
+
+	{@render cards(blocks.filter(({ id }) => !right.has(id)))}
+	</div>
+	<div>
+	{@render cards(blocks.filter(({ id }) => right.has(id)))}
 
 	{#if rest.length}
 		<section class="card">
@@ -117,6 +134,9 @@
 			<div class="rest">{#each rest as block (block.id)}<button onclick={() => show(block)}><Glyph name="plus" size={16} />{block.name}</button>{/each}</div>
 		</section>
 	{/if}
+
+	</div>
+	</div>
 
 	{#if entry}<button class="quiet" onclick={() => (deleting = true)}>{t('Delete this day')}</button>{/if}
 	<footer><button class="primary" onclick={goBack}>{t('Done')}</button></footer>
@@ -135,10 +155,10 @@
 	.gear { display: grid; place-items: center end; width: 44px; height: 44px; color: var(--muted); }
 
 	h2 { margin: 0; font-size: 1rem; font-weight: 600; text-align: center; }
-	.beans { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin-top: 14px; }
+	.beans { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; max-width: 420px; margin: 14px auto 0; }
 	.beans button { padding: 0; border: 0; background: none; }
 
-	.block { outline: none; }
+	.block { display: flow-root; outline: none; }
 	h3 { margin: 0; font-size: 0.97rem; font-weight: 650; }
 	.rest { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 	.rest button { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; min-height: 44px; padding: 0 14px 0 11px; border: 0; border-radius: 99px; background: var(--soft); color: var(--soft-text); font-size: 0.875rem; font-weight: 550; overflow-wrap: anywhere; text-align: start; }

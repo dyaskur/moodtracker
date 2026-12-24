@@ -138,5 +138,6 @@ src/
 - A note can have a title and tags, and it understands only headings, quotes, lists, bold and italic. `markdown.ts` reads those into plain data, so a note can never add HTML to the page.
 - The report covers a month, a year, or any days up to a year. More than 31 days get several daily charts of the same length, because the bars of one long chart would be too thin on a phone.
 - "At the same time" on a day with both a high and a low marks it as mixed (`mixed` in the entry). The NIMH life chart asks this too, because a morning high and an evening low look the same without it.
+- From 704 px wide (`44em`), so also on a small tablet held upright, the calendar, report and day page have two columns (`.sides` in `app.css`). The other pages stay one column of at most 600 px, because long lines and huge circles are harder to use. Which blocks go in the second column of a day is decided when the day opens, so no card changes sides while you log.
 - Reminders wait until there is a server, because browsers can't schedule a notification by themselves.
 - The app is in English and Indonesian. The names of the blocks and icons that come with it are saved in English and shown in the chosen language, and a name you typed stays as it is.

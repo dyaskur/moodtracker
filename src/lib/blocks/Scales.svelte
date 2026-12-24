@@ -87,11 +87,11 @@
 	.none { position: absolute; top: 4px; right: 44px; }
 	.add { display: block; margin: 2px auto -12px; }
 
-	.grid { display: grid; grid-template-columns: 1fr repeat(4, clamp(38px, 12vw, 48px)); margin-top: -8px; }
+	.grid { display: grid; grid-template-columns: 1fr repeat(4, clamp(38px, 12vw, max(48px, 2.2rem))); margin-top: -8px; }
 	.grid > div { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; }
 	.grid span { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 0.906rem; line-height: 1.2; }
 	.grid b { min-width: 0; font-weight: inherit; overflow-wrap: anywhere; }
-	.grid .head span { min-height: 26px; color: var(--muted); font-size: 0.72rem; font-weight: 500; }
+	.grid .head span { min-height: 26px; color: var(--muted); font-size: min(0.72rem, 20px); font-weight: 500; }
 	.head span + span { justify-content: center; }
 	@media (max-width: 340px) { .grid .head span { font-size: 0.64rem; } } /* 'Sedang' and 'Severe' would touch their neighbours */
 	@media (max-width: 17em) { /* large text: the name goes above its circles, and 'All none' below the title */
