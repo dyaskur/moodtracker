@@ -28,7 +28,7 @@
 	<div class="language"><Languages /></div>
 	<div class="bean"><Bean mood={4} /></div>
 	<h1>{t('What would you like to keep an eye on?')}</h1>
-	<p>{t('Pick any that fit. This chooses the symptoms you see first, and you can change it later.')}</p>
+	<p>{t('Pick any that fit. We\'ll show matching symptoms on each day, and you can change this later in Settings.')}</p>
 	<Conditions {picked} ontoggle={(condition) => { picked = picked.includes(condition) ? picked.filter((c) => c !== condition) : [...picked, condition]; }} />
 	<section>
 		<p>{t('Already have a journal somewhere else?')}</p>

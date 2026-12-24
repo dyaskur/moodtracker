@@ -317,7 +317,7 @@ export const ID = {
 	'The app asks for your PIN when it opens, and after a minute in the background.': 'Aplikasi meminta PIN saat dibuka, dan setelah satu menit di latar belakang.',
 	'Change PIN': 'Ganti PIN',
 	'Turn off': 'Matikan',
-	'Adding one shows its symptoms. Removing one hides nothing.': 'Kalau ditambah, gejalanya ikut ditampilkan. Kalau dilepas, tidak ada yang disembunyikan.',
+	'Adding one shows its symptoms, and removing one hides none. While any is picked, Symptoms is on every day, unless you changed that in "Customize blocks".': 'Kalau ditambah, gejalanya ikut ditampilkan, dan kalau dilepas tidak ada yang disembunyikan. Selama ada yang dipilih, Gejala muncul di catatan tiap hari, kecuali kamu mengubahnya di "Atur blok".',
 	Conditions: 'Kondisi',
 	'Bipolar I': 'Bipolar I',
 	'Bipolar II': 'Bipolar II',
@@ -392,7 +392,7 @@ export const ID = {
 
 	// Welcome and install
 	'What would you like to keep an eye on?': 'Apa yang ingin kamu pantau?',
-	'Pick any that fit. This chooses the symptoms you see first, and you can change it later.': 'Pilih yang sesuai, boleh lebih dari satu. Ini menentukan gejala yang pertama kamu lihat, dan bisa diubah nanti.',
+	'Pick any that fit. We\'ll show matching symptoms on each day, and you can change this later in Settings.': 'Pilih yang sesuai, boleh lebih dari satu. Gejala yang cocok akan muncul di catatan tiap hari, dan pilihannya bisa diubah nanti di Setelan.',
 	'Already have a journal somewhere else?': 'Sudah punya jurnal di tempat lain?',
 	Start: 'Mulai',
 	'Add it to your Home Screen': 'Tambahkan ke Layar Utama',
