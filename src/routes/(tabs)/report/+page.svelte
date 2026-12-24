@@ -85,7 +85,7 @@
 <svelte:window onbeforeprint={() => {
 	printing = true;
 	cantPrint = false; // Safari can ask for permission first, which takes longer than a second
-	document.body.style.setProperty('--column', `${document.querySelector('main')!.clientWidth - 32}`); // without the padding of the page
+	document.body.style.setProperty('--column', `${document.querySelector('main .card')?.clientWidth ?? 448}`);
 }} />
 
 <div class="no-print">
@@ -106,6 +106,8 @@
 <h1>Moodtracker <span>{name}, {t(days.length === 1 ? '{n} logged day' : '{n} logged days', { n: days.length })}</span></h1>
 
 {#if days.length}
+	<div class="sides">
+	<div>
 	{#if view === 'year'}
 		<YearInBeans {months} onpick={(month) => { show(month); view = 'month'; when.focus(); scrollTo(0, 0); }} />
 	{:else}
@@ -113,10 +115,14 @@
 		<SleepAnalysis {parts} {days} />
 	{/if}
 	<MoodFlow points={flow} unit={view === 'year' ? 'months' : 'days'} />
+	</div>
+	<div>
 	<MoodBar {days} />
 	<Frequent {days} />
 	<BestWorst {days} />
 	<DeepDive {days} />
+	</div>
+	</div>
 {:else}
 	<p class="empty">{t(({ month: 'Nothing logged this month.', range: 'Nothing logged on these days.', year: 'Nothing logged this year.' } as const)[view])}</p>
 {/if}

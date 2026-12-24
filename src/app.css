@@ -116,13 +116,18 @@
 html { scroll-padding-bottom: calc(100px + env(safe-area-inset-bottom)); } /* keeps the line being typed clear of the Done button and the tab bar */
 
 body {
-	max-width: 480px;
+	max-width: 600px;
 	margin: 0 auto;
 	background: var(--bg);
 	color: var(--text);
 	font-family: system-ui, sans-serif;
 	line-height: 1.4;
 	-webkit-tap-highlight-color: transparent;
+}
+/* A tablet, also a small one held upright (744 px), or a computer. A page with .sides puts its two parts next to each other, each as wide as a phone. */
+@media screen and (min-width: 44em) {
+	body:has(.sides) { max-width: 1000px; }
+	.sides { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start; }
 }
 
 button, input, textarea { font: inherit; color: inherit; }
@@ -173,6 +178,7 @@ button.clear svg { padding: 3px; border-radius: 50%; background: var(--faint); c
 /* A page with one button at the bottom, which stays in view */
 .with-button { display: flex; flex-direction: column; min-height: 100dvh; padding: env(safe-area-inset-top) 16px 0; }
 .with-button > footer { position: sticky; bottom: 0; margin: auto -16px 0; padding: 20px 16px calc(16px + env(safe-area-inset-bottom)); background: linear-gradient(#0000, var(--bg) 26%); }
+.with-button > footer .primary { display: block; max-width: 568px; margin: 0 auto; }
 .text { min-height: 44px; padding: 0; border: 0; background: none; color: var(--accent-text); font-size: 0.875rem; font-weight: 600; }
 /* A picked bean, icon or level grows to 1.08 and settles back: linear() overshoots the tiny step to 1.001 by 80 times.
    A transition, unlike an animation, leaves what is already picked still when a page opens. */

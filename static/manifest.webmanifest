@@ -4,7 +4,6 @@
 	"id": "/",
 	"start_url": "/",
 	"display": "standalone",
-	"orientation": "portrait",
 	"background_color": "#F2F3ED",
 	"theme_color": "#F2F3ED",
 	"shortcuts": [{ "name": "Log today", "url": "/?log" }],

@@ -56,8 +56,8 @@
 </nav>
 
 <style>
-	nav, .pop { position: fixed; inset: auto 0 0; z-index: 2; max-width: 480px; margin: 0 auto; }
-	nav { display: grid; grid-template-columns: repeat(5, 1fr); height: calc(78px + env(safe-area-inset-bottom)); padding: 0 6px; }
+	nav, .pop { position: fixed; inset: auto 0 0; z-index: 2; margin: 0 auto; }
+	nav { display: grid; grid-template-columns: repeat(5, 1fr); height: calc(78px + env(safe-area-inset-bottom)); padding: 0 max(6px, 50% - 300px); } /* the bar is as wide as the screen, its buttons stay together */
 	.bar { position: absolute; inset: 0; background: radial-gradient(circle 41px at 50% 4px, var(--notch, var(--bg)) 40px, var(--card) 41px); }
 	a { --tab: light-dark(#b9bdb4, #707070); position: relative; display: grid; justify-items: center; align-content: start; gap: 3px; padding-top: 10px; color: var(--muted); font-size: min(0.66rem, 4vw, 18px); font-weight: 550; text-decoration: none; }
 	a svg { width: 25px; height: 25px; fill: var(--tab); }

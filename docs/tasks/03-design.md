@@ -10,7 +10,7 @@ Copy DailyBean's calm: soft off-white background, white cards without borders, r
 
 | Thing | Value |
 | --- | --- |
-| Page | 16 px side padding, at most 480 px wide, centred on larger screens |
+| Page | 16 px side padding, at most 600 px wide, centred on larger screens. From 704 px (44em), so also on a small tablet held upright, the calendar, report and day page have two columns, at most 1000 px together |
 | Card | 18 px corners, 16 px padding, 12 px apart |
 | Title | 1.06 rem, weight 650 |
 | Card title | 0.97 rem, weight 650 |
@@ -88,7 +88,7 @@ White text on `--accent` is too faint to read (2.8:1). Use `--accent-strong` beh
 *, ::before, ::after { box-sizing: border-box; }
 
 body {
-	max-width: 480px;
+	max-width: 600px;
 	margin: 0 auto;
 	background: var(--bg);
 	color: var(--text);

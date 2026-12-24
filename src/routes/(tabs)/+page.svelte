@@ -105,6 +105,7 @@
 
 {#if iPhone || entries.size >= 3}<InstallCard />{/if}
 
+<div class="sides">
 <div role="group" aria-label={title} ontouchstart={(e) => (finger = e.touches.length === 1 ? e.touches[0] : undefined)} ontouchend={(e) => swipe(e.changedTouches[0])}>
 	<div class="week" aria-hidden="true">
 		{#each weekdays(settings.weekStart) as day (day)}<span>{day}</span>{/each}
@@ -136,6 +137,7 @@
 	{/key}
 </div>
 
+<div>
 {#if entry}
 	{#if tally}<p class="tally">{tally}</p>{/if}
 	<svg class="sprout" viewBox="0 0 30 18" aria-hidden="true">
@@ -147,6 +149,8 @@
 {:else}
 	<p class="empty">{t(entries.size ? 'Nothing logged this month.' : 'Tap the bean to log your first day.')}</p>
 {/if}
+</div>
+</div>
 
 <Sheet bind:open={choosing} title={t('Go to month')}><MonthPicker {month} onpick={show} /></Sheet>
 
@@ -187,6 +191,7 @@
 	.grid button { display: grid; justify-items: center; align-content: start; gap: 5px; }
 	.grid button:disabled { opacity: 0.55; cursor: default; }
 	.grid i { --size: 100%; display: grid; place-items: center; width: min(43px, 100% - 4px); aspect-ratio: 1; }
+	@media (min-width: 30em) { .grid i { width: min(52px, 100% - 4px); } }
 	.grid i:has(img) { border-radius: 50%; background: var(--tile-on); box-shadow: inset 0 0 0 1.5px var(--tile-ring); }
 	.grid img { width: 60%; }
 	.grid span { padding: 0 8px; border-radius: 9px; color: var(--muted); font-size: 0.72rem; font-weight: 500; }
