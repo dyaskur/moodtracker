@@ -47,14 +47,13 @@
 		return new SvelteSet<string>();
 	});
 	const blocks = $derived(store.blocks.filter((b) => (!b.hidden && (isMain(b) || opened.has(b.id))) || before.includes(b.id) || uses(b)));
-	// Two columns on a wide screen. Where the second one starts is decided when the day opens, so no card changes sides while you log.
-	const second = $derived.by(() => {
+	// Two columns on a wide screen. Which blocks go in the second one is decided when the day opens, so no card changes sides while you log, also when another window hides or moves blocks.
+	const right = $derived.by(() => {
 		void date;
-		return untrack(() => blocks[Math.ceil(blocks.length / 2)]?.id);
-	});
-	const sides = $derived.by(() => {
-		const at = second ? blocks.findIndex(({ id }) => id === second) : blocks.length;
-		return [blocks.slice(0, at), blocks.slice(at)];
+		return untrack(() => {
+			const first = blocks[Math.ceil(blocks.length / 2)];
+			return new Set(first && store.blocks.slice(store.blocks.indexOf(first)).map(({ id }) => id));
+		});
 	});
 	const rest = $derived(store.blocks.filter((b) => !b.hidden && !blocks.includes(b)));
 
@@ -124,10 +123,10 @@
 		</div>
 	</section>
 
-	{@render cards(sides[0])}
+	{@render cards(blocks.filter(({ id }) => !right.has(id)))}
 	</div>
 	<div>
-	{@render cards(sides[1])}
+	{@render cards(blocks.filter(({ id }) => right.has(id)))}
 
 	{#if rest.length}
 		<section class="card">
