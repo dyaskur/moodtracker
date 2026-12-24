@@ -1,4 +1,4 @@
-// Looks at a deployed site for the pull request: opens every page in four sizes and compares the screenshots with main's.
+// Looks at a deployed site for the pull request: opens every page in six sizes and compares the screenshots with main's.
 // Usage, after a build: node scripts/preview.mjs https://the-site [https://the-screenshots-of-main]
 // Fills shots/ with the pictures, index.html to browse them, and comment.md, where SHOTS stands for the address of the folder.
 import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -13,6 +13,8 @@ const SIZES = {
 	phone: { viewport: phone },
 	dark: { viewport: phone, colorScheme: 'dark' },
 	small: { viewport: { width: 320, height: 640 } },
+	ipad: { viewport: { width: 744, height: 1133 } }, // an iPad mini, the narrowest one
+	'ipad-wide': { viewport: { width: 1133, height: 744 } },
 	desktop: { viewport: { width: 1280, height: 800 } }
 };
 const SCREENS = { calendar: '/', question: '/?log' };
@@ -133,7 +135,7 @@ writeFileSync('shots/size.txt', String(bytes));
 const kb = (n) => `${(n / 1000).toFixed(1)} KB`;
 const picture = (path, width = 220) => `<img src="SHOTS/${path}" width="${width}">`;
 const title = (screen) => screen[0].toUpperCase() + screen.slice(1);
-const wide = (size) => (size === 'desktop' ? 420 : 220);
+const wide = (size) => ({ desktop: 420, 'ipad-wide': 420, ipad: 300 })[size] ?? 220;
 
 writeFileSync('shots/comment.md', [
 	'### 🚀 Preview',
@@ -156,8 +158,8 @@ writeFileSync('shots/comment.md', [
 			'', '</details>', ''
 		]),
 	'<details>', '<summary>📸 <b>All screens</b></summary>', '',
-	'| Screen | Light | Dark |', '| --- | --- | --- |',
-	...Object.keys(SCREENS).map((screen) => `| ${title(screen)} | ${picture(`${screen}-phone.png`)} | ${picture(`${screen}-dark.png`)} |`),
+	'| Screen | Phone | Phone, dark | iPad |', '| --- | --- | --- | --- |',
+	...Object.keys(SCREENS).map((screen) => `| ${title(screen)} | ${picture(`${screen}-phone.png`)} | ${picture(`${screen}-dark.png`)} | ${picture(`${screen}-ipad.png`, wide('ipad'))} |`),
 	'', '[See every size](SHOTS)', '', '</details>', '',
 	'<sub>Opened this preview before? Close it and open it again: the app shows the version it saved for offline use first.</sub>',
 	'',
