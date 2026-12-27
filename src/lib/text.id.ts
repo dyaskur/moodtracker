@@ -1,5 +1,7 @@
 /** Indonesian. The key is the English text as it stands in the code. */
 export const ID = {
+	'Your journal changed, but this screen could not refresh. Reload before editing.': 'Jurnalmu berubah, tetapi tampilan belum bisa diperbarui. Muat ulang sebelum mengedit.',
+	'Reload': 'Muat ulang',
 	'This record is not supported by cloud sync. It is safe on this device. Edit or remove it to retry; other records can still sync.': 'Catatan ini belum didukung sinkronisasi cloud. Isinya aman di perangkat ini. Ubah atau hapus untuk mencoba lagi; catatan lain tetap bisa disinkronkan.',
 	'The signed-in account changed. Close this sheet and confirm the account again.': 'Akun yang masuk sudah berubah. Tutup panel ini lalu konfirmasi akunnya lagi.',
 	'These versions changed in another window. Review them again before choosing.': 'Versi ini berubah di jendela lain. Periksa lagi sebelum memilih.',

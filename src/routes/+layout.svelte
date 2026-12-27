@@ -58,7 +58,11 @@
 
 <svelte:document onvisibilitychange={look} />
 
-{#if store.planConflict}
+{#if store.reloadRequired}
+	<p class="banner" role="alert">{t('Your journal changed, but this screen could not refresh. Reload before editing.')}
+		<button onclick={() => location.reload()}>{t('Reload')}</button>
+	</p>
+{:else if store.planConflict}
 	<p class="banner" role="alert">{t('Another window restored your safety plan. Copy any unsaved text, then reload this window. The restored plan has not been overwritten.')}</p>
 {:else if store.saveFailed}<p class="banner" role="alert">{t("Your last change wasn't saved. Free some space on this device, then try again.")}</p>{/if}
 

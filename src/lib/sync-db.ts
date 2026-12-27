@@ -1,6 +1,6 @@
 import { db, newId, type Block, type Entry, type Goal, type Med, type PlanStep, type Scale } from './db.ts';
 import type { Theme } from './themes.ts';
-import { KINDS, preferenceKeys, type Kind } from './cloud-contract.ts';
+import { KINDS, preferenceKeys, validCloudData, type Kind } from './cloud-contract.ts';
 export { KINDS, preferenceKeys, type Kind } from './cloud-contract.ts';
 
 export interface Preferences {
@@ -28,6 +28,8 @@ export const idOf = (kind: Kind, item: Exclude<Data, null>) => kind === 'entries
  * it may already have reached the server even if its response never reached this device. */
 async function queue(account: CloudAccount, kind: Kind, id: string, data: Data) {
 	const key = keyOf(account.accountId, kind, id);
+	// These IDs cannot exist in the released API, so there is no remote deletion to send.
+	if (data === null && !validCloudData(kind, id, null)) { await db.outbox.delete(key); return; }
 	const pending = await db.outbox.get(key);
 	if (kind === 'entries' && data) {
 		for (const photo of (data as Entry).photos) {
@@ -124,4 +126,16 @@ export function recoverPreferences(apply: (data: Preferences) => void) {
 		if (current && equal(current.data, JSON.parse(pending.value))) apply(current.data);
 		await db.meta.delete('cloud-preferences');
 	});
+}
+
+/** Merge only fields edited in this window, inside the tracked-write transaction. */
+export async function writePreferences(data: Preferences, base: Preferences, previous: Preferences) {
+	let merged = data;
+	await trackedWrite('settings', 'preferences', async () => {
+		const current = (await db.preferences.get('preferences'))?.data ?? base;
+		const patch = Object.fromEntries(preferenceKeys.filter((key) => !equal(data[key], base[key]) || !equal(data[key], previous[key])).map((key) => [key, data[key]]));
+		merged = { ...current, ...patch };
+		await db.preferences.put({ id: 'preferences', data: merged });
+	});
+	return merged;
 }

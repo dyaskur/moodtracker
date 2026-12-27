@@ -3,7 +3,7 @@
 	import { dayCount, mediumDate } from '#lib/dates.ts';
 	import { lock } from '#lib/lock.svelte.ts';
 	import { db } from '#lib/db.ts';
-	import { settings } from '#lib/settings.svelte.ts';
+	import { savePreferences, settings } from '#lib/settings.svelte.ts';
 	import Sheet from '#lib/Sheet.svelte';
 	import { t } from '#lib/text.ts';
 	/** The button that picks a backup file, and the question what to do with it. `fresh` is for a device without anything on it, where there is nothing to ask. */
@@ -42,6 +42,7 @@
 			committed = true;
 			if (how === 'replace') Object.assign(settings, chosen.settings);
 			settings.welcomed = true;
+			await savePreferences();
 			if (!refreshed) {
 				// The data committed, but the old screen is unsafe to edit. Persist settings before restarting it.
 				localStorage.setItem('settings', JSON.stringify(settings));

@@ -1,8 +1,7 @@
 import type { Scale } from './db.ts';
 import type { Language } from './text.ts';
 import type { Theme } from './themes.ts';
-import { db } from './db.ts';
-import { preferencesOf, recoverPreferences, trackedWrite } from './sync-db.ts';
+import { equal, preferenceKeys, preferencesOf, recoverPreferences, writePreferences } from './sync-db.ts';
 
 const defaults = {
 	language: (navigator.language.startsWith('id') ? 'id' : 'en') as Language, // the phone's own at first
@@ -22,6 +21,9 @@ const defaults = {
 };
 
 export const settings: typeof defaults = $state({ ...defaults, ...JSON.parse(localStorage.getItem('settings') ?? '{}') });
+// Keep the committed baseline across reloads so an edit survives navigation before its async write finishes.
+let observed = preferencesOf(JSON.parse(localStorage.getItem('preferences-observed') ?? JSON.stringify(settings)));
+let scheduled = observed;
 let ready = $state(false);
 export const preferenceSave = $state({ failed: false });
 let saving = Promise.resolve();
@@ -29,6 +31,8 @@ let saving = Promise.resolve();
 /** Recover a remote settings commit even if this window closed before localStorage was updated. */
 export async function applyCloudPreferences() {
 	await recoverPreferences((data) => {
+		observed = data;
+		localStorage.setItem('preferences-observed', JSON.stringify(data));
 		Object.assign(settings, data);
 		localStorage.setItem('settings', JSON.stringify(settings));
 	});
@@ -41,13 +45,26 @@ export async function initializePreferences() {
 
 export function savePreferences() {
 	const data = preferencesOf(JSON.parse(JSON.stringify(settings)));
-	saving = saving.catch(() => {}).then(() => trackedWrite('settings', 'preferences', () => db.preferences.put({ id: 'preferences', data })))
+	const base = observed;
+	const previous = scheduled;
+	scheduled = data; // retain explicit reversals made before an earlier save commits
+	saving = saving.catch(() => {}).then(() => writePreferences(data, base, previous)).then((merged) => {
+		// Adopt unrelated committed fields without erasing edits made while this save waited.
+		const current = preferencesOf(JSON.parse(JSON.stringify(settings)));
+		Object.assign(settings, Object.fromEntries(preferenceKeys.filter((key) => equal(current[key], data[key]) && !equal(current[key], merged[key])).map((key) => [key, merged[key]])));
+		observed = merged;
+		localStorage.setItem('preferences-observed', JSON.stringify(merged));
+	})
 		.then(() => { preferenceSave.failed = false; }, (error) => { preferenceSave.failed = true; throw error; });
 	return saving;
 }
 
 // Another window changed them. Without this, the next change here would write the old ones back.
-addEventListener('storage', (e) => { if (e.key === 'settings' && e.newValue) Object.assign(settings, JSON.parse(e.newValue)); });
+addEventListener('storage', (e) => { if (e.key === 'settings' && e.newValue) {
+	const data = JSON.parse(e.newValue);
+	observed = preferencesOf(data);
+	Object.assign(settings, data);
+} });
 
 $effect.root(() => {
 	$effect(() => localStorage.setItem('settings', JSON.stringify(settings)));

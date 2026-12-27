@@ -192,11 +192,18 @@ test('two local devices sync through Workers, D1 and R2 without losing offline e
 		await run(a.page, 'synchronize').catch(() => {});
 		await run(b.page, 'synchronize');
 		await note(b.page).fill('Newer version from the other device');
+		await b.page.evaluate(async () => {
+			const { db } = await import('/src/lib/db.ts');
+			const canvas = document.createElement('canvas'); canvas.width = canvas.height = 4;
+			const jpeg = await (await fetch(canvas.toDataURL('image/jpeg'))).arrayBuffer();
+			await (await import('/src/lib/store.svelte.ts')).saveEntry('2026-12-27', (day) => { day.photos = ['newer-photo']; }, { id: 'newer-photo', save: () => db.photos.put({ id: 'newer-photo', jpeg }) });
+		});
 		await run(b.page, 'synchronize');
 		await a.context.unroute('**/api/operations');
 		await run(a.page, 'synchronize');
 		await idle(a.page);
 		await expect(note(a.page)).toHaveValue('Newer version from the other device');
+		assert.ok(await a.page.evaluate(async () => (await (await import('/src/lib/db.ts')).db.photos.get('newer-photo'))?.jpeg.byteLength > 100));
 	});
 
 	await t.test('custom configuration and preferences survive a second-device restart', async () => {
@@ -329,6 +336,41 @@ test('two local devices sync through Workers, D1 and R2 without losing offline e
 		assert.deepEqual(await b.page.evaluate(async () => (await (await import('/src/lib/db.ts')).db.entries.get('2026-12-25')).tags), ['repaired']);
 	});
 
+	await t.test('invalid photo uploads and unsupported IDs can be removed without blocking the queue', async () => {
+		for (const refusal of ['signature', 'size', 'server']) {
+			await a.page.evaluate(async (refusal) => {
+				const { db } = await import('/src/lib/db.ts');
+				const { saveEntry, savePlan } = await import('/src/lib/store.svelte.ts');
+				const canvas = document.createElement('canvas'); canvas.width = canvas.height = 4;
+				const jpeg = refusal === 'signature' ? new Uint8Array([1, 2, 3]).buffer : refusal === 'size' ? new ArrayBuffer(5 * 1024 * 1024 + 1) : await (await fetch(canvas.toDataURL('image/jpeg'))).arrayBuffer();
+				await saveEntry('2026-12-26', (day) => { day.photos = [`refused-${refusal}`]; }, { id: `refused-${refusal}`, save: () => db.photos.put({ id: `refused-${refusal}`, jpeg }) });
+				await savePlan('grounding', `Independent of ${refusal} photo refusal`);
+			}, refusal);
+			if (refusal === 'server') await a.context.route('**/api/photos/refused-server', (route) => route.fulfill({ status: 415, contentType: 'application/json', body: '{"error":"jpeg_required"}' }));
+			await run(a.page, 'synchronize');
+			await run(b.page, 'synchronize');
+			assert.equal(await b.page.evaluate(async () => (await (await import('/src/lib/db.ts')).db.plan.get('grounding')).value), `Independent of ${refusal} photo refusal`);
+			await a.page.evaluate(async () => (await import('/src/lib/store.svelte.ts')).deleteEntry('2026-12-26'));
+			await a.context.unroute('**/api/photos/refused-server');
+			await run(a.page, 'synchronize');
+			await idle(a.page);
+		}
+		for (const state of ['fresh', 'pending', 'rejected']) {
+			await a.page.evaluate(async () => {
+				const { saveMeds, store } = await import('/src/lib/store.svelte.ts');
+				await saveMeds([...store.meds, { id: 'legacy.med', name: 'Imported legacy ID', dose: '', perDay: 1, order: 99 }]);
+			});
+			if (state === 'rejected') await run(a.page, 'synchronize');
+			if (state === 'fresh') await a.page.evaluate(async () => (await import('/src/lib/db.ts')).db.outbox.filter((item) => item.id === 'legacy.med').delete());
+			await a.page.evaluate(async () => {
+				const { saveMeds, store } = await import('/src/lib/store.svelte.ts');
+				await saveMeds(store.meds.filter((med) => med.id !== 'legacy.med'));
+			});
+			await run(a.page, 'synchronize');
+			await idle(a.page);
+		}
+	});
+
 	await t.test('backup photo replacements cannot change archived pending bytes', async () => {
 		await b.context.route('**/api/**', (route) => route.abort());
 		await a.page.evaluate(async () => {
@@ -413,6 +455,7 @@ test('two local devices sync through Workers, D1 and R2 without losing offline e
 			const { settings, savePreferences } = await import('/src/lib/settings.svelte.ts');
 			settings.noteFont = 'sans';
 			await savePreferences();
+			await (await import('/src/lib/store.svelte.ts')).saveEntry('2026-12-27', (day) => { day.note = 'Downloaded note survives screen failure'; });
 		});
 		await run(b.page, 'synchronize');
 		const result = await a.page.evaluate(async () => {
@@ -426,12 +469,50 @@ test('two local devices sync through Workers, D1 and R2 without losing offline e
 			let error;
 			try { await synchronize(); error = sync.error; }
 			finally { IDBObjectStore.prototype.getAll = getAll; }
-			await synchronize();
-			return { error, font: settings.noteFont, retry: sync.error };
+			const blocked = await (await import('/src/lib/store.svelte.ts')).saveEntry('2026-12-27', (day) => { day.mood = 1; });
+			return { error, font: settings.noteFont, blocked };
 		});
-		assert.deepEqual(result, { error: 'reload_required', font: 'sans', retry: '' });
+		assert.deepEqual(result, { error: 'reload_required', font: 'sans', blocked: false });
+		await expect(a.page.locator('.banner')).toContainText('Reload before editing');
+		await shot(a.page, 'sync-refresh-required', a.page.locator('.banner'));
+		await run(a.page, 'synchronize');
+		await a.page.evaluate(async () => (await import('/src/lib/store.svelte.ts')).saveEntry('2026-12-27', (day) => { day.mood = 2; }));
+		await run(a.page, 'synchronize');
 		await run(b.page, 'synchronize');
 		assert.equal(await b.page.evaluate(async () => (await import('/src/lib/settings.svelte.ts')).settings.noteFont), 'sans');
+		assert.equal(await b.page.evaluate(async () => (await (await import('/src/lib/db.ts')).db.entries.get('2026-12-27')).note), 'Downloaded note survives screen failure');
+	});
+
+	await t.test('a local preference edit preserves unrelated cloud fields committed before adoption', async () => {
+		await idle(a.page);
+		const result = await a.page.evaluate(async () => {
+			const { db } = await import('/src/lib/db.ts');
+			const { putRecord, keyOf } = await import('/src/lib/sync-db.ts');
+			const { settings, savePreferences } = await import('/src/lib/settings.svelte.ts');
+			const account = await db.cloud.get('account');
+			const key = keyOf(account.accountId, 'settings', 'preferences');
+			const current = await db.cloudRecords.get(key);
+			// Model the pull transaction committed by another window, before localStorage adoption.
+			await db.transaction('rw', db.tables, () => putRecord({ ...current, data: { ...current.data, noteFont: 'serif' } }));
+			settings.sleepTimes = true;
+			await savePreferences();
+			return { stored: (await db.preferences.get('preferences')).data.noteFont, shown: settings.noteFont, edited: settings.sleepTimes };
+		});
+		assert.deepEqual(result, { stored: 'serif', shown: 'serif', edited: true });
+		const rapid = await a.page.evaluate(async () => {
+			const { settings, savePreferences } = await import('/src/lib/settings.svelte.ts');
+			const original = settings.theme;
+			settings.theme = original === 'dark' ? 'light' : 'dark';
+			const first = savePreferences();
+			settings.theme = original;
+			await Promise.all([first, savePreferences()]);
+			return { original, shown: settings.theme, stored: (await (await import('/src/lib/db.ts')).db.preferences.get('preferences')).data.theme };
+		});
+		assert.equal(rapid.shown, rapid.original);
+		assert.equal(rapid.stored, rapid.original);
+		await run(a.page, 'synchronize');
+		await run(b.page, 'synchronize');
+		assert.equal(await b.page.evaluate(async () => (await import('/src/lib/settings.svelte.ts')).settings.noteFont), 'serif');
 	});
 
 	await t.test('new local preferences invalidate an older cloud recovery marker', async () => {

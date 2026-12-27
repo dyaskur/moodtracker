@@ -91,6 +91,18 @@ test('merging keeps the newer version of each day, its photos, and icons from bo
 	expect(new Set(ids).size).toBe(ids.length);
 });
 
+test('merging repairs missing photos on retained days without replacing known local bytes', async () => {
+	const backup = await readBackup(await makeBackup(settings));
+	await db.photos.delete('p1');
+	await db.photos.put({ id: 'p2', jpeg: jpeg(17) });
+	await restore(backup, 'merge'); // equal timestamps retain the local days
+	const imported = entries.get('2026-12-01')!.photos[0];
+	expect(imported).not.toBe('p1');
+	expect(new Uint8Array((await db.photos.get(imported))!.jpeg)).toEqual(new Uint8Array(jpeg(100_001)));
+	expect(entries.get('2026-12-02')!.photos).toEqual(['p2']);
+	expect(new Uint8Array((await db.photos.get('p2'))!.jpeg)).toEqual(new Uint8Array(jpeg(17)));
+});
+
 test('merging blocks from before an update keeps the new ones in their place', async () => {
 	const backup = await readBackup(await makeBackup(settings));
 	await db.blocks.where('id').anyOf('goals', 'exercise', 'steps').delete();

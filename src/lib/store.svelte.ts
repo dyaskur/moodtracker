@@ -34,6 +34,7 @@ let goals = $state.raw<Goal[]>([]);
 const liveGoals = $derived(goals.filter(({ id }) => icons.has(id))); // a deleted icon takes its goal along
 let today = $state(toKey(new Date()));
 let restoring = $state(false);
+let reloadRequired = $state(false);
 let planConflict = $state(false);
 let planEpoch = '';
 let planEdits = 0;
@@ -49,6 +50,7 @@ export const store = {
 	get goals() { return liveGoals; },
 	get today() { return today; },
 	get restoring() { return restoring; }, // here or in another window. Restoring.svelte covers the app, because a tap would save an old copy over the restored day
+	get reloadRequired() { return reloadRequired; },
 	get saveFailed() { return failed.size > 0; },
 	get planConflict() { return planConflict; }
 };
@@ -80,7 +82,7 @@ export async function load() {
 		db.meds.orderBy('order').toArray(),
 		db.goals.orderBy('order').toArray(),
 		db.transaction('r', db.plan, db.meta, () => Promise.all([db.plan.toArray(), db.meta.get('restore')]))
-	]);
+	]).catch((error) => { reloadRequired = true; throw error; });
 	if (generation !== loadGeneration) return;
 	entries.clear();
 	for (const entry of e) entries.set(entry.date, entry);
@@ -92,11 +94,12 @@ export async function load() {
 		for (const { id, value } of p) plan.set(id, value);
 		planEpoch = epoch?.value ?? '';
 	}
+	reloadRequired = false;
 }
 
 /** Each field saves separately, so editing contacts cannot overwrite a grounding step in another window. */
 export function savePlan(id: PlanField, value: string) {
-	if (restoring || planConflict) return Promise.resolve(false);
+	if (restoring || reloadRequired || planConflict) return Promise.resolve(false);
 	const epoch = planEpoch;
 	planEdits++;
 	plan.set(id, value);
@@ -171,7 +174,7 @@ const isBlank = (e: Entry) =>
 /** The only way to change a day. Memory changes at once, so the screen is instant and fast taps add up; the database write follows.
  * A photo that comes or goes with the change is written or deleted in the same transaction. */
 export function saveEntry(date: string, change: (entry: Entry) => void, photo?: { id: string; save: () => Promise<unknown> }) {
-	if (restoring) return Promise.resolve(false); // a photo that was still being made smaller would save an old copy over the restored day
+	if (restoring || reloadRequired) return Promise.resolve(false); // a photo that was still being made smaller would save an old copy over the restored day
 	const entry = structuredClone(entries.get(date) ?? blank(date));
 	change(entry);
 	entry.updatedAt = Date.now();
@@ -196,6 +199,7 @@ export const deletedAt = new Map<string, number>();
 
 /** Removes the whole day, photos included. */
 export function deleteEntry(date: string) {
+	if (restoring || reloadRequired) return Promise.resolve(false);
 	const photos = entries.get(date)?.photos ?? [];
 	entries.delete(date);
 	deletedAt.set(date, performance.now());
@@ -206,6 +210,7 @@ export function deleteEntry(date: string) {
 
 /** Saves the whole list, in the order given. */
 export function saveBlocks(next: Block[]) {
+	if (restoring || reloadRequired) return Promise.resolve(false);
 	const before = new Map(savedBlocks.flatMap((block) => [[block.id, block.name], ...block.icons.map(({ id, label }) => [id, label])] as [string, string][]));
 	// A name that is saved as it is shown was typed by the person, also when it happens to be our translation.
 	savedBlocks = rename(next, (name, ours, id) => (ours && name === named(ours) && name !== before.get(id) ? ours : name)).map((block, order) => ({ ...block, order }));
@@ -213,11 +218,13 @@ export function saveBlocks(next: Block[]) {
 }
 
 export function saveMeds(next: Med[]) {
+	if (restoring || reloadRequired) return Promise.resolve(false);
 	meds = next.map((med, order) => ({ ...med, order }));
 	return write('meds', () => trackedWrite('meds', undefined, () => db.meds.clear().then(() => db.meds.bulkAdd(meds))));
 }
 
 export function saveGoals(next: Goal[]) {
+	if (restoring || reloadRequired) return Promise.resolve(false);
 	goals = next.map((goal, order) => ({ ...goal, order }));
 	return write('goals', () => trackedWrite('goals', undefined, () => db.goals.clear().then(() => db.goals.bulkAdd(goals))));
 }

@@ -192,13 +192,16 @@ export const restore = (backup: Backup, how: 'replace' | 'merge', scope?: { acco
 	let steps = backup.plan ?? [];
 	const photos = new Map(backup.photos);
 	const renamed = new Map<string, string>();
+	const missing = new Set<string>();
 	const account = await db.cloud.get('account');
 	if (scope && scope.accountId !== account?.accountId) throw new Error('cloud_binding_changed');
 	for (const [id, jpeg] of backup.photos) {
-		const previous = (account && await db.cloudPhotos.get(keyOf(account.accountId, 'entries', id))) || await db.photos.get(id);
+		const local = await db.photos.get(id);
+		const previous = (account && await db.cloudPhotos.get(keyOf(account.accountId, 'entries', id))) || local;
 		if (!previous || !/^[a-zA-Z0-9_-]{1,100}$/.test(id) || previous.jpeg.byteLength !== jpeg.byteLength || !new Uint8Array(previous.jpeg).every((byte, i) => byte === new Uint8Array(jpeg)[i])) {
 			const fresh = newId();
 			renamed.set(id, fresh);
+			if (!local) missing.add(id);
 			photos.delete(id);
 			photos.set(fresh, jpeg);
 		}
@@ -213,6 +216,8 @@ export const restore = (backup: Backup, how: 'replace' | 'merge', scope?: { acco
 		meds = bothMeds(await db.meds.orderBy('order').toArray(), meds);
 		goals = both(await db.goals.orderBy('order').toArray(), goals);
 	}
+	// A locally retained day may still reference bytes missing from this device.
+	days = days.map((day) => ({ ...day, photos: day.photos.map((id) => missing.has(id) ? renamed.get(id)! : id) }));
 	const here = new Set(await db.photos.toCollection().primaryKeys());
 	const exists = (id: string) => here.has(id) || photos.has(id);
 	days = days.map((day) => (day.photos.every(exists) ? day : { ...day, photos: day.photos.filter(exists) }));
