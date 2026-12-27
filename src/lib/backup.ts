@@ -7,6 +7,7 @@ import { PRESETS } from './presets.ts';
 import { changeEverything, entries, store, withNew } from './store.svelte.ts';
 import { t } from './text.ts';
 import { THEMES, type Theme } from './themes.ts';
+import { idOf, preferenceKeys, trackedRestore, type Kind } from './sync-db.ts';
 
 const VERSION = 4; // 4 adds the safety plan; older apps would silently drop it. 3 added note titles/tags; 2 added custom scales and sleep hours.
 const START = '{"app":"moodtracker",';
@@ -78,7 +79,7 @@ const period = shape({ start: time, end: time, minutes: absent });
 const hours = shape({ minutes: whole(1, 1439), start: absent, end: absent });
 const photo = shape({ id: text, jpeg: text });
 
-const valid = shape({
+const checks = {
 	saved: date,
 	plan: maybe((v) => list(shape({ id: oneOf(PLAN_FIELDS), value: text }), 0, PLAN_FIELDS.length)(v) && new Set((v as PlanStep[]).map(({ id }) => id)).size === (v as PlanStep[]).length),
 	settings: shape({
@@ -116,7 +117,22 @@ const valid = shape({
 	}), 1),
 	meds: list(shape({ id: text, name: text, dose: text, perDay: whole(0, 4), from: maybe(start), until: maybe(date), pauses: maybe(list(shape({ from: date, until: date }))) })),
 	goals: list((goal) => ['week', 'month'].some((period) => shape({ id: text, times: whole(1, MOST[period as Goal['period']]), period: oneOf([period]) })(goal)))
-});
+};
+const valid = shape(checks);
+
+/** Cloud records use the same payload checks as backups, plus their envelope identity. */
+export function validCloudData(kind: Kind, id: string, data: unknown): boolean {
+	if (kind === 'entries' ? !date(id) : kind === 'settings' ? id !== 'preferences'
+		: kind === 'plan' ? !(PLAN_FIELDS as readonly string[]).includes(id)
+		: !(kind === 'goals' ? /^[a-zA-Z0-9_.-]{1,100}$/ : /^[a-zA-Z0-9_-]{1,100}$/).test(id)) return false;
+	if (data === null) return true;
+	if (!isObject(data)) return false;
+	if (kind === 'settings') return id === 'preferences' && checks.settings(data)
+		&& oneOf(['en', 'id'])(data.language) && oneOf([true, false])(data.sleepTimes)
+		&& oneOf(['sans', 'serif'])(data.noteFont) && Object.keys(data).every((key) => (preferenceKeys as readonly string[]).includes(key));
+	if (!checks[kind]([data]) || idOf(kind, data as unknown as Entry) !== id) return false;
+	return !['blocks', 'meds', 'goals'].includes(kind) || whole(0, Number.MAX_SAFE_INTEGER)(data.order);
+}
 
 async function* linesOf(file: Blob) {
 	const reader = file.stream().pipeThrough(new TextDecoderStream()).getReader();
@@ -184,7 +200,7 @@ function bothMeds(mine: Med[], theirs: Med[]) {
 }
 
 /** Puts a checked backup on this device, in place of everything or next to it. When merging, the version of a day that was changed last wins. */
-export const restore = (backup: Backup, how: 'replace' | 'merge') => changeEverything(async () => {
+export const restore = (backup: Backup, how: 'replace' | 'merge') => changeEverything(() => trackedRestore(async () => {
 	let { entries: days, blocks, meds, goals } = backup;
 	let steps = backup.plan ?? [];
 	if (how === 'merge') {
@@ -206,4 +222,4 @@ export const restore = (backup: Backup, how: 'replace' | 'merge') => changeEvery
 	const inOrder = <Item>(items: Item[]) => items.map((item, order) => ({ ...item, order }));
 	await Promise.all([db.entries.clear(), db.blocks.clear(), db.meds.clear(), db.goals.clear(), db.plan.clear()]);
 	await Promise.all([db.entries.bulkPut(days), db.blocks.bulkPut(inOrder(blocks)), db.meds.bulkPut(inOrder(meds)), db.goals.bulkPut(inOrder(goals)), db.plan.bulkPut(steps)]);
-});
+}));

@@ -1,6 +1,8 @@
 import type { Scale } from './db.ts';
 import type { Language } from './text.ts';
 import type { Theme } from './themes.ts';
+import { db } from './db.ts';
+import { preferencesOf, trackedWrite } from './sync-db.ts';
 
 const defaults = {
 	language: (navigator.language.startsWith('id') ? 'id' : 'en') as Language, // the phone's own at first
@@ -20,10 +22,42 @@ const defaults = {
 };
 
 export const settings: typeof defaults = $state({ ...defaults, ...JSON.parse(localStorage.getItem('settings') ?? '{}') });
+let ready = $state(false);
+export const preferenceSave = $state({ failed: false });
+let saving = Promise.resolve();
+
+/** Recover a remote settings commit even if this window closed before localStorage was updated. */
+export async function applyCloudPreferences() {
+	const pending = await db.meta.get('cloud-preferences');
+	if (pending) {
+		Object.assign(settings, JSON.parse(pending.value));
+		localStorage.setItem('settings', JSON.stringify(settings));
+		await db.transaction('rw', db.meta, async () => {
+			if ((await db.meta.get('cloud-preferences'))?.value === pending.value) await db.meta.delete('cloud-preferences');
+		});
+	}
+}
+
+export async function initializePreferences() {
+	await applyCloudPreferences();
+	ready = true;
+}
+
+export function savePreferences() {
+	const data = preferencesOf(JSON.parse(JSON.stringify(settings)));
+	saving = saving.catch(() => {}).then(() => trackedWrite('settings', 'preferences', () => db.preferences.put({ id: 'preferences', data })))
+		.then(() => { preferenceSave.failed = false; }, (error) => { preferenceSave.failed = true; throw error; });
+	return saving;
+}
 
 // Another window changed them. Without this, the next change here would write the old ones back.
 addEventListener('storage', (e) => { if (e.key === 'settings' && e.newValue) Object.assign(settings, JSON.parse(e.newValue)); });
 
 $effect.root(() => {
 	$effect(() => localStorage.setItem('settings', JSON.stringify(settings)));
+	$effect(() => {
+		if (!ready) return;
+		JSON.stringify(preferencesOf(settings));
+		void savePreferences().catch(console.error);
+	});
 });

@@ -3,6 +3,7 @@ import adapter from '@sveltejs/adapter-static';
 import { sveltekit } from '@sveltejs/kit/vite';
 
 export default defineConfig({
+	server: { proxy: { '/api': { target: 'http://localhost:8788', changeOrigin: false } } },
 	plugins: [
 		sveltekit({
 			compilerOptions: {

@@ -5,6 +5,7 @@ import { ANY_HINTS, SCALES } from './levels.ts';
 import { seedBlocks } from './seed.ts';
 import { settings } from './settings.svelte.ts';
 import { named, t } from './text.ts';
+import { trackedWrite } from './sync-db.ts';
 
 /** Every logged day, by date. Screens read this; only the functions below change it. */
 export const entries = new SvelteMap<string, Entry>();
@@ -99,7 +100,7 @@ export function savePlan(id: PlanField, value: string) {
 	const epoch = planEpoch;
 	planEdits++;
 	plan.set(id, value);
-	return write(`plan-${id}`, () => db.transaction('rw', db.plan, db.meta, async () => {
+	return write(`plan-${id}`, () => trackedWrite('plan', id, async () => {
 		if ((await db.meta.get('restore'))?.value !== (epoch || undefined)) {
 			planConflict = true;
 			throw new Error('Another window restored the plan. Keep unsaved text until the window is reloaded.');
@@ -180,8 +181,10 @@ export function saveEntry(date: string, change: (entry: Entry) => void, photo?: 
 		const latest = entries.get(date); // looked up when it runs, so a second try never writes an old copy
 		return latest ? db.entries.put(latest) : db.entries.delete(date);
 	};
-	if (!photo) return write(date, save);
-	return write(photo.id, () => db.transaction('rw', db.entries, db.photos, () => Promise.all([save(), photo.save()])));
+	return write(photo?.id ?? date, () => trackedWrite('entries', date, async () => {
+		await save();
+		await photo?.save();
+	}));
 }
 
 export const toggleIcon = (date: string, id: string) => saveEntry(date, (e) => {
@@ -196,7 +199,7 @@ export function deleteEntry(date: string) {
 	const photos = entries.get(date)?.photos ?? [];
 	entries.delete(date);
 	deletedAt.set(date, performance.now());
-	return write(date, () => db.transaction('rw', db.entries, db.photos, () =>
+	return write(date, () => trackedWrite('entries', date, () =>
 		Promise.all([db.entries.delete(date), db.photos.bulkDelete(photos)])
 	));
 }
@@ -206,15 +209,15 @@ export function saveBlocks(next: Block[]) {
 	const before = new Map(savedBlocks.flatMap((block) => [[block.id, block.name], ...block.icons.map(({ id, label }) => [id, label])] as [string, string][]));
 	// A name that is saved as it is shown was typed by the person, also when it happens to be our translation.
 	savedBlocks = rename(next, (name, ours, id) => (ours && name === named(ours) && name !== before.get(id) ? ours : name)).map((block, order) => ({ ...block, order }));
-	return write('blocks', () => db.transaction('rw', db.blocks, () => db.blocks.clear().then(() => db.blocks.bulkAdd(savedBlocks))));
+	return write('blocks', () => trackedWrite('blocks', undefined, () => db.blocks.clear().then(() => db.blocks.bulkAdd(savedBlocks))));
 }
 
 export function saveMeds(next: Med[]) {
 	meds = next.map((med, order) => ({ ...med, order }));
-	return write('meds', () => db.transaction('rw', db.meds, () => db.meds.clear().then(() => db.meds.bulkAdd(meds))));
+	return write('meds', () => trackedWrite('meds', undefined, () => db.meds.clear().then(() => db.meds.bulkAdd(meds))));
 }
 
 export function saveGoals(next: Goal[]) {
 	goals = next.map((goal, order) => ({ ...goal, order }));
-	return write('goals', () => db.transaction('rw', db.goals, () => db.goals.clear().then(() => db.goals.bulkAdd(goals))));
+	return write('goals', () => trackedWrite('goals', undefined, () => db.goals.clear().then(() => db.goals.bulkAdd(goals))));
 }

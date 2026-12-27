@@ -1,0 +1,191 @@
+import { liveQuery } from 'dexie';
+import { validCloudData } from './backup.ts';
+import { db, newId, type Entry } from './db.ts';
+import { applyCloudPreferences, preferenceSave, savePreferences, settings } from './settings.svelte.ts';
+import { changeEverything, store } from './store.svelte.ts';
+import { bindAccount, chooseVersion, equal, KINDS, keyOf, preferencesOf, putRecord, type CloudAccount, type CloudRecord, type Pending } from './sync-db.ts';
+import { sync } from './sync-state.svelte.ts';
+export { sync } from './sync-state.svelte.ts';
+
+// Local integration is opt-in in builds until the production API has been provisioned.
+export const cloudAvailable = import.meta.env.DEV || import.meta.env.VITE_CLOUD_SYNC === 'true';
+
+async function request(path: string, options?: RequestInit, accountId?: string) {
+	const response = await fetch(`/api/${path}`, { ...options, headers: { ...options?.headers, ...(accountId ? { 'X-Moodtracker-Account': accountId } : {}) }, cache: 'no-store', signal: AbortSignal.timeout(30_000) });
+	if (response.status === 401) { sync.session = undefined; throw new Error('login_required'); }
+	if (response.status === 403 && (await response.clone().json()).error === 'account_mismatch') throw new Error('account_mismatch');
+	if (!response.ok && response.status !== 409) throw new Error('connection_failed');
+	return response;
+}
+
+export async function checkSession() {
+	const response = await fetch('/api/session', { cache: 'no-store', signal: AbortSignal.timeout(15_000) });
+	if (response.status === 401) { sync.session = undefined; return; }
+	if (!response.ok) throw new Error('connection_failed');
+	const { account } = await response.json();
+	if (!account || typeof account.id !== 'string' || typeof account.email !== 'string') throw new Error('invalid_response');
+	sync.session = account;
+}
+
+function checked(account: CloudAccount, value: unknown): CloudRecord {
+	const record = value as CloudRecord;
+	if (!record || !KINDS.includes(record.kind) || typeof record.id !== 'string'
+		|| !Number.isSafeInteger(record.revision) || record.revision < 0 || !validCloudData(record.kind, record.id, record.data)) throw new Error('invalid_response');
+	return { key: keyOf(account.accountId, record.kind, record.id), kind: record.kind, id: record.id, revision: record.revision, data: record.data };
+}
+
+async function photos(account: CloudAccount, record: CloudRecord) {
+	const files = new Map<string, ArrayBuffer>();
+	if (record.kind !== 'entries' || !record.data) return files;
+	for (const id of (record.data as Entry).photos) {
+		if (!/^[a-zA-Z0-9_-]{1,100}$/.test(id)) throw new Error('invalid_response');
+		if (await db.photos.get(id)) continue;
+		const response = await request(`photos/${encodeURIComponent(id)}`, undefined, account.accountId);
+		if (!response.ok) throw new Error('photo_unavailable');
+		const jpeg = await response.arrayBuffer();
+		const bytes = new Uint8Array(jpeg);
+		if (jpeg.byteLength > 5 * 1024 * 1024 || bytes[0] !== 255 || bytes[1] !== 216 || bytes[2] !== 255) throw new Error('invalid_response');
+		files.set(id, jpeg);
+	}
+	return files;
+}
+
+async function apply(change: () => Promise<void>) {
+	if (!await changeEverything(change)) throw new Error('reload_required');
+	await applyCloudPreferences();
+}
+
+async function pull(account: CloudAccount) {
+	for (;;) {
+		const page = await (await request(`changes?cursor=${account.cursor}`, undefined, account.accountId)).json();
+		if (!Array.isArray(page.changes) || page.changes.length > 100 || typeof page.hasMore !== 'boolean'
+			|| !Number.isSafeInteger(page.cursor) || page.cursor < account.cursor || (page.hasMore && page.cursor === account.cursor)) throw new Error('invalid_response');
+		const records = page.changes.map((value: unknown) => checked(account, value));
+		const files = new Map<string, ArrayBuffer>();
+		for (const record of records) for (const [id, jpeg] of await photos(account, record)) files.set(id, jpeg);
+		if (records.length) await apply(async () => {
+			for (const [id, jpeg] of files) await db.photos.put({ id, jpeg });
+			for (const record of records) {
+				const previous = await db.cloudRecords.get(record.key);
+				if (previous && previous.revision >= record.revision) continue;
+				await db.cloudRecords.put(record);
+				const pending = await db.outbox.get(record.key);
+				if (!pending) await putRecord(record);
+				else if (pending.conflict) await db.outbox.put({ ...pending, conflict: record });
+			}
+			await db.cloud.update('account', { cursor: page.cursor });
+		});
+		account.cursor = page.cursor;
+		if (!page.hasMore) break;
+	}
+}
+
+async function push(account: CloudAccount, pending: Pending) {
+	if (!validCloudData(pending.kind, pending.id, pending.data)) throw new Error('invalid_local_data');
+	if (pending.kind === 'entries' && pending.data) for (const id of (pending.data as Entry).photos) {
+		const file = await db.cloudPhotos.get(keyOf(account.accountId, 'entries', id));
+		if (!file) throw new Error('photo_unavailable');
+		const response = await request(`photos/${encodeURIComponent(id)}`, { method: 'PUT', headers: { 'Content-Type': 'image/jpeg' }, body: file.jpeg }, account.accountId);
+		if (!response.ok) throw new Error('photo_unavailable');
+	}
+	const result = await (await request('operations', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+		body: JSON.stringify({ operationId: pending.operationId, kind: pending.kind, id: pending.id, baseRevision: pending.revision, data: pending.data }) }, account.accountId)).json();
+	const record = checked(account, result.record);
+	if (record.key !== pending.key || !['applied', 'conflict'].includes(result.status)) throw new Error('invalid_response');
+	if (result.status === 'applied' && (record.revision !== pending.revision + 1 || !equal(record.data, pending.data))) throw new Error('invalid_response');
+	await apply(async () => {
+		const latest = await db.outbox.get(pending.key);
+		if (!latest || latest.operationId !== pending.operationId) return;
+		if (result.status === 'conflict' && !equal('next' in latest ? latest.next : latest.data, record.data)) {
+			await db.outbox.put({ ...latest, conflict: record }); return;
+		}
+		const previous = await db.cloudRecords.get(record.key);
+		if (!previous || previous.revision < record.revision) await db.cloudRecords.put(record);
+		await db.outbox.delete(record.key);
+		if ('next' in latest && !equal(latest.next, record.data)) await db.outbox.put({ ...record, data: latest.next!, operationId: newId() });
+		else if (previous && previous.revision > record.revision) await putRecord(previous);
+	});
+}
+
+export async function synchronize() {
+	if (sync.busy || !cloudAvailable) return;
+	sync.busy = true;
+	sync.error = '';
+	try {
+		if (!navigator.locks) throw new Error('browser_unsupported');
+		await navigator.locks.request('moodtracker-sync', async () => {
+			const account = await db.cloud.get('account');
+			if (!account?.enabled) return;
+			await savePreferences();
+			if (store.saveFailed || preferenceSave.failed) throw new Error('local_save_failed');
+			await checkSession();
+			if (!sync.session) throw new Error('login_required');
+			if (sync.session.id !== account.accountId) throw new Error('account_mismatch');
+			await pull(account);
+			// Each iteration rereads the durable queue: edits during a request become the next operation.
+			for (;;) {
+				const pending = (await db.outbox.toArray()).find((item) => item.key === keyOf(account.accountId, item.kind, item.id) && !item.conflict);
+				if (!pending) break;
+				await push(account, pending);
+			}
+			await pull(account);
+			await db.cloud.update('account', { synced: Date.now() });
+		});
+	} catch (error) { sync.error = error instanceof Error ? error.message : 'connection_failed'; }
+	finally {
+		sync.busy = false;
+		// An edit can arrive after the queue was drained but while the final pull was still in flight.
+		if (!sync.error && sync.account?.enabled && sync.pending > sync.conflicts.length) queueMicrotask(() => void synchronize());
+	}
+}
+
+export async function connectCloud() {
+	await checkSession();
+	if (!sync.session) throw new Error('login_required');
+	await navigator.locks.request('moodtracker-sync', () => bindAccount(sync.session!, preferencesOf(JSON.parse(JSON.stringify(settings)))));
+	await synchronize();
+}
+
+export async function disconnectCloud() {
+	await navigator.locks.request('moodtracker-sync', async () => {
+		await db.cloud.update('account', { enabled: false });
+		// Local pause must work offline; an expired server session is harmless until explicitly reconnected.
+		try { await request('auth/logout', { method: 'POST' }); } catch { /* paused locally */ }
+		sync.session = undefined;
+		sync.error = '';
+	});
+}
+
+export async function resolveCloud(key: string, mine: boolean) {
+	await navigator.locks.request('moodtracker-sync', async () => {
+		const account = await db.cloud.get('account');
+		const pending = await db.outbox.get(key);
+		if (!account || !pending?.conflict) return;
+		const files = mine ? new Map<string, ArrayBuffer>() : await photos(account, pending.conflict);
+		await apply(async () => {
+			for (const [id, jpeg] of files) await db.photos.put({ id, jpeg });
+			await chooseVersion(key, mine);
+		});
+	});
+	await synchronize();
+}
+
+/** One app-wide observer, not one per settings visit. No polling or requests for local-only users. */
+export function startSync() {
+	if (!cloudAvailable) return () => {};
+	let timer: ReturnType<typeof setTimeout>;
+	const subscription = liveQuery(async () => ({ account: await db.cloud.get('account'), pending: await db.outbox.toArray() })).subscribe({
+		next({ account, pending }) {
+			sync.account = account;
+			sync.pending = pending.length;
+			sync.conflicts = pending.filter((item) => item.conflict);
+			clearTimeout(timer);
+			if (account?.enabled && pending.some((item) => !item.conflict) && !sync.busy) timer = setTimeout(() => void synchronize(), 1000);
+		}, error() { sync.error = 'local_save_failed'; }
+	});
+	const resume = () => { if (document.visibilityState === 'visible') void synchronize(); };
+	addEventListener('online', resume);
+	document.addEventListener('visibilitychange', resume);
+	void synchronize();
+	return () => { clearTimeout(timer); subscription.unsubscribe(); removeEventListener('online', resume); document.removeEventListener('visibilitychange', resume); };
+}

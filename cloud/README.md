@@ -1,6 +1,6 @@
 # Cloud sync foundation
 
-The Worker in this directory runs locally. It does not change the offline app or enable sync on the live site. There is no production database, bucket, OAuth client or API deployment yet.
+The Worker and optional PWA sync client run locally. Sync is hidden in production builds unless `VITE_CLOUD_SYNC=true` is explicitly set. There is no production database, bucket or API deployment yet.
 
 ## Run without a Cloudflare account
 
@@ -11,12 +11,22 @@ npm ci --prefix cloud
 npm run check --prefix cloud
 npm test --prefix cloud
 npm run migrate:local --prefix cloud
-npm run dev --prefix cloud
+npm run dev --prefix cloud -- --port 8788
 ```
 
 Tests use the Workers runtime with isolated local D1 and R2 storage. Google is simulated, including authorization-code exchange, PKCE and account identity. They never contact Google or a Cloudflare account. The build command is a Wrangler dry run, not a deployment.
 
-Local development listens on port 8787. Without Google credentials, sign-in returns `503 login_not_configured`; there is no development bypass in the Worker. For a real local login, copy `.dev.vars.example` to `.dev.vars`, supply a Google **Web application** OAuth client and register `http://localhost:8787/api/auth/callback`. Never commit the secret. Local data lives under `.wrangler/`, separate from production.
+The local Worker listens on port 8788 with `APP_ORIGIN=http://localhost:8787`. In a second terminal, start the PWA from the repository root:
+
+```sh
+npm run dev -- --port 8787 --strictPort
+```
+
+Open `http://localhost:8787/settings`. Vite forwards `/api/*` to the Worker and preserves the app origin, so the app, cookies and OAuth callback share one origin. Without Google credentials, sign-in returns `503 login_not_configured`; there is no development bypass in the Worker. For a real local login, copy `cloud/.dev.vars.example` to `cloud/.dev.vars`, supply a Google **Web application** OAuth client and register `http://localhost:8787/api/auth/callback`. Never commit the secret. Local data lives under `cloud/.wrangler/`, separate from production.
+
+Sign in, then confirm the account before uploading the journal. Disconnect pauses sync locally, including offline, and keeps pending changes bound to that account. Reconnect with the same account. A different account needs a separate browser profile; this client intentionally does not switch an existing journal between people.
+
+`npm run test:sync` from the repository root exercises two isolated browser profiles against real local Workers/D1/R2. It uses disposable seeded sessions, not real Google credentials. The separate API tests cover Google OpenID Connect with simulated provider responses.
 
 ## HTTP contract
 
@@ -53,7 +63,7 @@ An operation is a JSON object of at most 256 KiB:
 }
 ```
 
-Kinds are `entries`, `blocks`, `meds`, `goals`, `plan` and `settings`. Non-entry records use their own `id`; each plan field is a record. Settings use the single ID `preferences` and allow only `language`, `theme`, `beans`, `weekStart`, `conditions`, `scales`, `sleepTimes`, and `noteFont`. PINs and device onboarding state are refused. The server validates the envelope, record identity and photo references; the future client must also validate the full application payload before applying it locally.
+Kinds are `entries`, `blocks`, `meds`, `goals`, `plan` and `settings`. Non-entry records use their own `id`; each plan field is a record. Settings use the single ID `preferences` and allow only `language`, `theme`, `beans`, `weekStart`, `conditions`, `scales`, `sleepTimes`, and `noteFont`. PINs and device onboarding state are refused. The server validates the envelope, record identity and photo references; the client reuses the backup payload checks before applying incoming records. Authenticated sync requests include `X-Moodtracker-Account`; the server refuses a session that switched accounts after the client checked it.
 
 `baseRevision: 0` means the record has never existed. Set `data: null` to delete. A successful response has `status: "applied"` and `{ kind, id, revision, data }` in `record`. A stale revision returns HTTP 409 with `status: "conflict"` and that same shape containing the current server version. The submitted version and the response are saved together. The client must retain its pending version and ask the person to choose; it must not automatically retry against the newer revision. The resolving choice uses a new operation ID and the latest revision.
 
@@ -66,7 +76,7 @@ Deleted records, change history and operation responses are retained indefinitel
 1. Approve a same-origin `/api/*` deployment. Pages Functions can host this handler without moving DNS; a standalone Worker would need an approved routing arrangement. No production routing or Pages deployment script is changed here.
 2. Approve one D1 database and a private Standard-class R2 bucket in the intended account. Configure bindings separately for previews and production. Do not point pull-request code at production data.
 3. Configure a Google web OAuth client with the approved callback, then install its secret through the deployment's secret mechanism. Never paste secrets into an issue or PR.
-4. Connect the PWA: durable account-bound outbox, confirmation before first upload, full incoming-record validation, pull/apply transactions, conflict UI, photo downloads, restore handling, retry and disconnect. Logging must still work with no account.
+4. Review the local PWA integration before setting `VITE_CLOUD_SYNC=true`. It includes a durable account-bound outbox, first-upload confirmation, incoming-record validation, conflict choices, photo downloads, restore tracking, retry and disconnect. Logging still works with no account. Photo/history cleanup is deliberately deferred so pending versions cannot lose their files.
 5. Verify real Google login, two physical devices, offline/restart/reconnect, account switching and free-plan CPU limits before exposing a sync switch.
 
 ## Free allowances are limits, not an unlimited-free promise

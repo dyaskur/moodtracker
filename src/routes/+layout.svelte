@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { MediaQuery } from 'svelte/reactivity';
+	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import '../app.css';
@@ -7,7 +8,8 @@
 	import Lock from '#lib/Lock.svelte';
 	import { checkLock } from '#lib/lock.svelte.ts';
 	import Restoring from '#lib/Restoring.svelte';
-	import { settings } from '#lib/settings.svelte.ts';
+	import { initializePreferences, settings } from '#lib/settings.svelte.ts';
+	import { startSync } from '#lib/sync.ts';
 	import { entries, load, refreshToday, store } from '#lib/store.svelte.ts';
 	import { t } from '#lib/text.ts';
 	import type { LayoutProps } from './$types';
@@ -22,6 +24,7 @@
 
 	/** A new person first sees /welcome, and nobody else does: its button would hide symptoms they have chosen. */
 	async function start() {
+		await initializePreferences();
 		await load();
 		if (entries.size || store.meds.length) settings.welcomed = true;
 		const welcome = page.url.pathname === '/welcome';
@@ -44,6 +47,13 @@
 		const timer = setInterval(look, 60_000); // the app can stay open past midnight
 		return () => clearInterval(timer);
 	});
+	const startup = start();
+	onMount(() => {
+		let closed = false;
+		let stop = () => {};
+		void startup.then(() => { if (!closed) stop = startSync(); }).catch(() => {});
+		return () => { closed = true; stop(); };
+	});
 </script>
 
 <svelte:document onvisibilitychange={look} />
@@ -52,7 +62,7 @@
 	<p class="banner" role="alert">{t('Another window restored your safety plan. Copy any unsaved text, then reload this window. The restored plan has not been overwritten.')}</p>
 {:else if store.saveFailed}<p class="banner" role="alert">{t("Your last change wasn't saved. Free some space on this device, then try again.")}</p>{/if}
 
-{#await start() then}
+{#await startup then}
 	{@render children()}
 	<InstallSheet />
 	<Lock />

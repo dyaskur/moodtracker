@@ -46,6 +46,9 @@ async function route(request: Request, env: Env): Promise<Response> {
 	if (login) return login;
 	const account = await session(request, env);
 	if (!account) return error('login_required', 401);
+	// A session can change in another tab between checking it and sending an operation.
+	const expected = request.headers.get('X-Moodtracker-Account');
+	if (expected && expected !== account.id) return error('account_mismatch', 403);
 	if (url.pathname === '/api/session' && request.method === 'GET') return Response.json({ account });
 
 	if (url.pathname === '/api/changes' && request.method === 'GET') {

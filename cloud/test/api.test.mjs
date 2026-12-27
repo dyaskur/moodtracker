@@ -174,6 +174,11 @@ test('accounts cannot read or alter each other’s records or immutable photos',
 	const date = '2026-12-26';
 	const image = new Uint8Array([0xff, 0xd8, 0xff, 12, 34]);
 	const put = (cookie, bytes = image) => a.call('/api/photos/photo-1', cookie, { method: 'PUT', headers: { 'Content-Type': 'image/jpeg' }, body: bytes });
+	const aliceId = (await (await a.call('/api/session', alice)).json()).account.id;
+	// Another tab replaced the session after the client checked it: refuse the old journal's requests.
+	assert.equal((await a.call('/api/changes', bob, { headers: { 'X-Moodtracker-Account': aliceId } })).status, 403);
+	assert.equal((await a.call('/api/photos/photo-1', bob, { method: 'PUT', headers: { 'Content-Type': 'image/jpeg', 'X-Moodtracker-Account': aliceId }, body: image })).status, 403);
+	assert.equal((await a.call('/api/operations', bob, { method: 'POST', headers: { 'X-Moodtracker-Account': aliceId }, body: JSON.stringify({ operationId: 'switched-session', kind: 'entries', id: date, baseRevision: 0, data: entry(date, 'wrong account') }) })).status, 403);
 	assert.equal((await a.push(alice, 'photo-day', date, 0, entry(date, 'with photo', ['photo-1']))).status, 409);
 	assert.equal((await put(alice)).status, 204);
 	assert.equal((await put(alice)).status, 204);
