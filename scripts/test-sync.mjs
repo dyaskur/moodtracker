@@ -311,6 +311,24 @@ test('two local devices sync through Workers, D1 and R2 without losing offline e
 		assert.equal(await b.page.evaluate(async () => (await (await import('/src/lib/db.ts')).db.entries.get('2026-12-25')).note), 'Repaired after a definitive HTTP refusal');
 	});
 
+	await t.test('unsupported local records do not block other changes and recover after editing', async () => {
+		await a.page.evaluate(async () => {
+			const { saveEntry, savePlan } = await import('/src/lib/store.svelte.ts');
+			await saveEntry('2026-12-25', (day) => { day.tags = ['duplicate', 'duplicate']; });
+			await savePlan('grounding', 'Sync beyond an unsupported record');
+		});
+		await run(a.page, 'synchronize');
+		await run(b.page, 'synchronize');
+		assert.equal(await b.page.evaluate(async () => (await (await import('/src/lib/db.ts')).db.plan.get('grounding')).value), 'Sync beyond an unsupported record');
+		await expect(a.page.getByRole('alert')).toContainText('not supported by cloud sync');
+		await shot(a.page, 'sync-unsupported');
+		await a.page.evaluate(async () => (await import('/src/lib/store.svelte.ts')).saveEntry('2026-12-25', (day) => { day.tags = ['repaired']; }));
+		await run(a.page, 'synchronize');
+		await idle(a.page);
+		await run(b.page, 'synchronize');
+		assert.deepEqual(await b.page.evaluate(async () => (await (await import('/src/lib/db.ts')).db.entries.get('2026-12-25')).tags), ['repaired']);
+	});
+
 	await t.test('backup photo replacements cannot change archived pending bytes', async () => {
 		await b.context.route('**/api/**', (route) => route.abort());
 		await a.page.evaluate(async () => {
@@ -325,6 +343,19 @@ test('two local devices sync through Workers, D1 and R2 without losing offline e
 		await run(b.page, 'synchronize');
 		assert.equal(downloads, 1); // shared across two current entry records in the same page
 		await b.context.unroute('**/api/photos/walk-photo');
+		await a.page.evaluate(async () => (await import('/src/lib/store.svelte.ts')).saveEntry('2026-12-23', (day) => { day.note = 'Reuse the cached photo without rewriting it'; }));
+		await run(a.page, 'synchronize');
+		await b.page.evaluate(async () => {
+			const { synchronize, sync } = await import('/src/lib/sync.ts');
+			const put = IDBObjectStore.prototype.put;
+			IDBObjectStore.prototype.put = function (...args) {
+				if (this.name === 'photos') throw new DOMException('No space for another photo write', 'QuotaExceededError');
+				return put.apply(this, args);
+			};
+			try { await synchronize(); if (sync.error) throw new Error(sync.error); }
+			finally { IDBObjectStore.prototype.put = put; }
+		});
+		assert.equal(await b.page.evaluate(async () => (await (await import('/src/lib/db.ts')).db.entries.get('2026-12-23')).note), 'Reuse the cached photo without rewriting it');
 		await a.context.route('**/api/operations', (route) => route.abort());
 		await a.page.evaluate(async () => {
 			await (await import('/src/lib/store.svelte.ts')).saveEntry('2026-12-27', (day) => { day.note = 'Upload original photo before restore'; });
@@ -356,6 +387,51 @@ test('two local devices sync through Workers, D1 and R2 without losing offline e
 			const day = await db.entries.get('2026-12-27');
 			return day.photos[0] !== 'walk-photo' && !!await db.photos.get(day.photos[0]);
 		}), true);
+		// A new device cannot know whether an imported ID already exists remotely.
+		const fresh = await device('alice-a');
+		await fresh.page.goto(`${origin}/backup`);
+		await expect(fresh.page.getByRole('button', { name: 'Make a backup' })).toBeVisible();
+		const imported = await fresh.page.evaluate(async () => {
+			const { makeBackup, readBackup, restore } = await import('/src/lib/backup.ts');
+			const { settings } = await import('/src/lib/settings.svelte.ts');
+			const { db } = await import('/src/lib/db.ts');
+			const backup = await readBackup(await makeBackup(settings));
+			const jpeg = await (await fetch(document.createElement('canvas').toDataURL('image/jpeg'))).arrayBuffer();
+			backup.photos = new Map([['walk-photo', jpeg], ['legacy photo/id', jpeg]]);
+			backup.entries = [{ date: '2026-12-22', scales: {}, icons: [], note: 'Imported on a new device', photos: [...backup.photos.keys()], updatedAt: 1 }];
+			await restore(backup, 'replace');
+			return (await db.entries.get('2026-12-22')).photos;
+		});
+		assert.equal(imported.length, 2);
+		assert.ok(imported.every((id) => /^[a-zA-Z0-9_-]{1,100}$/.test(id) && id !== 'walk-photo'));
+		await fresh.context.close();
+	});
+
+	await t.test('cloud preferences survive a failed screen refresh and same-window retry', async () => {
+		await idle(a.page);
+		await b.page.evaluate(async () => {
+			const { settings, savePreferences } = await import('/src/lib/settings.svelte.ts');
+			settings.noteFont = 'sans';
+			await savePreferences();
+		});
+		await run(b.page, 'synchronize');
+		const result = await a.page.evaluate(async () => {
+			const { synchronize, sync } = await import('/src/lib/sync.ts');
+			const { settings } = await import('/src/lib/settings.svelte.ts');
+			const getAll = IDBObjectStore.prototype.getAll;
+			IDBObjectStore.prototype.getAll = function (...args) {
+				if (this.name === 'entries') throw new DOMException('Screen refresh failed', 'UnknownError');
+				return getAll.apply(this, args);
+			};
+			let error;
+			try { await synchronize(); error = sync.error; }
+			finally { IDBObjectStore.prototype.getAll = getAll; }
+			await synchronize();
+			return { error, font: settings.noteFont, retry: sync.error };
+		});
+		assert.deepEqual(result, { error: 'reload_required', font: 'sans', retry: '' });
+		await run(b.page, 'synchronize');
+		assert.equal(await b.page.evaluate(async () => (await import('/src/lib/settings.svelte.ts')).settings.noteFont), 'sans');
 	});
 
 	await t.test('new local preferences invalidate an older cloud recovery marker', async () => {

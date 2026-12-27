@@ -50,7 +50,7 @@
 		{#if sync.session || sync.account?.enabled}<button class="quiet" disabled={working || sync.busy} onclick={() => act(disconnectCloud)}>{t('Disconnect')}</button>{/if}
 	</div>
 	{#each sync.rejected as item (item.key)}
-		<p class="problem" role="alert">{item.kind} · {item.id}: {t('This record is too large to sync. It is safe on this device. Shorten it or delete it to retry; other records can still sync.')}</p>
+		<p class="problem" role="alert">{item.kind} · {item.id}: {t(item.rejected === 'too_large' ? 'This record is too large to sync. It is safe on this device. Shorten it or delete it to retry; other records can still sync.' : 'This record is not supported by cloud sync. It is safe on this device. Edit or remove it to retry; other records can still sync.')}</p>
 	{/each}
 	{#if sync.conflicts.length}
 		<h3>{t('Choose which version to keep')}</h3>

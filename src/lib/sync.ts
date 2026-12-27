@@ -52,8 +52,9 @@ async function photos(account: CloudAccount, record: CloudRecord, files = new Ma
 }
 
 async function apply(change: () => Promise<void>) {
-	if (!await changeEverything(change)) throw new Error('reload_required');
+	const refreshed = await changeEverything(change);
 	await applyCloudPreferences();
+	if (!refreshed) throw new Error('reload_required');
 }
 
 async function pull(account: CloudAccount) {
@@ -65,12 +66,15 @@ async function pull(account: CloudAccount) {
 		const files = new Map<string, ArrayBuffer>();
 		for (const record of records) await photos(account, record, files);
 		if (records.length) await apply(async () => {
-			for (const [id, jpeg] of files) await db.photos.put({ id, jpeg });
 			for (const record of records) {
 				const previous = await db.cloudRecords.get(record.key);
 				if (previous && previous.revision >= record.revision) continue;
 				await db.cloudRecords.put(record);
 				const pending = await db.outbox.get(record.key);
+				// Retain bytes only for an adopted entry or an explicit cloud conflict.
+				if ((!pending || pending.conflict) && record.kind === 'entries' && record.data) {
+					for (const id of (record.data as Entry).photos) if (!await db.photos.get(id)) await db.photos.put({ id, jpeg: files.get(id)! });
+				}
 				if (!pending) await putRecord(record);
 				else if (pending.conflict) await db.outbox.put({ ...pending, conflict: record });
 			}
@@ -82,17 +86,17 @@ async function pull(account: CloudAccount) {
 }
 
 async function push(account: CloudAccount, pending: Pending) {
-	if (!validCloudData(pending.kind, pending.id, pending.data)) throw new Error('invalid_local_data');
 	const body = JSON.stringify({ operationId: pending.operationId, kind: pending.kind, id: pending.id, baseRevision: pending.revision, data: pending.data });
-	const reject = () => db.transaction('rw', db.outbox, async () => {
+	const reject = (reason: Pending['rejected']) => db.transaction('rw', db.outbox, async () => {
 		const latest = await db.outbox.get(pending.key);
 		if (!latest || latest.operationId !== pending.operationId) return;
 		// Only a definitive refusal permits replacing an immutable request.
 		await db.outbox.put('next' in latest
 			? { key: latest.key, kind: latest.kind, id: latest.id, revision: latest.revision, data: latest.next!, operationId: newId() }
-			: { ...latest, rejected: 'too_large' });
+			: { ...latest, rejected: reason });
 	});
-	if (new TextEncoder().encode(body).byteLength > MAX_RECORD) { await reject(); return; }
+	if (!validCloudData(pending.kind, pending.id, pending.data)) { await reject('invalid_record'); return; }
+	if (new TextEncoder().encode(body).byteLength > MAX_RECORD) { await reject('too_large'); return; }
 	if (pending.kind === 'entries' && pending.data) for (const id of (pending.data as Entry).photos) {
 		const file = await db.cloudPhotos.get(keyOf(account.accountId, 'entries', id));
 		if (!file) throw new Error('photo_unavailable');
@@ -100,7 +104,7 @@ async function push(account: CloudAccount, pending: Pending) {
 		if (!response.ok) throw new Error('photo_unavailable');
 	}
 	const response = await request('operations', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body }, account.accountId);
-	if (response.status === 413) { await reject(); return; }
+	if (response.status === 413) { await reject('too_large'); return; }
 	const result = await response.json();
 	let record = checked(account, result.record);
 	if (record.key !== pending.key || !['applied', 'conflict'].includes(result.status)) throw new Error('invalid_response');
@@ -129,6 +133,7 @@ export async function synchronize() {
 		await navigator.locks.request('moodtracker-sync', async () => {
 			const account = await db.cloud.get('account');
 			if (!account?.enabled) return;
+			await applyCloudPreferences();
 			await savePreferences();
 			if (store.saveFailed || preferenceSave.failed) throw new Error('local_save_failed');
 			await checkSession();
@@ -179,7 +184,7 @@ export async function resolveCloud(expected: Pending, mine: boolean) {
 		if (!account || !expected.conflict) return;
 		const files = mine ? new Map<string, ArrayBuffer>() : await photos(account, expected.conflict);
 		await apply(async () => {
-			for (const [id, jpeg] of files) await db.photos.put({ id, jpeg });
+			for (const [id, jpeg] of files) if (!await db.photos.get(id)) await db.photos.put({ id, jpeg });
 			await chooseVersion(expected, mine);
 		});
 	});

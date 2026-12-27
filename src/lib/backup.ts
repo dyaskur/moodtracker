@@ -196,7 +196,7 @@ export const restore = (backup: Backup, how: 'replace' | 'merge', scope?: { acco
 	if (scope && scope.accountId !== account?.accountId) throw new Error('cloud_binding_changed');
 	for (const [id, jpeg] of backup.photos) {
 		const previous = (account && await db.cloudPhotos.get(keyOf(account.accountId, 'entries', id))) || await db.photos.get(id);
-		if (previous && (previous.jpeg.byteLength !== jpeg.byteLength || !new Uint8Array(previous.jpeg).every((byte, i) => byte === new Uint8Array(jpeg)[i]))) {
+		if (!previous || !/^[a-zA-Z0-9_-]{1,100}$/.test(id) || previous.jpeg.byteLength !== jpeg.byteLength || !new Uint8Array(previous.jpeg).every((byte, i) => byte === new Uint8Array(jpeg)[i])) {
 			const fresh = newId();
 			renamed.set(id, fresh);
 			photos.delete(id);
