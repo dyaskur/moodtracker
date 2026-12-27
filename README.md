@@ -66,6 +66,8 @@ npm run preview    # open that build, with offline use
 
 [docs/PLAN.md](docs/PLAN.md) explains the design, the rules the code follows and where everything is. Each feature has its own file in [docs/tasks](docs/tasks).
 
+Optional cloud sync is being built separately in [`cloud/`](cloud/README.md), using Workers, D1 and R2 instead of Dexie Cloud. Its API and Google login flow can be tested locally. The PWA is not connected to it yet, and normal app development needs no cloud account or credentials.
+
 ## Previews and releases
 
 The [CI workflow](.github/workflows/ci.yml) tests every pull request, puts it online at `https://pr-NUMBER.moodtracker-39h.pages.dev`, and comments with screenshots of every screen next to the ones of `main`. One from a fork is only tested, because GitHub gives forks no secrets. A push to `main` is tested the same way and then goes live at https://moodtracker.gj.lc.

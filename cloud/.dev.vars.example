@@ -1,0 +1,4 @@
+# Google web application OAuth client. These are placeholders, never real credentials.
+# Authorized redirect URI for local development: http://localhost:8787/api/auth/callback
+GOOGLE_CLIENT_ID=replace-with-client-id
+GOOGLE_CLIENT_SECRET=replace-with-client-secret

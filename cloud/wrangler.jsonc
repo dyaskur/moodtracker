@@ -1,0 +1,16 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "moodtracker-api",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": false,
+  // Local bindings only. Provisioning and production routes require a separate decision.
+  "d1_databases": [{
+    "binding": "DB",
+    "database_name": "moodtracker-local",
+    "database_id": "00000000-0000-0000-0000-000000000000",
+    "migrations_dir": "migrations"
+  }],
+  "r2_buckets": [{ "binding": "PHOTOS", "bucket_name": "moodtracker-local-photos" }],
+  "vars": { "APP_ORIGIN": "http://localhost:8787" }
+}
