@@ -10,7 +10,7 @@ const base64 = (value) => Buffer.from(JSON.stringify(value)).toString('base64url
 const digest = (value) => createHash('sha256').update(value).digest('hex');
 const entry = (date, note, photos = []) => ({ date, mood: 3, note, photos, icons: [], scales: {}, updatedAt: 1 });
 
-async function app(t, configured = true, appOrigin = origin) {
+async function app(t, configured = true, appOrigin = origin, bundle = 'dist/index.js') {
 	const origin = appOrigin;
 	let exchanges = 0;
 	const challenges = new Set();
@@ -24,7 +24,7 @@ async function app(t, configured = true, appOrigin = origin) {
 	const mf = new Miniflare({
 		workers: [{ config: {
 			name: 'api', compatibilityDate: '2026-12-01',
-			manifest: { mainModule: 'index.js', modules: { 'index.js': { type: 'esm', contents: await readFile('dist/index.js', 'utf8') } } },
+			manifest: { mainModule: 'index.js', modules: { 'index.js': { type: 'esm', contents: await readFile(bundle, 'utf8') } } },
 			env: {
 				DB: { type: 'd1', id: 'test-db' }, PHOTOS: { type: 'r2', name: 'test-photos' },
 				APP_ORIGIN: { type: 'json', value: origin },
@@ -88,9 +88,24 @@ async function app(t, configured = true, appOrigin = origin) {
 	return { mf, db, call, start, login, push, delayExchange, exchanges: () => exchanges };
 }
 
+test('the production Pages bundle supports Google login and sync only under /api', async (t) => {
+	const routes = JSON.parse(await readFile('dist/pages-routes.json', 'utf8'));
+	assert.deepEqual(routes.include, ['/api/*']);
+	assert.deepEqual(routes.exclude, []);
+	const a = await app(t, true, origin, 'dist/pages/index.js');
+	assert.deepEqual(await (await a.call('/api/session')).json(), { account: null });
+	assert.equal((await a.call('/api/changes?cursor=0')).status, 401);
+	const cookie = await a.login('pages-user');
+	assert.equal((await a.call('/api/session', cookie)).status, 200);
+	const saved = await a.push(cookie, 'pages-operation', '2026-12-27', 0, entry('2026-12-27', 'Through Pages'));
+	assert.equal(saved.status, 200);
+	const changes = await (await a.call('/api/changes?cursor=0', cookie)).json();
+	assert.equal(changes.changes[0].data.note, 'Through Pages');
+});
+
 test('Google identity, single-use state, session expiry and logout', async (t) => {
 	const a = await app(t);
-	assert.equal((await a.call('/api/session')).status, 401);
+	assert.deepEqual(await (await a.call('/api/session')).json(), { account: null });
 	const first = await a.start();
 	assert.match((await a.call(`/api/auth/callback?code=alice&state=${first.state}`, 'wrong=cookie')).headers.get('Location'), /login_failed/);
 	assert.equal(a.exchanges(), 0);
@@ -122,10 +137,10 @@ test('Google identity, single-use state, session expiry and logout', async (t) =
 	assert.equal((await a.call('/api/auth/logout', alice, { method: 'POST', headers: { Origin: 'https://evil.test' } })).status, 403);
 	assert.equal((await a.call('/api/session', alice)).status, 200);
 	assert.equal((await a.call('/api/auth/logout', alice, { method: 'POST' })).status, 204);
-	assert.equal((await a.call('/api/session', alice)).status, 401);
+	assert.deepEqual(await (await a.call('/api/session', alice)).json(), { account: null });
 	assert.equal((await a.call('/api/session', again)).status, 200);
 	await a.db.prepare('UPDATE sessions SET expires_at = 0 WHERE token_hash = ?').bind(digest(again.split('=')[1])).run();
-	assert.equal((await a.call('/api/session', again)).status, 401);
+	assert.deepEqual(await (await a.call('/api/session', again)).json(), { account: null });
 	const expired = await a.start();
 	await a.db.prepare('UPDATE oauth_attempts SET expires_at = 0').run();
 	assert.match((await a.call(`/api/auth/callback?code=alice&state=${expired.state}`, expired.cookie)).headers.get('Location'), /login_failed/);

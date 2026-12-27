@@ -20,9 +20,9 @@ async function request(path: string, options?: RequestInit, accountId?: string) 
 
 export async function checkSession() {
 	const response = await fetch('/api/session', { cache: 'no-store', signal: AbortSignal.timeout(15_000) });
-	if (response.status === 401) { sync.session = undefined; return; }
 	if (!response.ok) throw new Error('connection_failed');
 	const { account } = await response.json();
+	if (account === null) { sync.session = undefined; return; }
 	if (!account || typeof account.id !== 'string' || typeof account.email !== 'string') throw new Error('invalid_response');
 	sync.session = account;
 }

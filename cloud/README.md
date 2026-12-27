@@ -1,6 +1,6 @@
 # Cloud sync foundation
 
-The Worker and optional PWA sync client run locally. Sync is hidden in production builds unless `VITE_CLOUD_SYNC=true` is explicitly set. There is no production database, bucket or API deployment yet.
+The Worker and optional PWA sync client run locally. Production uses Pages Functions at `/api/*` on the app's own domain, without changing DNS. Sync remains hidden until the repository variable `CLOUD_SYNC_ENABLED` is `true`; only main builds enable it. Preview builds stay offline-only and never receive production bindings.
 
 ## Run without a Cloudflare account
 
@@ -36,7 +36,7 @@ The API currently requires the same origin as the app. `APP_ORIGIN` has no trail
 | --- | --- |
 | `GET /api/auth/google` | Start Google login with a ten-minute, single-use state and PKCE |
 | `GET /api/auth/callback` | Exchange the code, verify Google's account identity through OpenID Connect, set a 30-day session, return to Settings |
-| `GET /api/session` | Stable internal account ID and verified email; no token in the response |
+| `GET /api/session` | Stable internal account ID and verified email, or `{ "account": null }` when signed out; no token in the response |
 | `POST /api/auth/logout` | Revoke this session without deleting local or cloud records |
 | `POST /api/operations` | Apply one record change or return its conflict |
 | `GET /api/changes?cursor=0` | Up to 100 current record revisions after the cursor, next cursor and `hasMore` |
@@ -79,10 +79,10 @@ Restoring a bound journal also queues its replacements and deletions for the acc
 
 ## Before production activation
 
-1. Approve a same-origin `/api/*` deployment. Pages Functions can host this handler without moving DNS; a standalone Worker would need an approved routing arrangement. No production routing or Pages deployment script is changed here.
-2. Approve one D1 database and a private Standard-class R2 bucket in the intended account. Configure bindings separately for previews and production. Do not point pull-request code at production data.
-3. Configure a Google web OAuth client with the approved callback, then install its secret through the deployment's secret mechanism. Never paste secrets into an issue or PR.
-4. Review the local PWA integration before setting `VITE_CLOUD_SYNC=true`. It includes a durable account-bound outbox, first-upload confirmation, incoming-record validation, conflict choices, photo downloads, restore tracking, retry and disconnect. Logging still works with no account. Photo/history cleanup is deliberately deferred so pending versions cannot lose their files.
+1. Confirm the Cloudflare account before changing resources. The intended account is `dyas@yaskur.com`. Keep other machines' logins unchanged.
+2. Create a D1 database with `migrations/0001_sync.sql` and a private Standard-class R2 bucket. Cloudflare requires Dashboard activation of R2 first. Configure the Pages project's **production** bindings as `DB` (D1) and `PHOTOS` (R2). Leave preview bindings empty. Do not point pull-request code at production data.
+3. Set production `APP_ORIGIN=https://moodtracker.gj.lc` and the `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` secrets in Pages. Register `https://moodtracker.gj.lc/api/auth/callback` on the Google web OAuth client. Never put secrets in frontend environment variables, issues or PRs.
+4. Set repository variable `CLOUD_SYNC_ENABLED=true` only after bindings and credentials are ready. Main CI builds the PWA with `VITE_CLOUD_SYNC=true`, bundles `cloud/functions`, and deploys its Worker plus generated `_routes.json` with the app. Only `/api/*` invokes the function; static app assets stay on Pages. Screenshot fixtures use an explicitly signed-out session and never access account data. To disable the integration again, unset the repository variable and redeploy main. Offline logging remains available without an account.
 5. Verify real Google login, two physical devices, offline/restart/reconnect, account switching and free-plan CPU limits before exposing a sync switch.
 6. Confirm the pre-release photo budgets before exposure: 100 MiB or 1,000 photos per account, 1 GiB or 10,000 photos across this deployment. D1 reserves bytes and an object slot atomically before every new R2 ID, including unreferenced uploads. Interrupted uploads keep their reservation; retries of the same ID reuse it even at the limit. Reservations are not automatically reclaimed because an R2 write may have completed despite an uncertain response. These limits bound stored photos, not request charges, other projects, or a Cloudflare billing account. This never-deployed prototype adds the ledger to its initial schema; recreate disposable local databases made before it.
 

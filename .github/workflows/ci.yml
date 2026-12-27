@@ -17,6 +17,8 @@ concurrency:
 env:
   BRANCH: ${{ github.event.pull_request && format('pr-{0}', github.event.pull_request.number) || 'main' }}
   COMMIT: ${{ github.event.pull_request.head.sha }} # empty on main, where deploy.sh takes the one that is checked out
+  # Preview builds never receive production bindings or expose account sync.
+  VITE_CLOUD_SYNC: ${{ github.event_name == 'push' && vars.CLOUD_SYNC_ENABLED == 'true' && 'true' || 'false' }}
 
 jobs:
   test-and-deploy:
@@ -39,6 +41,13 @@ jobs:
       - run: npm test --prefix cloud # local D1/R2 only, no credentials or cloud deployment
       - run: npm run check
       - run: npm test # also makes the build
+
+      - name: Bundle the same-origin cloud API
+        if: env.VITE_CLOUD_SYNC == 'true'
+        run: |
+          npm run build:pages --prefix cloud
+          cp -R cloud/dist/pages build/_worker.js
+          cp cloud/dist/pages-routes.json build/_routes.json
 
       - name: Deploy to Cloudflare Pages
         id: site
