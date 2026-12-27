@@ -1,0 +1,746 @@
+// Node integration runner; browser imports below are resolved by the local Vite server.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
+import { createServer } from 'vite';
+import { chromium, webkit, expect } from '@playwright/test';
+
+const { Miniflare } = createRequire(new URL('../cloud/package.json', import.meta.url))('miniflare');
+const token = (id) => createHash('sha256').update(id).digest('hex');
+
+test('two local devices sync through Workers, D1 and R2 without losing offline edits', { timeout: 180_000 }, async (t) => {
+	let api;
+	// Test-only bridge: the browser uses the real API, not mocked sync responses.
+	const server = await createServer({ server: { port: 0 }, plugins: [{ name: 'sync-test-api', configureServer(server) {
+		server.middlewares.use('/api', async (req, res, next) => {
+			if (!api) return next();
+			try {
+				const chunks = [];
+				for await (const chunk of req) chunks.push(chunk);
+				const response = await api.dispatchFetch(`${origin}${req.originalUrl}`, { method: req.method, headers: req.headers,
+					...(!['GET', 'HEAD'].includes(req.method) ? { body: Buffer.concat(chunks) } : {}), redirect: 'manual' });
+				res.statusCode = response.status;
+				for (const [key, value] of response.headers) res.setHeader(key, value);
+				res.end(Buffer.from(await response.arrayBuffer()));
+			} catch (error) { next(error); }
+		});
+	} }] });
+	t.after(() => server.close());
+	await server.listen();
+	const origin = `http://localhost:${server.httpServer.address().port}`;
+	api = new Miniflare({ workers: [{ config: { name: 'api', compatibilityDate: '2026-12-01',
+		manifest: { mainModule: 'index.js', modules: { 'index.js': { type: 'esm', contents: await readFile('cloud/dist/index.js', 'utf8') } } },
+		env: { DB: { type: 'd1', id: 'client-test' }, PHOTOS: { type: 'r2', name: 'client-photos' }, APP_ORIGIN: { type: 'json', value: origin } }
+	} }] });
+	t.after(() => api.dispose());
+	const db = await api.getD1Database('DB');
+	const migration = await readFile('cloud/migrations/0001_sync.sql', 'utf8');
+	for (const sql of migration.match(/CREATE TRIGGER[\s\S]*?END;|CREATE (?:TABLE|INDEX)[\s\S]*?;|PRAGMA[^;]*;/g)) await db.prepare(sql).run();
+	// Seed authenticated sessions only in this disposable test database. Google flow has separate API tests.
+	for (const id of ['alice', 'bob']) {
+		await db.prepare('INSERT INTO users VALUES (?, ?, ?)').bind(id, id, `${id}@example.test`).run();
+	}
+	for (const id of ['alice-a', 'alice-b', 'bob']) await db.prepare('INSERT INTO sessions VALUES (?, ?, ?)').bind(token(token(id)), id.startsWith('alice') ? 'alice' : 'bob', Math.floor(Date.now() / 1000) + 3600).run();
+	const browser = process.env.SYNC_BROWSER === 'webkit' ? await webkit.launch() : await chromium.launch({ channel: 'chrome' });
+	t.after(() => browser.close());
+	const device = async (id) => {
+		// Offline/service-worker behavior has its own production-build suite. Here routes simulate API failures.
+		const context = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
+		if (id) await context.addCookies([{ name: 'moodtracker_session', value: token(id), url: origin }]);
+		await context.addInitScript(() => {
+			if (!localStorage.getItem('settings')) localStorage.setItem('settings', JSON.stringify({ welcomed: true, language: 'en', installDismissed: true }));
+		});
+		return { context, page: await context.newPage() };
+	};
+	const a = await device('alice-a');
+	const b = await device('alice-b');
+	const shot = async (page, name, locator = page.locator('.cloud')) => {
+		if (process.env.SYNC_SHOTS) {
+			await locator.evaluate((element) => element.scrollIntoView({ block: 'center' }));
+			await locator.screenshot({ path: `${process.env.SYNC_SHOTS}/${name}.png` });
+		}
+	};
+	const run = async (page, method, ...args) => {
+		// Match the UI: its controls stay disabled while an automatic sync is running.
+		await expect.poll(() => page.evaluate(async () => (await import('/src/lib/sync.ts')).sync.busy)).toBe(false);
+		return page.evaluate(async ({ method, args }) => {
+			const cloud = await import('/src/lib/sync.ts');
+			if (cloud.sync.busy) throw new Error('A sync started before the test action');
+			await cloud[method](...args);
+			if (cloud.sync.error) throw new Error(cloud.sync.error);
+		}, { method, args });
+	};
+	const idle = async (page) => {
+		await expect.poll(() => page.evaluate(async () => {
+			const { sync } = await import('/src/lib/sync.ts');
+			return { busy: sync.busy, pending: sync.pending, error: sync.error };
+		}), { timeout: 20_000 }).toEqual({ busy: false, pending: 0, error: '' });
+	};
+	const note = (page) => page.getByRole('textbox', { name: "Today's note" });
+	const connect = async (page) => {
+		await page.goto(`${origin}/settings`);
+		await page.getByRole('button', { name: 'Connect this journal', exact: true }).click();
+		await expect(page.getByRole('dialog')).toContainText('alice@example.test');
+		await shot(page, 'sync-confirm', page.getByRole('dialog', { name: 'Connect this journal' }));
+		await page.getByRole('button', { name: 'Confirm and sync' }).click();
+		await expect(page.getByRole('dialog', { name: 'Connect this journal' })).toBeHidden({ timeout: 20_000 });
+		await idle(page);
+	};
+	await a.page.goto(`${origin}/entry?date=2026-12-27`);
+	await note(a.page).fill('A quiet morning before connecting');
+	assert.equal((await db.prepare('SELECT COUNT(*) AS n FROM records').first()).n, 0);
+	await connect(a.page);
+	await shot(a.page, 'sync-connected');
+	await connect(b.page);
+	await b.page.goto(`${origin}/entry?date=2026-12-27`);
+	await expect(note(b.page)).toHaveValue('A quiet morning before connecting');
+
+	await t.test('first connection refuses a session different from the confirmed account', async () => {
+		const first = await device('alice-a');
+		await first.page.goto(`${origin}/settings`);
+		await first.page.getByRole('button', { name: 'Connect this journal', exact: true }).click();
+		await expect(first.page.getByRole('dialog')).toContainText('alice@example.test');
+		await first.context.addCookies([{ name: 'moodtracker_session', value: token('bob'), url: origin }]);
+		await first.page.getByRole('button', { name: 'Confirm and sync' }).click();
+		await expect(first.page.getByRole('dialog')).toContainText('The signed-in account changed');
+		assert.equal(await first.page.evaluate(async () => (await import('/src/lib/db.ts')).db.cloud.count()), 0);
+		assert.equal((await db.prepare("SELECT COUNT(*) AS n FROM records WHERE user_id = 'bob'").first()).n, 0);
+		await first.context.close();
+	});
+
+	await t.test('offline queue survives restart, and photos and safety plan reach the other device', async () => {
+		await a.context.route('**/api/**', (route) => route.abort());
+		await a.page.goto(`${origin}/entry?date=2026-12-27`);
+		await note(a.page).fill('Offline walk by the river');
+		await a.page.evaluate(async () => {
+			const { saveEntry, savePlan } = await import('/src/lib/store.svelte.ts');
+			const { db } = await import('/src/lib/db.ts');
+			const canvas = document.createElement('canvas'); canvas.width = canvas.height = 4;
+			const jpeg = await (await fetch(canvas.toDataURL('image/jpeg'))).arrayBuffer();
+			await saveEntry('2026-12-27', (entry) => { entry.photos = ['walk-photo']; }, { id: 'walk-photo', save: () => db.photos.put({ id: 'walk-photo', jpeg }) });
+			await savePlan('grounding', 'Name five things I can see');
+		});
+		await a.page.reload();
+		await expect(note(a.page)).toHaveValue('Offline walk by the river');
+		await a.context.unroute('**/api/**');
+		await run(a.page, 'synchronize');
+		await idle(a.page);
+		await run(b.page, 'synchronize');
+		await expect(note(b.page)).toHaveValue('Offline walk by the river');
+		const received = await b.page.evaluate(async () => {
+			const { db } = await import('/src/lib/db.ts');
+			return { photo: (await db.photos.get('walk-photo')).jpeg.byteLength, plan: (await db.plan.get('grounding')).value };
+		});
+		assert.ok(received.photo > 100);
+		assert.equal(received.plan, 'Name five things I can see');
+	});
+
+	await t.test('concurrent notes stay visible until an explicit conflict choice', async () => {
+		await a.context.route('**/api/**', (route) => route.abort());
+		await note(a.page).fill('My offline version with important text');
+		await note(b.page).fill('Other device version after therapy');
+		await run(b.page, 'synchronize');
+		await a.context.unroute('**/api/**');
+		await run(a.page, 'synchronize');
+		await a.page.goto(`${origin}/settings`);
+		await expect(a.page.getByRole('heading', { name: 'Choose which version to keep' })).toBeVisible();
+		await a.page.getByText('This device', { exact: true }).click();
+		await a.page.getByText('Cloud version', { exact: true }).click();
+		await expect(a.page.locator('.preview').first()).toContainText('My offline version with important text');
+		await expect(a.page.locator('.preview').last()).toContainText('Other device version after therapy');
+		await shot(a.page, 'sync-conflict', a.page.locator('.cloud article'));
+		await a.page.getByRole('button', { name: 'Keep this device' }).click();
+		await idle(a.page);
+		await run(b.page, 'synchronize');
+		await expect(note(b.page)).toHaveValue('My offline version with important text');
+		await a.page.goto(`${origin}/entry?date=2026-12-27`);
+		await a.context.route('**/api/**', (route) => route.abort());
+		await note(a.page).fill('Another offline version');
+		await note(b.page).fill('Cloud version I want to keep');
+		await run(b.page, 'synchronize');
+		await a.context.unroute('**/api/**');
+		await run(a.page, 'synchronize');
+		await a.page.goto(`${origin}/settings`);
+		await a.page.getByRole('button', { name: 'Keep cloud version' }).click();
+		await idle(a.page);
+		await a.page.goto(`${origin}/entry?date=2026-12-27`);
+		await expect(note(a.page)).toHaveValue('Cloud version I want to keep');
+	});
+
+	await t.test('lost acknowledgements retry the same operation, preserving later edits', async () => {
+		await a.page.goto(`${origin}/entry?date=2026-12-27`);
+		await a.context.route('**/api/operations', async (route) => { await route.fetch(); await route.abort(); });
+		await note(a.page).fill('Committed but response lost');
+		await run(a.page, 'synchronize').catch(() => {});
+		await a.context.route('**/api/**', (route) => route.abort());
+		await note(a.page).fill('New edit after the lost response');
+		await a.page.reload();
+		await expect(note(a.page)).toHaveValue('New edit after the lost response');
+		await a.context.unroute('**/api/**');
+		await a.context.unroute('**/api/operations');
+		await run(a.page, 'synchronize');
+		await idle(a.page);
+		await run(b.page, 'synchronize');
+		await expect(note(b.page)).toHaveValue('New edit after the lost response');
+	});
+
+	await t.test('an old acknowledgement cannot replace a newer cloud version', async () => {
+		await a.context.route('**/api/operations', async (route) => { await route.fetch(); await route.abort(); });
+		await note(a.page).fill('Saved before the other device');
+		await run(a.page, 'synchronize').catch(() => {});
+		await run(b.page, 'synchronize');
+		await note(b.page).fill('Newer version from the other device');
+		await b.page.evaluate(async () => {
+			const { db } = await import('/src/lib/db.ts');
+			const canvas = document.createElement('canvas'); canvas.width = canvas.height = 4;
+			const jpeg = await (await fetch(canvas.toDataURL('image/jpeg'))).arrayBuffer();
+			await (await import('/src/lib/store.svelte.ts')).saveEntry('2026-12-27', (day) => { day.photos = ['newer-photo']; }, { id: 'newer-photo', save: () => db.photos.put({ id: 'newer-photo', jpeg }) });
+		});
+		await run(b.page, 'synchronize');
+		await a.context.unroute('**/api/operations');
+		await run(a.page, 'synchronize');
+		await idle(a.page);
+		await expect(note(a.page)).toHaveValue('Newer version from the other device');
+		assert.ok(await a.page.evaluate(async () => (await (await import('/src/lib/db.ts')).db.photos.get('newer-photo'))?.jpeg.byteLength > 100));
+	});
+
+	await t.test('custom configuration and preferences survive a second-device restart', async () => {
+		await a.page.evaluate(async () => {
+			const { saveBlocks, saveMeds, saveGoals, store } = await import('/src/lib/store.svelte.ts');
+			const { settings, savePreferences } = await import('/src/lib/settings.svelte.ts');
+			await saveBlocks([...store.savedBlocks, { id: 'custom', name: 'My routine', kind: 'icons', order: 99, icons: [{ id: 'custom.tea', label: 'Tea outside', image: 'herb' }] }]);
+			await saveMeds([{ id: 'test-med', name: 'Example medication', dose: 'As prescribed', perDay: 2, order: 0 }]);
+			await saveGoals([{ id: 'custom.tea', times: 3, period: 'week', order: 0 }]);
+			settings.theme = 'dark'; settings.weekStart = 1; settings.noteFont = 'serif';
+			await savePreferences();
+		});
+		await run(a.page, 'synchronize');
+		await run(b.page, 'synchronize');
+		await b.page.reload();
+		await expect(b.page.locator('html')).toHaveAttribute('data-theme', 'dark');
+		const received = await b.page.evaluate(async () => {
+			const { db } = await import('/src/lib/db.ts');
+			const { settings } = await import('/src/lib/settings.svelte.ts');
+			return { block: (await db.blocks.get('custom')).name, med: (await db.meds.get('test-med')).perDay,
+				goal: (await db.goals.get('custom.tea')).times, week: settings.weekStart, font: settings.noteFont, pin: settings.pin };
+		});
+		assert.deepEqual(received, { block: 'My routine', med: 2, goal: 3, week: 1, font: 'serif', pin: '' });
+	});
+
+	await t.test('a failed outbox write cannot commit an untracked day', async () => {
+		await a.context.route('**/api/**', (route) => route.abort());
+		const result = await a.page.evaluate(async () => {
+			const { db } = await import('/src/lib/db.ts');
+			const { saveEntry } = await import('/src/lib/store.svelte.ts');
+			const previous = (await db.entries.get('2026-12-27')).note;
+			const put = IDBObjectStore.prototype.put;
+			IDBObjectStore.prototype.put = function (...args) {
+				if (this.name === 'outbox') throw new DOMException('Disk is full', 'QuotaExceededError');
+				return put.apply(this, args);
+			};
+			let saved;
+			try { saved = await saveEntry('2026-12-27', (entry) => { entry.note = 'Text waiting for disk space'; }); }
+			finally { IDBObjectStore.prototype.put = put; }
+			const after = (await db.entries.get('2026-12-27')).note;
+			await saveEntry('2026-12-27', (entry) => { entry.note = 'Recovered after disk space is available'; });
+			return { saved, unchanged: after === previous };
+		});
+		assert.deepEqual(result, { saved: false, unchanged: true });
+		await a.context.unroute('**/api/**');
+		await run(a.page, 'synchronize');
+		await run(b.page, 'synchronize');
+		await expect(note(b.page)).toHaveValue('Recovered after disk space is available');
+	});
+
+	await t.test('a replayed conflict keeps the newest cloud revision and refuses stale choices', async () => {
+		await a.context.route('**/api/**', (route) => route.abort());
+		await note(a.page).fill('Local draft for conflict replay');
+		await note(b.page).fill('Cloud conflict version one');
+		await run(b.page, 'synchronize');
+		await a.context.unroute('**/api/**');
+		await a.context.route('**/api/operations', async (route) => { await route.fetch(); await route.abort(); });
+		await run(a.page, 'synchronize').catch(() => {});
+		await note(b.page).fill('Cloud conflict version two');
+		await run(b.page, 'synchronize');
+		await a.context.unroute('**/api/operations');
+		await run(a.page, 'synchronize');
+		const stale = await a.page.evaluate(async () => {
+			const { db } = await import('/src/lib/db.ts');
+			return (await db.outbox.toArray()).find((item) => item.conflict);
+		});
+		assert.equal(stale.conflict.data.note, 'Cloud conflict version two');
+		await a.context.route('**/api/**', (route) => route.abort());
+		await note(a.page).fill('New local text after reviewing the conflict');
+		await assert.rejects(run(a.page, 'resolveCloud', stale, false), /conflict_changed/);
+		await expect(note(a.page)).toHaveValue('New local text after reviewing the conflict');
+		await a.context.unroute('**/api/**');
+		await a.page.goto(`${origin}/settings`);
+		await a.page.getByRole('button', { name: 'Keep cloud version' }).click();
+		await idle(a.page);
+		await a.page.goto(`${origin}/entry?date=2026-12-27`);
+		await expect(note(a.page)).toHaveValue('Cloud conflict version two');
+	});
+
+	await t.test('oversized records stay local without blocking other changes and recover after editing', async () => {
+		await a.page.evaluate(async () => {
+			const { saveEntry, savePlan } = await import('/src/lib/store.svelte.ts');
+			await saveEntry('2026-12-25', (day) => { day.note = '界'.repeat(100_000); });
+			await savePlan('grounding', 'A separate change must still sync');
+		});
+		await run(a.page, 'synchronize');
+		await run(b.page, 'synchronize');
+		assert.equal(await b.page.evaluate(async () => (await (await import('/src/lib/db.ts')).db.plan.get('grounding')).value), 'A separate change must still sync');
+		await a.page.goto(`${origin}/settings`);
+		await expect(a.page.getByRole('alert')).toContainText('too large to sync');
+		await shot(a.page, 'sync-too-large');
+		await a.page.reload();
+		await expect(a.page.getByRole('alert')).toContainText('too large to sync');
+		await a.page.evaluate(async () => {
+			const { db } = await import('/src/lib/db.ts');
+			if ((await db.entries.get('2026-12-25')).note.length !== 100_000) throw new Error('Local note was truncated');
+			await (await import('/src/lib/store.svelte.ts')).saveEntry('2026-12-25', (day) => { day.note = 'Shortened after the warning'; });
+		});
+		await run(a.page, 'synchronize');
+		await idle(a.page);
+		await run(b.page, 'synchronize');
+		assert.equal(await b.page.evaluate(async () => (await (await import('/src/lib/db.ts')).db.entries.get('2026-12-25')).note), 'Shortened after the warning');
+		await a.context.route('**/api/operations', (route) => route.fulfill({ status: 413, contentType: 'application/json', body: '{"error":"body_too_large"}' }));
+		await a.page.evaluate(async () => (await import('/src/lib/store.svelte.ts')).saveEntry('2026-12-25', (day) => { day.note = 'Server refuses this request'; }));
+		await run(a.page, 'synchronize');
+		await expect(a.page.getByRole('alert')).toContainText('too large to sync');
+		await a.context.unroute('**/api/operations');
+		await a.page.evaluate(async () => (await import('/src/lib/store.svelte.ts')).saveEntry('2026-12-25', (day) => { day.note = 'Repaired after a definitive HTTP refusal'; }));
+		await run(a.page, 'synchronize');
+		await idle(a.page);
+		await run(b.page, 'synchronize');
+		assert.equal(await b.page.evaluate(async () => (await (await import('/src/lib/db.ts')).db.entries.get('2026-12-25')).note), 'Repaired after a definitive HTTP refusal');
+	});
+
+	await t.test('unsupported local records do not block other changes and recover after editing', async () => {
+		await a.page.evaluate(async () => {
+			const { saveEntry, savePlan } = await import('/src/lib/store.svelte.ts');
+			await saveEntry('2026-12-25', (day) => { day.tags = ['duplicate', 'duplicate']; });
+			await savePlan('grounding', 'Sync beyond an unsupported record');
+		});
+		await run(a.page, 'synchronize');
+		await run(b.page, 'synchronize');
+		assert.equal(await b.page.evaluate(async () => (await (await import('/src/lib/db.ts')).db.plan.get('grounding')).value), 'Sync beyond an unsupported record');
+		await expect(a.page.getByRole('alert')).toContainText('not supported by cloud sync');
+		await shot(a.page, 'sync-unsupported');
+		await a.page.evaluate(async () => (await import('/src/lib/store.svelte.ts')).saveEntry('2026-12-25', (day) => { day.tags = ['repaired']; }));
+		await run(a.page, 'synchronize');
+		await idle(a.page);
+		await run(b.page, 'synchronize');
+		assert.deepEqual(await b.page.evaluate(async () => (await (await import('/src/lib/db.ts')).db.entries.get('2026-12-25')).tags), ['repaired']);
+	});
+
+	await t.test('invalid photo uploads and unsupported IDs can be removed without blocking the queue', async () => {
+		for (const refusal of ['signature', 'size', 'server']) {
+			if (refusal === 'server') await a.context.route('**/api/photos/refused-server', (route) => route.fulfill({ status: 415, contentType: 'application/json', body: '{"error":"jpeg_required"}' }));
+			await a.page.evaluate(async (refusal) => {
+				const { db } = await import('/src/lib/db.ts');
+				const { saveEntry, savePlan } = await import('/src/lib/store.svelte.ts');
+				const canvas = document.createElement('canvas'); canvas.width = canvas.height = 4;
+				const jpeg = refusal === 'signature' ? new Uint8Array([1, 2, 3]).buffer : refusal === 'size' ? new ArrayBuffer(5 * 1024 * 1024 + 1) : await (await fetch(canvas.toDataURL('image/jpeg'))).arrayBuffer();
+				await saveEntry('2026-12-26', (day) => { day.photos = [`refused-${refusal}`]; }, { id: `refused-${refusal}`, save: () => db.photos.put({ id: `refused-${refusal}`, jpeg }) });
+				await savePlan('grounding', `Independent of ${refusal} photo refusal`);
+			}, refusal);
+			await run(a.page, 'synchronize');
+			await run(b.page, 'synchronize');
+			assert.equal(await b.page.evaluate(async () => (await (await import('/src/lib/db.ts')).db.plan.get('grounding')).value), `Independent of ${refusal} photo refusal`);
+			await a.page.evaluate(async () => (await import('/src/lib/store.svelte.ts')).deleteEntry('2026-12-26'));
+			await a.context.unroute('**/api/photos/refused-server');
+			await run(a.page, 'synchronize');
+			await idle(a.page);
+		}
+		for (const state of ['fresh', 'pending', 'rejected']) {
+			await a.page.evaluate(async () => {
+				const { saveMeds, store } = await import('/src/lib/store.svelte.ts');
+				await saveMeds([...store.meds, { id: 'legacy.med', name: 'Imported legacy ID', dose: '', perDay: 1, order: 99 }]);
+			});
+			if (state === 'rejected') await run(a.page, 'synchronize');
+			if (state === 'fresh') await a.page.evaluate(async () => (await import('/src/lib/db.ts')).db.outbox.filter((item) => item.id === 'legacy.med').delete());
+			await a.page.evaluate(async () => {
+				const { saveMeds, store } = await import('/src/lib/store.svelte.ts');
+				await saveMeds(store.meds.filter((med) => med.id !== 'legacy.med'));
+			});
+			await run(a.page, 'synchronize');
+			await idle(a.page);
+		}
+	});
+
+	await t.test('backup photo replacements cannot change archived pending bytes', async () => {
+		await b.context.route('**/api/**', (route) => route.abort());
+		await a.page.evaluate(async () => {
+			const { saveEntry } = await import('/src/lib/store.svelte.ts');
+			for (const date of ['2026-12-23', '2026-12-24']) await saveEntry(date, (day) => { day.photos = ['walk-photo']; });
+		});
+		await run(a.page, 'synchronize');
+		await b.page.evaluate(async () => (await import('/src/lib/db.ts')).db.photos.delete('walk-photo'));
+		let downloads = 0;
+		await b.context.unroute('**/api/**');
+		await b.context.route('**/api/photos/walk-photo', (route) => { downloads++; return route.continue(); });
+		await run(b.page, 'synchronize');
+		assert.equal(downloads, 1); // shared across two current entry records in the same page
+		await b.context.unroute('**/api/photos/walk-photo');
+		await a.page.evaluate(async () => (await import('/src/lib/store.svelte.ts')).saveEntry('2026-12-23', (day) => { day.note = 'Reuse the cached photo without rewriting it'; }));
+		await run(a.page, 'synchronize');
+		await b.page.evaluate(async () => {
+			const { synchronize, sync } = await import('/src/lib/sync.ts');
+			const put = IDBObjectStore.prototype.put;
+			IDBObjectStore.prototype.put = function (...args) {
+				if (this.name === 'photos') throw new DOMException('No space for another photo write', 'QuotaExceededError');
+				return put.apply(this, args);
+			};
+			try { await synchronize(); if (sync.error) throw new Error(sync.error); }
+			finally { IDBObjectStore.prototype.put = put; }
+		});
+		assert.equal(await b.page.evaluate(async () => (await (await import('/src/lib/db.ts')).db.entries.get('2026-12-23')).note), 'Reuse the cached photo without rewriting it');
+		await a.context.route('**/api/operations', (route) => route.abort());
+		await a.page.evaluate(async () => {
+			await (await import('/src/lib/store.svelte.ts')).saveEntry('2026-12-27', (day) => { day.note = 'Upload original photo before restore'; day.photos = ['walk-photo']; });
+		});
+		await run(a.page, 'synchronize').catch(() => {});
+		const result = await a.page.evaluate(async () => {
+			const { db } = await import('/src/lib/db.ts');
+			const { makeBackup, readBackup, restore } = await import('/src/lib/backup.ts');
+			const { settings } = await import('/src/lib/settings.svelte.ts');
+			const backup = await readBackup(await makeBackup(settings));
+			const original = [...new Uint8Array((await db.photos.get('walk-photo')).jpeg)];
+			const canvas = document.createElement('canvas'); canvas.width = canvas.height = 4;
+			canvas.getContext('2d').fillStyle = 'red'; canvas.getContext('2d').fillRect(0, 0, 4, 4);
+			const jpeg = await (await fetch(canvas.toDataURL('image/jpeg'))).arrayBuffer();
+			backup.photos.set('walk-photo', jpeg);
+			await restore(backup, 'replace');
+			const day = await db.entries.get('2026-12-27');
+			const archive = (await db.cloudPhotos.toArray()).find((item) => JSON.parse(item.key)[2] === 'walk-photo');
+			return { renamed: day.photos[0] !== 'walk-photo', archived: [...new Uint8Array(archive.jpeg)], original };
+		});
+		assert.equal(result.renamed, true);
+		assert.deepEqual(result.archived, result.original);
+		await a.context.unroute('**/api/operations');
+		await run(a.page, 'synchronize');
+		await idle(a.page);
+		await run(b.page, 'synchronize');
+		assert.equal(await b.page.evaluate(async () => {
+			const { db } = await import('/src/lib/db.ts');
+			const day = await db.entries.get('2026-12-27');
+			return day.photos[0] !== 'walk-photo' && !!await db.photos.get(day.photos[0]);
+		}), true);
+		// A new device cannot know whether an imported ID already exists remotely.
+		const fresh = await device('alice-a');
+		await fresh.page.goto(`${origin}/backup`);
+		await expect(fresh.page.getByRole('button', { name: 'Make a backup' })).toBeVisible();
+		const imported = await fresh.page.evaluate(async () => {
+			const { makeBackup, readBackup, restore } = await import('/src/lib/backup.ts');
+			const { settings } = await import('/src/lib/settings.svelte.ts');
+			const { db } = await import('/src/lib/db.ts');
+			const backup = await readBackup(await makeBackup(settings));
+			const jpeg = await (await fetch(document.createElement('canvas').toDataURL('image/jpeg'))).arrayBuffer();
+			backup.photos = new Map([['walk-photo', jpeg], ['legacy photo/id', jpeg]]);
+			backup.entries = [{ date: '2026-12-22', scales: {}, icons: [], note: 'Imported on a new device', photos: [...backup.photos.keys()], updatedAt: 1 }];
+			await restore(backup, 'replace');
+			return (await db.entries.get('2026-12-22')).photos;
+		});
+		assert.equal(imported.length, 2);
+		assert.ok(imported.every((id) => /^[a-zA-Z0-9_-]{1,100}$/.test(id) && id !== 'walk-photo'));
+		await fresh.context.close();
+	});
+
+	await t.test('cloud preferences survive a failed screen refresh and same-window retry', async () => {
+		await idle(a.page);
+		await b.page.evaluate(async () => {
+			const { settings, savePreferences } = await import('/src/lib/settings.svelte.ts');
+			settings.noteFont = 'sans';
+			await savePreferences();
+			await (await import('/src/lib/store.svelte.ts')).saveEntry('2026-12-27', (day) => { day.note = 'Downloaded note survives screen failure'; });
+		});
+		await run(b.page, 'synchronize');
+		const result = await a.page.evaluate(async () => {
+			const { synchronize, sync } = await import('/src/lib/sync.ts');
+			const { settings } = await import('/src/lib/settings.svelte.ts');
+			const getAll = IDBObjectStore.prototype.getAll;
+			IDBObjectStore.prototype.getAll = function (...args) {
+				if (this.name === 'entries') throw new DOMException('Screen refresh failed', 'UnknownError');
+				return getAll.apply(this, args);
+			};
+			let error;
+			try { await synchronize(); error = sync.error; }
+			finally { IDBObjectStore.prototype.getAll = getAll; }
+			const blocked = await (await import('/src/lib/store.svelte.ts')).saveEntry('2026-12-27', (day) => { day.mood = 1; });
+			return { error, font: settings.noteFont, blocked };
+		});
+		assert.deepEqual(result, { error: 'reload_required', font: 'sans', blocked: false });
+		await expect(a.page.locator('.banner')).toContainText('Reload before editing');
+		await shot(a.page, 'sync-refresh-required', a.page.locator('.banner'));
+		await run(a.page, 'synchronize');
+		await a.page.evaluate(async () => (await import('/src/lib/store.svelte.ts')).saveEntry('2026-12-27', (day) => { day.mood = 2; }));
+		await run(a.page, 'synchronize');
+		await run(b.page, 'synchronize');
+		assert.equal(await b.page.evaluate(async () => (await import('/src/lib/settings.svelte.ts')).settings.noteFont), 'sans');
+		assert.equal(await b.page.evaluate(async () => (await (await import('/src/lib/db.ts')).db.entries.get('2026-12-27')).note), 'Downloaded note survives screen failure');
+		assert.equal(await b.page.evaluate(async () => (await (await import('/src/lib/db.ts')).db.entries.get('2026-12-27')).mood), 2);
+	});
+
+	await t.test('a local preference edit preserves unrelated cloud fields committed before adoption', async () => {
+		await idle(a.page);
+		const result = await a.page.evaluate(async () => {
+			const { db } = await import('/src/lib/db.ts');
+			const { putRecord, keyOf } = await import('/src/lib/sync-db.ts');
+			const { settings, savePreferences } = await import('/src/lib/settings.svelte.ts');
+			const account = await db.cloud.get('account');
+			const key = keyOf(account.accountId, 'settings', 'preferences');
+			const current = await db.cloudRecords.get(key);
+			// Model the pull transaction committed by another window, before localStorage adoption.
+			await db.transaction('rw', db.tables, () => putRecord({ ...current, data: { ...current.data, noteFont: 'serif' } }));
+			settings.sleepTimes = true;
+			await savePreferences();
+			return { stored: (await db.preferences.get('preferences')).data.noteFont, shown: settings.noteFont, edited: settings.sleepTimes };
+		});
+		assert.deepEqual(result, { stored: 'serif', shown: 'serif', edited: true });
+		const rapid = await a.page.evaluate(async () => {
+			const { settings, savePreferences } = await import('/src/lib/settings.svelte.ts');
+			const original = settings.theme;
+			settings.theme = original === 'dark' ? 'light' : 'dark';
+			const first = savePreferences();
+			settings.theme = original;
+			await Promise.all([first, savePreferences()]);
+			return { original, shown: settings.theme, stored: (await (await import('/src/lib/db.ts')).db.preferences.get('preferences')).data.theme };
+		});
+		assert.equal(rapid.shown, rapid.original);
+		assert.equal(rapid.stored, rapid.original);
+		await run(a.page, 'synchronize');
+		await run(b.page, 'synchronize');
+		assert.equal(await b.page.evaluate(async () => (await import('/src/lib/settings.svelte.ts')).settings.noteFont), 'serif');
+		assert.equal(await b.page.evaluate(async () => (await import('/src/lib/settings.svelte.ts')).settings.sleepTimes), true);
+	});
+
+	await t.test('replace backup forces its preferences over an unadopted disk change', async () => {
+		await a.page.goto(`${origin}/backup`);
+		await expect(a.page.getByRole('button', { name: 'Make a backup' })).toBeVisible();
+		const file = await a.page.evaluate(async () => (await (await import('/src/lib/backup.ts')).makeBackup((await import('/src/lib/settings.svelte.ts')).settings)).text());
+		const wanted = JSON.parse(file).settings.theme;
+		await a.page.locator('input[type=file]').setInputFiles({ name: 'preferences.json', mimeType: 'application/json', buffer: Buffer.from(file) });
+		await a.page.getByRole('button', { name: 'Replace everything', exact: true }).click();
+		await a.page.waitForTimeout(600);
+		const unrelated = await a.page.evaluate(async () => {
+			const { db } = await import('/src/lib/db.ts');
+			const current = await db.preferences.get('preferences');
+			const keep = { noteFont: current.data.noteFont === 'sans' ? 'serif' : 'sans', sleepTimes: !current.data.sleepTimes };
+			await db.preferences.put({ ...current, data: { ...current.data, ...keep, theme: current.data.theme === 'dark' ? 'light' : 'dark' } });
+			return keep;
+		});
+		await a.page.getByRole('button', { name: 'Replace everything', exact: true }).click();
+		await expect(a.page.getByRole('alert').filter({ hasText: 'restored.' })).toBeVisible();
+		await expect(a.page.locator('html')).toHaveAttribute('data-theme', wanted);
+		assert.equal(await a.page.evaluate(async () => (await (await import('/src/lib/db.ts')).db.preferences.get('preferences')).data.theme), wanted);
+		assert.deepEqual(await a.page.evaluate(async () => {
+			const { noteFont, sleepTimes } = (await (await import('/src/lib/db.ts')).db.preferences.get('preferences')).data;
+			return { noteFont, sleepTimes };
+		}), unrelated);
+		await run(a.page, 'synchronize');
+		await run(b.page, 'synchronize');
+	});
+
+	await t.test('new local preferences invalidate an older cloud recovery marker', async () => {
+		await a.context.route('**/api/**', (route) => route.abort());
+		await a.page.evaluate(async () => {
+			const { db } = await import('/src/lib/db.ts');
+			const { settings, savePreferences, applyCloudPreferences } = await import('/src/lib/settings.svelte.ts');
+			const older = (await db.preferences.get('preferences')).data;
+			await db.meta.put({ id: 'cloud-preferences', value: JSON.stringify({ ...older, theme: 'light' }) });
+			settings.theme = 'dark'; settings.noteFont = 'sans';
+			await savePreferences();
+			await applyCloudPreferences();
+		});
+		await a.page.reload();
+		await expect(a.page.locator('html')).toHaveAttribute('data-theme', 'dark');
+		assert.equal(await a.page.evaluate(async () => (await import('/src/lib/settings.svelte.ts')).settings.noteFont), 'sans');
+		await a.context.unroute('**/api/**');
+		await run(a.page, 'synchronize');
+	});
+
+	await t.test('cloud deletions cancel old photo work and unchanged entries recover missing cached photos', async () => {
+		await a.page.evaluate(async () => {
+			const { db } = await import('/src/lib/db.ts');
+			const { saveEntry } = await import('/src/lib/store.svelte.ts');
+			const canvas = document.createElement('canvas'); canvas.width = canvas.height = 4;
+			const jpeg = await (await fetch(canvas.toDataURL('image/jpeg'))).arrayBuffer();
+			await saveEntry('2026-12-19', (day) => { day.note = 'Original day'; day.photos = ['shared-photo']; }, { id: 'shared-photo', save: () => db.photos.put({ id: 'shared-photo', jpeg }) });
+			await saveEntry('2026-12-20', (day) => { day.note = 'Surviving day'; day.photos = ['shared-photo']; });
+		});
+		await run(a.page, 'synchronize');
+		await run(b.page, 'synchronize');
+		const picked = await b.page.evaluate(() => performance.now());
+		await a.page.evaluate(async () => (await import('/src/lib/store.svelte.ts')).deleteEntry('2026-12-19'));
+		await run(a.page, 'synchronize');
+		await run(b.page, 'synchronize');
+		for (const recreate of [false, true]) {
+			if (recreate) {
+				await a.page.evaluate(async () => (await import('/src/lib/store.svelte.ts')).saveEntry('2026-12-19', (day) => { day.note = 'Replacement day'; }));
+				await run(a.page, 'synchronize');
+				await run(b.page, 'synchronize');
+			}
+			const day = await b.page.evaluate(async (picked) => {
+				const { addPhoto } = await import('/src/lib/photos.ts');
+				await addPhoto('2026-12-19', new ArrayBuffer(8), picked);
+				return (await (await import('/src/lib/db.ts')).db.entries.get('2026-12-19')) ?? null;
+			}, picked);
+			assert.deepEqual(day?.photos ?? [], []);
+			assert.equal(day?.note ?? null, recreate ? 'Replacement day' : null);
+		}
+		await b.page.evaluate(async () => (await import('/src/lib/store.svelte.ts')).deleteEntry('2026-12-19'));
+		await b.page.evaluate(async () => (await import('/src/lib/db.ts')).db.photos.delete('shared-photo'));
+		await run(b.page, 'synchronize');
+		assert.ok(await b.page.evaluate(async () => (await (await import('/src/lib/db.ts')).db.photos.get('shared-photo'))?.jpeg.byteLength > 100));
+		await b.page.evaluate(async () => (await import('/src/lib/photos.ts')).removePhoto('2026-12-20', 'shared-photo'));
+		assert.equal(await b.page.evaluate(async () => !!await (await import('/src/lib/db.ts')).db.photos.get('shared-photo')), false);
+		await run(b.page, 'synchronize');
+		await run(a.page, 'synchronize');
+	});
+
+	await t.test('routine sync does not invalidate a plan draft in a window awaiting refresh', async () => {
+		const stale = await b.context.newPage();
+		await stale.addInitScript(() => {
+			const descriptor = Object.getOwnPropertyDescriptor(BroadcastChannel.prototype, 'onmessage');
+			Object.defineProperty(BroadcastChannel.prototype, 'onmessage', { ...descriptor, set(value) { if (this.name !== 'moodtracker') descriptor.set.call(this, value); } });
+		});
+		await stale.goto(`${origin}/support`);
+		await expect(stale.getByRole('textbox', { name: 'What helps me feel grounded' })).toBeVisible();
+		await a.page.evaluate(async () => (await import('/src/lib/store.svelte.ts')).saveEntry('2026-12-19', (day) => { day.note = 'Unrelated cloud edit'; }));
+		await run(a.page, 'synchronize');
+		await run(b.page, 'synchronize');
+		assert.equal(await stale.evaluate(async () => (await import('/src/lib/store.svelte.ts')).savePlan('contacts', 'Draft from another window')), true);
+		await stale.close();
+		await run(b.page, 'synchronize');
+		await run(a.page, 'synchronize');
+		assert.equal(await a.page.evaluate(async () => (await (await import('/src/lib/db.ts')).db.plan.get('contacts')).value), 'Draft from another window');
+	});
+
+	await t.test('a photo prepared before a restore explains why it must be selected again', async () => {
+		const local = await device();
+		await local.page.goto(`${origin}/entry?date=2026-12-14`);
+		await local.page.getByRole('button', { name: "Today's photos", exact: true }).click();
+		const png = await local.page.evaluate(() => {
+			const original = window.createImageBitmap.bind(window);
+			window.createImageBitmap = (...args) => new Promise((resolve, reject) => {
+				window.releasePhoto = () => original(...args).then(resolve, reject);
+			});
+			const canvas = document.createElement('canvas'); canvas.width = canvas.height = 4;
+			return canvas.toDataURL('image/png').split(',')[1];
+		});
+		await local.page.getByLabel('Add photos', { exact: true }).setInputFiles({ name: 'before-restore.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64') });
+		await expect.poll(() => local.page.evaluate(() => typeof window.releasePhoto)).toBe('function');
+		await local.page.evaluate(async () => {
+			await (await import('/src/lib/store.svelte.ts')).changeEverything(async () => {});
+			await window.releasePhoto();
+		});
+		const warning = local.page.getByRole('status').filter({ hasText: 'The journal is changing or needs reloading' });
+		await expect(warning).toContainText('choose the photo again');
+		assert.equal(await local.page.evaluate(async () => (await (await import('/src/lib/db.ts')).db.entries.get('2026-12-14'))?.photos.length ?? 0), 0);
+		await shot(local.page, 'photo-restore-retry', warning.locator('..'));
+		await local.context.close();
+	});
+
+	await t.test('refresh recovery keeps failed drafts and its button saves before replacing memory', async () => {
+		await a.page.goto(`${origin}/entry?date=2026-12-27`);
+		await expect(note(a.page)).toBeVisible();
+		await idle(a.page);
+		await a.page.evaluate(async () => {
+			const { db } = await import('/src/lib/db.ts');
+			const { load, saveEntry } = await import('/src/lib/store.svelte.ts');
+			const read = db.entries.toArray;
+			let reject;
+			db.entries.toArray = () => new Promise((_, fail) => { reject = fail; });
+			const loading = load().catch(() => {});
+			const put = IDBObjectStore.prototype.put;
+			window.restoreDraftWrites = () => { IDBObjectStore.prototype.put = put; };
+			IDBObjectStore.prototype.put = function (...args) {
+				if (this.name === 'entries') throw new DOMException('Disk is full', 'QuotaExceededError');
+				return put.apply(this, args);
+			};
+			await saveEntry('2026-12-27', (day) => { day.note = 'Only copy of the pending draft'; });
+			reject(new Error('Read failed during edit'));
+			await loading;
+			db.entries.toArray = read;
+		});
+		await run(a.page, 'synchronize').catch(() => {});
+		// Pause automatic recovery so both manual-button outcomes are exercised deterministically.
+		await a.page.evaluate(async () => (await import('/src/lib/db.ts')).db.cloud.update('account', { enabled: false }));
+		await expect(a.page.locator('.banner')).toContainText("Your last change wasn't saved");
+		await expect(note(a.page)).toHaveValue('Only copy of the pending draft');
+		await shot(a.page, 'sync-unsaved-refresh', a.page.locator('.banner'));
+		await a.page.getByRole('button', { name: 'Reload', exact: true }).click();
+		await expect.poll(() => a.page.evaluate(async () => (await import('/src/lib/store.svelte.ts')).store.restoring)).toBe(false);
+		await expect(note(a.page)).toHaveValue('Only copy of the pending draft');
+		await expect(a.page.locator('.banner')).toContainText("Your last change wasn't saved");
+		await a.page.evaluate(() => window.restoreDraftWrites());
+		await a.page.getByRole('button', { name: 'Reload', exact: true }).click();
+		await expect(a.page.locator('.banner')).toHaveCount(0);
+		await a.page.evaluate(async () => (await import('/src/lib/db.ts')).db.cloud.update('account', { enabled: true }));
+		await run(a.page, 'synchronize');
+		await run(b.page, 'synchronize');
+		assert.equal(await b.page.evaluate(async () => (await (await import('/src/lib/db.ts')).db.entries.get('2026-12-27')).note), 'Only copy of the pending draft');
+	});
+
+	await t.test('a replacement backup queues deletions, and a paused journal cannot change account', async () => {
+		await a.page.goto(`${origin}/backup`);
+		await expect(a.page.getByRole('button', { name: 'Make a backup' })).toBeVisible();
+		const file = await a.page.evaluate(async () => {
+			const { makeBackup } = await import('/src/lib/backup.ts');
+			return (await makeBackup((await import('/src/lib/settings.svelte.ts')).settings)).text();
+		});
+		await a.page.locator('input[type=file]').setInputFiles({ name: 'moodtracker-test.json', mimeType: 'application/json', buffer: Buffer.from(file) });
+		await expect(a.page.getByRole('dialog')).toContainText('other devices');
+		await a.page.getByRole('button', { name: 'Replace everything', exact: true }).click();
+		await expect(a.page.getByRole('dialog')).toContainText('Replacing removes days');
+		await shot(a.page, 'sync-restore-warning', a.page.getByRole('dialog'));
+		await a.page.getByRole('button', { name: 'Go back' }).click();
+		await a.page.keyboard.press('Escape');
+		await a.page.evaluate(async () => {
+			const { makeBackup, readBackup, restore } = await import('/src/lib/backup.ts');
+			const { settings } = await import('/src/lib/settings.svelte.ts');
+			const backup = await readBackup(await makeBackup(settings));
+			backup.entries = []; backup.photos.clear();
+			await restore(backup, 'replace');
+		});
+		await run(a.page, 'synchronize');
+		await run(b.page, 'synchronize');
+		await expect(note(b.page)).toHaveValue('');
+		await run(a.page, 'disconnectCloud');
+		await run(b.page, 'synchronize'); // disconnecting this device leaves the other session alive
+		await a.context.addCookies([{ name: 'moodtracker_session', value: token('bob'), url: origin }]);
+		await assert.rejects(run(a.page, 'connectCloud', 'bob'), /account_mismatch/);
+		const bob = await db.prepare("SELECT COUNT(*) AS n FROM records WHERE user_id = 'bob'").first();
+		assert.equal(bob.n, 0);
+	});
+	await t.test('invalid incoming application data cannot advance the device cursor', async () => {
+		await run(b.page, 'synchronize');
+		await idle(b.page);
+		const before = await b.page.evaluate(async () => (await (await import('/src/lib/db.ts')).db.cloud.get('account')).cursor);
+		const response = await b.context.request.post(`${origin}/api/operations`, { headers: { Origin: origin }, data: {
+			operationId: 'invalid-payload', kind: 'entries', id: '2026-12-26', baseRevision: 0,
+			data: { date: '2026-12-26', note: 123, photos: [], icons: [], scales: {}, updatedAt: 1 }
+		} });
+		assert.equal(response.status(), 400); // Worker and PWA enforce the same record contract
+		await run(b.page, 'synchronize');
+		const after = await b.page.evaluate(async () => {
+			const { db } = await import('/src/lib/db.ts');
+			return { cursor: (await db.cloud.get('account')).cursor, entry: await db.entries.get('2026-12-26') };
+		});
+		assert.equal(after.cursor, before);
+		assert.equal(after.entry, undefined);
+	});
+	if (process.env.SYNC_SHOTS) {
+		const local = await device();
+		await local.page.goto(`${origin}/settings`);
+		await expect(local.page.getByRole('link', { name: 'Continue with Google' })).toBeVisible();
+		await shot(local.page, 'sync-local');
+		await local.page.evaluate(async () => { const { settings } = await import('/src/lib/settings.svelte.ts'); settings.language = 'id'; settings.theme = 'dark'; });
+		await local.page.setViewportSize({ width: 834, height: 1194 });
+		await expect(local.page.getByRole('link', { name: 'Lanjutkan dengan Google' })).toBeVisible();
+		await shot(local.page, 'sync-local-id-ipad');
+	}
+});

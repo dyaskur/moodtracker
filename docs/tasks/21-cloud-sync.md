@@ -45,4 +45,10 @@ Google login needs an OAuth client configured for the production origin and call
 - [ ] Record and file endpoints reject access to another account's data.
 - [ ] Free-tier allowances and expected usage are checked before provisioning.
 
-This task is planned only. No cloud database, bucket, login client or API is provisioned by the support-page work.
+## Current implementation
+
+The local backend foundation is implemented in [`cloud/`](../../cloud/README.md): Worker handler, D1 migration, Google OpenID Connect login/session flow, revision-checked operations, durable idempotent responses, paginated changes, tombstones and account-scoped immutable R2 photos. Tests exercise the real local Workers/D1/R2 runtime with simulated Google responses. CI tests it without cloud credentials and still deploys only the static app.
+
+The PWA integration works against the local backend: atomic account-bound pending changes, first-upload confirmation, full incoming-record validation, explicit conflict choices, offline photo downloads, backup restore tracking, status, retry and disconnect. Automated browser tests use two isolated profiles with real local Workers/D1/R2. They cover offline API/restart/reconnect, notes, photos, safety plans, conflicts, lost acknowledgements, deletion through restore and account separation. Google credentials are configured locally; a complete real Google sign-in and two-physical-device check still remain.
+
+Sync is available in development and opt-in builds (`VITE_CLOUD_SYNC=true`), not on the live site. The local API uses a same-origin contract; production hosting and bindings still need approval. No production database, bucket or API has been provisioned. Photo/history cleanup is deferred to avoid removing files needed by pending or conflicting versions.

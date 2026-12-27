@@ -1,0 +1,99 @@
+# Cloud sync foundation
+
+The Worker and optional PWA sync client run locally. Sync is hidden in production builds unless `VITE_CLOUD_SYNC=true` is explicitly set. There is no production database, bucket or API deployment yet.
+
+## Run without a Cloudflare account
+
+Use Node 24. From the repository root:
+
+```sh
+npm ci --prefix cloud
+npm run check --prefix cloud
+npm test --prefix cloud
+npm run migrate:local --prefix cloud
+npm run dev --prefix cloud -- --port 8788
+```
+
+Tests use the Workers runtime with isolated local D1 and R2 storage. Google is simulated, including authorization-code exchange, PKCE and account identity. They never contact Google or a Cloudflare account. The build command is a Wrangler dry run, not a deployment.
+
+The local Worker listens on port 8788 with `APP_ORIGIN=http://localhost:8787`. In a second terminal, start the PWA from the repository root:
+
+```sh
+npm run dev -- --port 8787 --strictPort
+```
+
+Open `http://localhost:8787/settings`. Vite forwards `/api/*` to the Worker and preserves the app origin, so the app, cookies and OAuth callback share one origin. Without Google credentials, sign-in returns `503 login_not_configured`; there is no development bypass in the Worker. For a real local login, copy `cloud/.dev.vars.example` to `cloud/.dev.vars`, supply a Google **Web application** OAuth client and register `http://localhost:8787/api/auth/callback`. Never commit the secret. Local data lives under `cloud/.wrangler/`, separate from production.
+
+Sign in, then confirm the account before uploading the journal. Disconnect pauses sync locally, including offline, and keeps pending changes bound to that account. Reconnect with the same account. A different account needs a separate browser profile; this client intentionally does not switch an existing journal between people.
+
+`npm run test:sync` from the repository root exercises two isolated browser profiles against real local Workers/D1/R2. It uses disposable seeded sessions, not real Google credentials. The separate API tests cover Google OpenID Connect with simulated provider responses.
+
+## HTTP contract
+
+The API currently requires the same origin as the app. `APP_ORIGIN` has no trailing slash. Every write must include that origin in its `Origin` header. Production cookies use `Secure`, `HttpOnly`, `SameSite=Lax` and the `__Host-` prefix. No cross-origin API or CORS is enabled.
+
+| Endpoint | Result |
+| --- | --- |
+| `GET /api/auth/google` | Start Google login with a ten-minute, single-use state and PKCE |
+| `GET /api/auth/callback` | Exchange the code, verify Google's account identity through OpenID Connect, set a 30-day session, return to Settings |
+| `GET /api/session` | Stable internal account ID and verified email; no token in the response |
+| `POST /api/auth/logout` | Revoke this session without deleting local or cloud records |
+| `POST /api/operations` | Apply one record change or return its conflict |
+| `GET /api/changes?cursor=0` | Up to 100 current record revisions after the cursor, next cursor and `hasMore` |
+| `PUT /api/photos/:id` | Upload a JPEG of at most 5 MiB under this account's immutable photo ID |
+| `GET /api/photos/:id` | Download this account's JPEG; never cache it in a shared cache |
+
+An operation is a JSON object of at most 256 KiB:
+
+```json
+{
+  "operationId": "unique-device-operation-id",
+  "kind": "entries",
+  "id": "2026-12-27",
+  "baseRevision": 0,
+  "data": {
+    "date": "2026-12-27",
+    "mood": 3,
+    "scales": {},
+    "icons": [],
+    "note": "A quiet day.",
+    "photos": [],
+    "updatedAt": 1798329600000
+  }
+}
+```
+
+Kinds are `entries`, `blocks`, `meds`, `goals`, `plan` and `settings`. Non-entry records use their own `id`; each plan field is a record. Settings use the single ID `preferences` and allow only `language`, `theme`, `beans`, `weekStart`, `conditions`, `scales`, `sleepTimes`, and `noteFont`. PINs and device onboarding state are refused. The server validates the envelope, record identity and photo references; the client reuses the backup payload checks before applying incoming records. Authenticated sync requests include `X-Moodtracker-Account`; the server refuses a session that switched accounts after the client checked it.
+
+`baseRevision: 0` means the record has never existed. Set `data: null` to delete. A successful response has `status: "applied"` and `{ kind, id, revision, data }` in `record`. A stale revision returns HTTP 409 with `status: "conflict"` and that same shape containing the current server version. The submitted version and the response are saved together. The client must retain its pending version and ask the person to choose; it must not automatically retry against the newer revision. The resolving choice uses a new operation ID and the latest revision.
+
+Operation IDs are unique per account. The identical retry returns the original response, even after later edits. Reusing an ID for different input returns `409 operation_id_reused`. A D1 transaction commits the operation, record, change cursor and response together. Device clocks never decide the winner. Cursors are opaque monotonic integers; gaps from other accounts are normal.
+
+The shared schema gate intentionally rejects malformed payloads accepted only by the never-deployed prototype, including retries of those payloads. This is a pre-release contract tightening, not a migration of a live API. Valid PWA operations retain the identical-retry guarantee above.
+
+Deleted records, change history and operation responses are retained indefinitely in this foundation. A long-offline device therefore still sees tombstones. Photos cannot be overwritten or deleted through this API, so a pending/conflicting revision keeps its files. A different photo needs a new ID. Interrupted/repeated identical uploads are safe, and entry changes are refused until their photos exist. Reference-aware cleanup and history compaction must be designed before retention is shortened.
+
+The Worker and PWA share record admission checks in `src/lib/cloud-contract.ts`. Pulls omit superseded revisions, so correcting a legacy malformed record with a valid revision repairs fresh-device sync without deleting history. An oversized or unsupported operation stays on its device with a warning and does not block unrelated uploads. Editing or deleting that record retries with a new operation only after a definitive rejection; uncertain requests retain their original IDs and payloads.
+
+Restoring a bound journal also queues its replacements and deletions for the account, even while sync is paused. The restore sheet warns about this before confirmation. A backup containing different photo bytes under an existing ID gets a new photo ID; archived bytes needed by pending requests never change.
+
+## Before production activation
+
+1. Approve a same-origin `/api/*` deployment. Pages Functions can host this handler without moving DNS; a standalone Worker would need an approved routing arrangement. No production routing or Pages deployment script is changed here.
+2. Approve one D1 database and a private Standard-class R2 bucket in the intended account. Configure bindings separately for previews and production. Do not point pull-request code at production data.
+3. Configure a Google web OAuth client with the approved callback, then install its secret through the deployment's secret mechanism. Never paste secrets into an issue or PR.
+4. Review the local PWA integration before setting `VITE_CLOUD_SYNC=true`. It includes a durable account-bound outbox, first-upload confirmation, incoming-record validation, conflict choices, photo downloads, restore tracking, retry and disconnect. Logging still works with no account. Photo/history cleanup is deliberately deferred so pending versions cannot lose their files.
+5. Verify real Google login, two physical devices, offline/restart/reconnect, account switching and free-plan CPU limits before exposing a sync switch.
+6. Confirm the pre-release photo budgets before exposure: 100 MiB or 1,000 photos per account, 1 GiB or 10,000 photos across this deployment. D1 reserves bytes and an object slot atomically before every new R2 ID, including unreferenced uploads. Interrupted uploads keep their reservation; retries of the same ID reuse it even at the limit. Reservations are not automatically reclaimed because an R2 write may have completed despite an uncertain response. These limits bound stored photos, not request charges, other projects, or a Cloudflare billing account. This never-deployed prototype adds the ledger to its initial schema; recreate disposable local databases made before it.
+
+## Free allowances are limits, not an unlimited-free promise
+
+Checked 27 December 2026 against [Workers pricing](https://developers.cloudflare.com/workers/platform/pricing/), [D1 pricing](https://developers.cloudflare.com/d1/platform/pricing/) and [R2 pricing](https://developers.cloudflare.com/r2/pricing/):
+
+| Service | Included allowance |
+| --- | --- |
+| Workers Free | 100,000 requests/day; 10 ms CPU per invocation |
+| D1 on Workers Free | 5 million rows read/day, 100,000 rows written/day, 5 GB total storage |
+| R2 Standard | 10 GB-month storage, 1 million Class A and 10 million Class B operations/month; no egress charge |
+
+For a small personal rollout of 10 people saving 20 changes/day, the record API receives about 200 writes/day. Each applied operation writes multiple rows and indexes, not just one. Uploads, photo checks, retries, polling, old revisions and other apps on the account add usage. Ten people adding three 500 KB photos/day would add about 450 MB/month before cleanup. This is an estimate, not a measured production workload or a billing cap. R2 can charge beyond its allowance; activating it or changing any billing setting requires approval. Nothing here activates a subscription or upgrades Workers.

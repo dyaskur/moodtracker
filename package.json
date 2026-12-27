@@ -15,7 +15,8 @@
 		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
 		"check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
 		"test:unit": "vitest",
-		"test": "npm run test:unit -- --run && npm run test:e2e",
+		"test": "npm run test:unit -- --run && npm run test:e2e && npm run test:sync",
+		"test:sync": "npm run build --prefix cloud && node --test scripts/test-sync.mjs",
 		"test:e2e": "playwright test"
 	},
 	"devDependencies": {

@@ -5,6 +5,7 @@ import { ANY_HINTS, SCALES } from './levels.ts';
 import { seedBlocks } from './seed.ts';
 import { settings } from './settings.svelte.ts';
 import { named, t } from './text.ts';
+import { deleteUnusedPhotos, trackedWrite } from './sync-db.ts';
 
 /** Every logged day, by date. Screens read this; only the functions below change it. */
 export const entries = new SvelteMap<string, Entry>();
@@ -32,11 +33,14 @@ let meds = $state.raw<Med[]>([]);
 let goals = $state.raw<Goal[]>([]);
 const liveGoals = $derived(goals.filter(({ id }) => icons.has(id))); // a deleted icon takes its goal along
 let today = $state(toKey(new Date()));
-let restoring = $state(false);
+let restoring = $state(0);
+let reloadRequired = $state(false);
 let planConflict = $state(false);
 let planEpoch = '';
 let planEdits = 0;
 let loadGeneration = 0;
+let loading = Promise.resolve();
+const entryEdits = new Map<string, number>();
 const failed = new SvelteMap<string, () => Promise<unknown>>(); // writes that never reached the disk, by what they save
 
 export const store = {
@@ -47,7 +51,8 @@ export const store = {
 	get meds() { return meds; },
 	get goals() { return liveGoals; },
 	get today() { return today; },
-	get restoring() { return restoring; }, // here or in another window. Restoring.svelte covers the app, because a tap would save an old copy over the restored day
+	get restoring() { return restoring > 0; }, // here or in another window. Restoring.svelte covers the app, because a tap would save an old copy over the restored day
+	get reloadRequired() { return reloadRequired; },
 	get saveFailed() { return failed.size > 0; },
 	get planConflict() { return planConflict; }
 };
@@ -70,19 +75,31 @@ export function withNew(saved: Block[]) {
 }
 
 /** Call once, from the root layout, and wait for it before showing any page. */
-export async function load() {
+export function load(): Promise<void> {
+	loading = read();
+	return loading;
+}
+
+async function read(): Promise<void> {
 	const generation = ++loadGeneration;
 	const edits = planEdits;
+	const before = new Map(entryEdits);
 	const [e, b, m, g, [p, epoch]] = await Promise.all([
 		db.entries.toArray(),
 		db.blocks.orderBy('order').toArray(),
 		db.meds.orderBy('order').toArray(),
 		db.goals.orderBy('order').toArray(),
 		db.transaction('r', db.plan, db.meta, () => Promise.all([db.plan.toArray(), db.meta.get('restore')]))
-	]);
-	if (generation !== loadGeneration) return;
+	]).catch((error) => { if (generation === loadGeneration) reloadRequired = true; throw error; });
+	if (generation !== loadGeneration) return loading;
+	if (failed.size) { reloadRequired = true; return; } // an edit may have failed while these reads were in flight
+	const changed = [...entryEdits].filter(([date, edit]) => edit !== before.get(date)).map(([date]) => [date, entries.get(date)] as const);
 	entries.clear();
 	for (const entry of e) entries.set(entry.date, entry);
+	for (const [date, entry] of changed) {
+		if (entry) entries.set(date, entry);
+		else entries.delete(date);
+	}
 	savedBlocks = withNew(b);
 	meds = m;
 	goals = g;
@@ -91,15 +108,16 @@ export async function load() {
 		for (const { id, value } of p) plan.set(id, value);
 		planEpoch = epoch?.value ?? '';
 	}
+	reloadRequired = false;
 }
 
 /** Each field saves separately, so editing contacts cannot overwrite a grounding step in another window. */
 export function savePlan(id: PlanField, value: string) {
-	if (restoring || planConflict) return Promise.resolve(false);
+	if (restoring || reloadRequired || planConflict) return Promise.resolve(false);
 	const epoch = planEpoch;
 	planEdits++;
 	plan.set(id, value);
-	return write(`plan-${id}`, () => db.transaction('rw', db.plan, db.meta, async () => {
+	return write(`plan-${id}`, () => trackedWrite('plan', id, async () => {
 		if ((await db.meta.get('restore'))?.value !== (epoch || undefined)) {
 			planConflict = true;
 			throw new Error('Another window restored the plan. Keep unsaved text until the window is reloaded.');
@@ -117,8 +135,8 @@ const otherWindows = new BroadcastChannel('moodtracker');
 otherWindows.onmessage = async ({ data }) => {
 	if (failed.size) return;
 	if (data !== 'restoring') return load();
-	restoring = true;
-	await load().finally(() => { restoring = false; }); // the database lets it read only after the restore, also when that fails or its window is closed
+	restoring++;
+	await load().finally(() => { restoring--; }); // the database lets it read only after the restore, also when that fails or its window is closed
 };
 
 async function attempt(what: string, save: () => Promise<unknown>) {
@@ -142,27 +160,30 @@ async function write(what: string, save: () => Promise<unknown>) {
 }
 
 /** Throws only if the restore did not commit. Returns false if the committed data needs a screen reload. */
-export async function changeEverything(change: () => Promise<void>) {
-	restoring = true;
+export async function changeEverything(change: () => Promise<void>, resetPlan = true) {
+	restoring++;
 	try {
 		for (const [what, save] of [...failed]) if (!(await attempt(what, save))) throw new Error('An earlier change is not on the disk yet, and reading the disk again would lose it.');
 		await db.transaction('rw', db.tables, () => {
 			otherWindows.postMessage('restoring'); // from in here, so that what they read next waits for this transaction
-			return db.meta.put({ id: 'restore', value: newId() }).then(change);
+			return (resetPlan ? db.meta.bulkPut([
+				{ id: 'restore', value: newId() },
+				{ id: 'photos-reset', value: String(performance.timeOrigin + performance.now()) }
+			]) : Promise.resolve()).then(change);
 		});
 		try {
 			await load();
-			return true;
+			return !reloadRequired;
 		} catch (error) {
 			console.error(error);
 			return false; // the transaction committed; callers must apply settings and reload, not claim a rollback
 		}
 	} finally {
-		restoring = false;
+		restoring--;
 	}
 }
 
-const blank = (date: string): Entry => ({ date, scales: {}, icons: [], note: '', photos: [], updatedAt: 0 });
+export const blank = (date: string): Entry => ({ date, scales: {}, icons: [], note: '', photos: [], updatedAt: 0 });
 
 const isBlank = (e: Entry) =>
 	!e.mood && !e.sleep && !e.meds && !e.exercise && e.steps === undefined && !e.title?.trim() && !e.note.trim() && !e.tags && !e.icons.length && !e.photos.length && !Object.keys(e.scales).length;
@@ -170,7 +191,8 @@ const isBlank = (e: Entry) =>
 /** The only way to change a day. Memory changes at once, so the screen is instant and fast taps add up; the database write follows.
  * A photo that comes or goes with the change is written or deleted in the same transaction. */
 export function saveEntry(date: string, change: (entry: Entry) => void, photo?: { id: string; save: () => Promise<unknown> }) {
-	if (restoring) return Promise.resolve(false); // a photo that was still being made smaller would save an old copy over the restored day
+	if (restoring || reloadRequired) return Promise.resolve(false); // a photo that was still being made smaller would save an old copy over the restored day
+	entryEdits.set(date, (entryEdits.get(date) ?? 0) + 1);
 	const entry = structuredClone(entries.get(date) ?? blank(date));
 	change(entry);
 	entry.updatedAt = Date.now();
@@ -180,8 +202,10 @@ export function saveEntry(date: string, change: (entry: Entry) => void, photo?: 
 		const latest = entries.get(date); // looked up when it runs, so a second try never writes an old copy
 		return latest ? db.entries.put(latest) : db.entries.delete(date);
 	};
-	if (!photo) return write(date, save);
-	return write(photo.id, () => db.transaction('rw', db.entries, db.photos, () => Promise.all([save(), photo.save()])));
+	return write(photo?.id ?? date, () => trackedWrite('entries', date, async () => {
+		await save();
+		await photo?.save();
+	}));
 }
 
 export const toggleIcon = (date: string, id: string) => saveEntry(date, (e) => {
@@ -193,28 +217,35 @@ export const deletedAt = new Map<string, number>();
 
 /** Removes the whole day, photos included. */
 export function deleteEntry(date: string) {
+	if (restoring || reloadRequired) return Promise.resolve(false);
+	entryEdits.set(date, (entryEdits.get(date) ?? 0) + 1);
 	const photos = entries.get(date)?.photos ?? [];
 	entries.delete(date);
 	deletedAt.set(date, performance.now());
-	return write(date, () => db.transaction('rw', db.entries, db.photos, () =>
-		Promise.all([db.entries.delete(date), db.photos.bulkDelete(photos)])
-	));
+	return write(date, () => trackedWrite('entries', date, async () => {
+		await db.entries.delete(date);
+		await db.meta.put({ id: `deleted-${date}`, value: String(performance.timeOrigin + performance.now()) });
+		await deleteUnusedPhotos(photos);
+	}));
 }
 
 /** Saves the whole list, in the order given. */
 export function saveBlocks(next: Block[]) {
+	if (restoring || reloadRequired) return Promise.resolve(false);
 	const before = new Map(savedBlocks.flatMap((block) => [[block.id, block.name], ...block.icons.map(({ id, label }) => [id, label])] as [string, string][]));
 	// A name that is saved as it is shown was typed by the person, also when it happens to be our translation.
 	savedBlocks = rename(next, (name, ours, id) => (ours && name === named(ours) && name !== before.get(id) ? ours : name)).map((block, order) => ({ ...block, order }));
-	return write('blocks', () => db.transaction('rw', db.blocks, () => db.blocks.clear().then(() => db.blocks.bulkAdd(savedBlocks))));
+	return write('blocks', () => trackedWrite('blocks', undefined, () => db.blocks.clear().then(() => db.blocks.bulkAdd(savedBlocks))));
 }
 
 export function saveMeds(next: Med[]) {
+	if (restoring || reloadRequired) return Promise.resolve(false);
 	meds = next.map((med, order) => ({ ...med, order }));
-	return write('meds', () => db.transaction('rw', db.meds, () => db.meds.clear().then(() => db.meds.bulkAdd(meds))));
+	return write('meds', () => trackedWrite('meds', undefined, () => db.meds.clear().then(() => db.meds.bulkAdd(meds))));
 }
 
 export function saveGoals(next: Goal[]) {
+	if (restoring || reloadRequired) return Promise.resolve(false);
 	goals = next.map((goal, order) => ({ ...goal, order }));
-	return write('goals', () => db.transaction('rw', db.goals, () => db.goals.clear().then(() => db.goals.bulkAdd(goals))));
+	return write('goals', () => trackedWrite('goals', undefined, () => db.goals.clear().then(() => db.goals.bulkAdd(goals))));
 }

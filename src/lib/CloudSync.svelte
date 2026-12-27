@@ -1,0 +1,105 @@
+<script lang="ts">
+	import { onMount } from 'svelte';
+	import { page } from '$app/state';
+	import Sheet from './Sheet.svelte';
+	import { checkSession, connectCloud, disconnectCloud, resolveCloud, sync, synchronize } from './sync.ts';
+	import { settings } from './settings.svelte.ts';
+	import { t } from './text.ts';
+	import type { Data } from './sync-db.ts';
+	let confirming = $state(false);
+	let confirmedAccount = $state<{ id: string; email: string }>();
+	let working = $state(false);
+	let error = $state('');
+	async function act(action: () => Promise<unknown>) {
+		working = true;
+		error = '';
+		try { await action(); } catch (e) { error = e instanceof Error ? e.message : 'connection_failed'; }
+		finally { working = false; }
+	}
+	onMount(() => { void act(checkSession); });
+	const message = (code: string) => t(code === 'account_mismatch'
+		? 'This journal belongs to another account. Sign in with the original account, or use a separate browser profile.'
+		: code === 'account_changed' ? 'The signed-in account changed. Close this sheet and confirm the account again.'
+		: code === 'conflict_changed' ? 'These versions changed in another window. Review them again before choosing.'
+		: code === 'login_required' ? 'Sign in again to continue syncing. Your local journal is safe.'
+		: code === 'reload_required' ? 'Changes were saved. Reload the app to show them.'
+		: 'Sync could not finish. You can keep logging offline and try again later.');
+	const describe = (data: Data) => data === null ? t('Deleted record') : 'date' in data
+		? [data.title, data.note, t('{count} photos', { count: data.photos.length })].filter(Boolean).join('\n\n')
+		: 'value' in data ? data.value : JSON.stringify(data, null, 2);
+</script>
+
+<section class="card cloud" aria-labelledby="cloud-title">
+	<div class="heading"><h2 id="cloud-title">{t('Cloud sync')}</h2><span class="badge">{t('Optional')}</span></div>
+	<p>{t('Keep this journal on your devices. Logging always works offline.')}</p>
+	{#if sync.account}
+		<p class="account">{sync.account.email}</p>
+		<p role="status">{sync.busy ? t('Syncing…') : !sync.account.enabled ? t('Sync paused') : sync.pending ? t('{count} changes waiting', { count: sync.pending }) : sync.account.synced ? t('Up to date') : t('Ready to sync')}</p>
+		{#if sync.account.synced}<p class="muted">{t('Last synced')}: {new Date(sync.account.synced).toLocaleString(settings.language)}</p>{/if}
+	{/if}
+	{#if error || sync.error}<p class="problem" role="alert">{message(error || sync.error)}</p>{/if}
+	{#if page.url.searchParams.get('sync') === 'login_failed'}<p class="problem" role="alert">{t('Google sign-in was cancelled or could not finish. Try again.')}</p>{/if}
+	<div class="actions">
+		{#if !sync.session}
+			<a class="soft" href="/api/auth/google">{t('Continue with Google')}</a>
+		{:else if !sync.account?.enabled || sync.session.id !== sync.account.accountId}
+			<button class="soft" disabled={working || sync.busy} onclick={() => { confirmedAccount = { ...sync.session! }; confirming = true; }}>{t('Connect this journal')}</button>
+		{:else}
+			<button class="soft" disabled={working || sync.busy} onclick={() => act(synchronize)}>{t('Sync now')}</button>
+		{/if}
+		{#if sync.session || sync.account?.enabled}<button class="quiet" disabled={working || sync.busy} onclick={() => act(disconnectCloud)}>{t('Disconnect')}</button>{/if}
+	</div>
+	{#each sync.rejected as item (item.key)}
+		<p class="problem" role="alert">{item.kind} · {item.id}: {t(item.rejected === 'too_large' ? 'This record is too large to sync. It is safe on this device. Shorten it or delete it to retry; other records can still sync.' : 'This record is not supported by cloud sync. It is safe on this device. Edit or remove it to retry; other records can still sync.')}</p>
+	{/each}
+	{#if sync.conflicts.length}
+		<h3>{t('Choose which version to keep')}</h3>
+		<p>{t('Both versions are kept until you choose. Copy any text you want from the other version first.')}</p>
+		{#each sync.conflicts as item (item.key)}
+			<article>
+				<h4>{item.kind} · {item.id}</h4>
+				{#each [[t('This device'), 'next' in item ? item.next! : item.data], [t('Cloud version'), item.conflict!.data]] as [label, data]}
+					<details>
+						<summary>{label}</summary>
+						<div class="preview">{describe(data as Data)}</div>
+						{#if data}<details class="record"><summary>{t('Full record')}</summary><pre>{JSON.stringify(data, null, 2)}</pre></details>{/if}
+					</details>
+				{/each}
+				<div class="actions">
+					<button class="soft" disabled={working || sync.busy} onclick={() => act(() => resolveCloud(item, true))}>{t('Keep this device')}</button>
+					<button class="quiet" disabled={working || sync.busy} onclick={() => act(() => resolveCloud(item, false))}>{t('Keep cloud version')}</button>
+				</div>
+			</article>
+		{/each}
+	{/if}
+</section>
+
+<Sheet bind:open={confirming} title={t('Connect this journal')}>
+	<p>{confirmedAccount?.email}</p>
+	<p>{t('Existing days, photos, custom blocks, medications, goals, safety plan and preferences will sync with this account. Your PIN stays on this device.')}</p>
+	<p>{t('Use this same account on your other devices. This journal cannot be switched to a different account.')}</p>
+	<button class="primary" disabled={working} onclick={() => act(async () => { await connectCloud(confirmedAccount!.id); confirming = false; })}>{t('Confirm and sync')}</button>
+	<button class="quiet" onclick={() => (confirming = false)}>{t('Cancel')}</button>
+	{#if error}<p role="alert">{message(error)}</p>{/if}
+</Sheet>
+
+<style>
+	.cloud { padding: 18px; }
+	.heading, .actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+	.heading { justify-content: space-between; }
+	h2 { margin: 0; font-size: 1rem; }
+	h3 { font-size: 0.94rem; }
+	h4 { margin: 0 0 10px; overflow-wrap: anywhere; }
+	p { margin: 10px 0; font-size: 0.875rem; }
+	.badge, .muted { color: var(--muted); font-size: 0.78rem; }
+	.badge { border-radius: 20px; padding: 3px 9px; background: var(--inset); }
+	.account { font-weight: 600; overflow-wrap: anywhere; }
+	.actions { margin-top: 12px; }
+	a.soft { text-decoration: none; display: inline-flex; align-items: center; justify-content: center; }
+	article { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line); }
+	summary { padding: 10px 0; cursor: pointer; }
+	.preview { max-height: 160px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; padding: 12px; background: var(--inset); border-radius: 10px; font-size: 0.875rem; }
+	.record { font-size: 0.78rem; color: var(--muted); }
+	pre { max-height: 200px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 0.75rem; padding: 10px; background: var(--inset); border-radius: 10px; }
+	.problem { color: var(--text); border-left: 3px solid var(--accent-strong); padding-left: 10px; }
+</style>

@@ -1,6 +1,7 @@
 import { Dexie, type EntityTable } from 'dexie';
 import { seedBlocks } from './seed.ts';
 import type { Text } from './text.ts';
+import type { CloudAccount, CloudRecord, Pending, Preferences } from './sync-db.ts';
 
 export type Mood = 1 | 2 | 3 | 4 | 5;
 export const MOODS: Record<Mood, Text> = { 5: 'great', 4: 'good', 3: 'okay', 2: 'bad', 1: 'awful' };
@@ -88,10 +89,16 @@ export const db = new Dexie('moodtracker') as Dexie & {
 	plan: EntityTable<PlanStep, 'id'>;
 	meta: EntityTable<{ id: string; value: string }, 'id'>; // device-only restore generation, never exported
 	photos: EntityTable<{ id: string; jpeg: ArrayBuffer }, 'id'>; // not a Blob: Safari can't store one in a private window
+	cloud: EntityTable<CloudAccount, 'id'>;
+	cloudRecords: EntityTable<CloudRecord, 'key'>;
+	outbox: EntityTable<Pending, 'key'>;
+	cloudPhotos: EntityTable<{ key: string; jpeg: ArrayBuffer }, 'key'>;
+	preferences: EntityTable<{ id: 'preferences'; data: Preferences }, 'id'>;
 };
 
 db.version(1).stores({ entries: 'date', blocks: 'id, order', meds: 'id, order', photos: 'id' });
 db.version(2).stores({ goals: 'id, order' });
 db.version(3).stores({ plan: 'id' });
 db.version(4).stores({ meta: 'id' });
+db.version(5).stores({ cloud: 'id', cloudRecords: 'key', outbox: 'key', cloudPhotos: 'key', preferences: 'id' });
 db.on('populate', (tx) => tx.table('blocks').bulkAdd(seedBlocks));

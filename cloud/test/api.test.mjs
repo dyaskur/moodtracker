@@ -1,0 +1,337 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createHash, generateKeyPairSync, sign } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
+import { Miniflare } from 'miniflare';
+
+const origin = 'https://moodtracker.test';
+const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
+const base64 = (value) => Buffer.from(JSON.stringify(value)).toString('base64url');
+const digest = (value) => createHash('sha256').update(value).digest('hex');
+const entry = (date, note, photos = []) => ({ date, mood: 3, note, photos, icons: [], scales: {}, updatedAt: 1 });
+
+async function app(t, configured = true, appOrigin = origin) {
+	const origin = appOrigin;
+	let exchanges = 0;
+	const challenges = new Set();
+	const delayedExchanges = new Map();
+	function delayExchange(code) {
+		const started = Promise.withResolvers();
+		const released = Promise.withResolvers();
+		delayedExchanges.set(code, { started, released });
+		return { started: started.promise, release: released.resolve };
+	}
+	const mf = new Miniflare({
+		workers: [{ config: {
+			name: 'api', compatibilityDate: '2026-12-01',
+			manifest: { mainModule: 'index.js', modules: { 'index.js': { type: 'esm', contents: await readFile('dist/index.js', 'utf8') } } },
+			env: {
+				DB: { type: 'd1', id: 'test-db' }, PHOTOS: { type: 'r2', name: 'test-photos' },
+				APP_ORIGIN: { type: 'json', value: origin },
+				...(configured ? { GOOGLE_CLIENT_ID: { type: 'json', value: 'test-client' }, GOOGLE_CLIENT_SECRET: { type: 'json', value: 'test-secret' } } : {})
+			}
+		}, dev: { outboundService: { type: 'fetcher', handler: async (request) => {
+			const url = new URL(request.url);
+			if (url.href === 'https://oauth2.googleapis.com/token') {
+				exchanges++;
+				const form = new URLSearchParams(await request.text());
+				assert.equal(form.get('client_id'), 'test-client');
+				assert.equal(form.get('redirect_uri'), `${origin}/api/auth/callback`);
+				assert.ok(challenges.has(createHash('sha256').update(form.get('code_verifier')).digest('base64url')));
+				const sub = form.get('code');
+				const delay = delayedExchanges.get(sub);
+				if (delay) {
+					delayedExchanges.delete(sub);
+					delay.started.resolve();
+					await delay.released.promise;
+				}
+				if (sub === 'denied') return Response.json({ error: 'invalid_grant' }, { status: 400 });
+				const payload = `${base64({ alg: 'RS256', kid: 'test' })}.${base64({ iss: 'https://accounts.google.com', sub, aud: 'test-client', iat: Math.floor(Date.now() / 1000), exp: Math.floor(Date.now() / 1000) + 300 })}`;
+				return Response.json({ access_token: sub, token_type: 'Bearer', expires_in: 300, id_token: `${payload}.${sign('RSA-SHA256', Buffer.from(payload), privateKey).toString('base64url')}` });
+			}
+			if (url.href === 'https://www.googleapis.com/oauth2/v3/certs') return Response.json({ keys: [{ ...publicKey.export({ format: 'jwk' }), alg: 'RS256', use: 'sig', kid: 'test' }] });
+			if (url.href === 'https://openidconnect.googleapis.com/v1/userinfo') {
+				const sub = request.headers.get('Authorization').slice(7);
+				return Response.json({ sub: sub === 'mismatch' ? 'other-person' : sub, email: `${sub}@example.test`, email_verified: sub !== 'unverified' });
+			}
+			throw new Error(`Unexpected network request: ${url}`);
+		} } } }]
+	});
+	t.after(() => mf.dispose());
+	const db = await mf.getD1Database('DB');
+	// D1 exec is line oriented; prepare each whole trigger as one statement.
+	const migration = await readFile('migrations/0001_sync.sql', 'utf8');
+	const statements = migration.match(/CREATE TRIGGER[\s\S]*?END;|CREATE (?:TABLE|INDEX)[\s\S]*?;|PRAGMA[^;]*;/g);
+	for (const sql of statements) await db.prepare(sql).run();
+	const call = (path, cookie, options = {}) => mf.dispatchFetch(`${origin}${path}`, { ...options, redirect: 'manual', headers: { ...(cookie ? { Cookie: cookie } : {}), ...(options.method && options.method !== 'GET' ? { Origin: origin } : {}), ...options.headers } });
+	async function start() {
+		const response = await call('/api/auth/google');
+		assert.equal(response.status, 302);
+		const redirect = new URL(response.headers.get('Location'));
+		assert.equal(redirect.origin, 'https://accounts.google.com');
+		assert.equal(redirect.searchParams.get('code_challenge_method'), 'S256');
+		assert.equal(redirect.searchParams.get('scope'), 'openid email');
+		challenges.add(redirect.searchParams.get('code_challenge'));
+		return { cookie: response.headers.get('Set-Cookie').split(';')[0], state: redirect.searchParams.get('state') };
+	}
+	async function login(sub) {
+		const { cookie, state } = await start();
+		const response = await call(`/api/auth/callback?code=${sub}&state=${state}`, cookie);
+		assert.equal(response.headers.get('Location'), `${origin}/settings?sync=connected`);
+		const secure = origin.startsWith('https:');
+		const set = response.headers.getSetCookie().find((value) => value.startsWith(`${secure ? '__Host-' : ''}moodtracker_session=`));
+		assert.match(set, /HttpOnly; SameSite=Lax; Path=\/; Max-Age=2592000/);
+		assert.equal(set.endsWith('; Secure'), secure);
+		return set.split(';')[0];
+	}
+	const push = (cookie, operationId, id, baseRevision, data, kind = 'entries') => call('/api/operations', cookie, { method: 'POST', body: JSON.stringify({ operationId, kind, id, baseRevision, data }) });
+	return { mf, db, call, start, login, push, delayExchange, exchanges: () => exchanges };
+}
+
+test('Google identity, single-use state, session expiry and logout', async (t) => {
+	const a = await app(t);
+	assert.equal((await a.call('/api/session')).status, 401);
+	const first = await a.start();
+	assert.match((await a.call(`/api/auth/callback?code=alice&state=${first.state}`, 'wrong=cookie')).headers.get('Location'), /login_failed/);
+	assert.equal(a.exchanges(), 0);
+	const older = await a.start();
+	const newer = await a.start();
+	for (const state of [older.state, '', 'x'.repeat(201)]) {
+		const rejected = await a.call(`/api/auth/callback?code=alice&state=${state}`, newer.cookie);
+		assert.match(rejected.headers.get('Location'), /login_failed/);
+		assert.equal(rejected.headers.get('Set-Cookie'), null); // an old tab must not clear the newer tab's cookie
+	}
+	const newerResult = await a.call(`/api/auth/callback?code=alice&state=${newer.state}`, newer.cookie);
+	assert.match(newerResult.headers.get('Location'), /connected/);
+	assert.ok(newerResult.headers.getSetCookie().some((value) => value.startsWith(`${newer.cookie.split('=')[0]}=;`) && value.includes('Max-Age=0')));
+	const callback = `/api/auth/callback?code=alice&state=${first.state}`;
+	const connected = await a.call(callback, first.cookie);
+	assert.match(connected.headers.get('Location'), /connected/);
+	assert.match((await a.call(callback, first.cookie)).headers.get('Location'), /login_failed/);
+	assert.equal(a.exchanges(), 2);
+	for (const sub of ['denied', 'mismatch', 'unverified']) {
+		const attempt = await a.start();
+		assert.match((await a.call(`/api/auth/callback?code=${sub}&state=${attempt.state}`, attempt.cookie)).headers.get('Location'), /login_failed/);
+	}
+	const alice = await a.login('alice');
+	const again = await a.login('alice');
+	const identity = await (await a.call('/api/session', alice)).json();
+	assert.equal(identity.account.email, 'alice@example.test');
+	assert.deepEqual(await (await a.call('/api/session', again)).json(), identity);
+	assert.equal((await a.db.prepare('SELECT COUNT(*) AS n FROM users').first()).n, 1);
+	assert.equal((await a.call('/api/auth/logout', alice, { method: 'POST', headers: { Origin: 'https://evil.test' } })).status, 403);
+	assert.equal((await a.call('/api/session', alice)).status, 200);
+	assert.equal((await a.call('/api/auth/logout', alice, { method: 'POST' })).status, 204);
+	assert.equal((await a.call('/api/session', alice)).status, 401);
+	assert.equal((await a.call('/api/session', again)).status, 200);
+	await a.db.prepare('UPDATE sessions SET expires_at = 0 WHERE token_hash = ?').bind(digest(again.split('=')[1])).run();
+	assert.equal((await a.call('/api/session', again)).status, 401);
+	const expired = await a.start();
+	await a.db.prepare('UPDATE oauth_attempts SET expires_at = 0').run();
+	assert.match((await a.call(`/api/auth/callback?code=alice&state=${expired.state}`, expired.cookie)).headers.get('Location'), /login_failed/);
+	const local = await app(t, true, 'http://localhost:8787');
+	assert.equal((await local.call('/api/session', await local.login('local-user'))).status, 200);
+});
+
+test('callbacks finishing after a newer login starts clear only their own attempt cookie', { timeout: 30000 }, async (t) => {
+	const a = await app(t);
+	for (const sub of ['alice', 'denied', 'mismatch', 'unverified']) {
+		const older = await a.start();
+		const jar = new Map([older.cookie.split('=')]);
+		const delay = a.delayExchange(sub);
+		const pending = a.call(`/api/auth/callback?code=${sub}&state=${older.state}`, older.cookie);
+		// Wait until A has passed cookie/state checks and is exchanging its code.
+		await delay.started;
+		let newer;
+		try {
+			newer = await a.start();
+			jar.set(...newer.cookie.split('='));
+		} finally {
+			delay.release();
+		}
+		const response = await pending;
+		assert.match(response.headers.get('Location'), sub === 'alice' ? /connected/ : /login_failed/);
+		const cleared = response.headers.getSetCookie().filter((value) => value.includes('Max-Age=0'));
+		assert.equal(cleared.length, 1);
+		assert.equal(cleared[0].split(';')[0], `${older.cookie.split('=')[0]}=`);
+		// Apply A's late response as a browser would, including its cookie deletions.
+		for (const set of response.headers.getSetCookie()) {
+			const [name, value] = set.split(';')[0].split('=');
+			if (set.includes('Max-Age=0')) jar.delete(name);
+			else jar.set(name, value);
+		}
+		assert.equal(jar.get(newer.cookie.split('=')[0]), newer.state);
+		assert.equal(jar.has(older.cookie.split('=')[0]), false);
+		const result = await a.call(`/api/auth/callback?code=alice&state=${newer.state}`, [...jar].map(([name, value]) => `${name}=${value}`).join('; '));
+		assert.match(result.headers.get('Location'), /connected/);
+	}
+	assert.equal(a.exchanges(), 8);
+});
+
+test('two-device edits preserve the loser; retries and deletions never overwrite later data', async (t) => {
+	const a = await app(t);
+	const alice = await a.login('alice');
+	const otherDevice = await a.login('alice');
+	const date = '2026-12-27';
+	const initial = entry(date, 'first note');
+	await a.db.prepare("CREATE TRIGGER fail_write BEFORE INSERT ON changes BEGIN SELECT RAISE(ABORT, 'simulated storage failure'); END;").run();
+	assert.equal((await a.push(alice, 'create', date, 0, initial)).status, 503);
+	assert.deepEqual((await (await a.call('/api/changes', alice)).json()).changes, []);
+	assert.equal((await a.db.prepare('SELECT COUNT(*) AS n FROM operations').first()).n, 0);
+	assert.equal((await a.db.prepare('SELECT COUNT(*) AS n FROM records').first()).n, 0);
+	await a.db.prepare('DROP TRIGGER fail_write').run();
+	const first = await a.push(alice, 'create', date, 0, initial);
+	assert.equal(first.status, 200);
+	assert.deepEqual(await first.json(), { status: 'applied', record: { kind: 'entries', id: date, revision: 1, data: initial } });
+	const edits = await Promise.all([
+		a.push(alice, 'edit-a', date, 1, entry(date, 'morning note')),
+		a.push(otherDevice, 'edit-b', date, 1, entry(date, 'evening note'))
+	]);
+	assert.deepEqual(edits.map((r) => r.status).sort(), [200, 409]);
+	const winner = await edits.find((r) => r.status === 200).json();
+	const conflict = await edits.find((r) => r.status === 409).json();
+	assert.equal(conflict.status, 'conflict');
+	assert.deepEqual(conflict.record, winner.record);
+	assert.equal(winner.record.revision, 2);
+	const retry = await a.push(alice, 'create', date, 0, initial);
+	assert.equal((await retry.json()).record.revision, 1);
+	assert.equal((await a.push(alice, 'create', date, 0, entry(date, 'different payload'))).status, 409);
+	const changes = await (await a.call('/api/changes', otherDevice)).json();
+	assert.equal(changes.changes.length, 1);
+	assert.equal(changes.changes[0].data.note, winner.record.data.note);
+	const deleted = await a.push(alice, 'delete', date, 2, null);
+	assert.deepEqual((await deleted.json()).record, { kind: 'entries', id: date, revision: 3, data: null });
+	const stale = await a.push(otherDevice, 'offline-edit', date, 2, entry(date, 'offline note'));
+	assert.equal(stale.status, 409);
+	assert.equal((await stale.json()).record.data, null);
+	const tail = await (await a.call(`/api/changes?cursor=${changes.cursor}`, alice)).json();
+	assert.equal(tail.changes.length, 1);
+	assert.equal(tail.changes[0].data, null);
+	// A conflict remains recoverable server-side even if that device closes before reading its response.
+	const saved = await a.db.prepare('SELECT request, result FROM operations WHERE user_id = ? AND id = ?').bind((await (await a.call('/api/session', alice)).json()).account.id, 'offline-edit').first();
+	assert.equal(JSON.parse(saved.request).data.note, 'offline note');
+	assert.equal(JSON.parse(saved.result).status, 'conflict');
+	assert.equal((await a.push(alice, 'resolve', date, 3, entry(date, 'merged deliberately'))).status, 200);
+	assert.equal((await a.push(alice, 'missing-base', '2026-12-25', 8, null)).status, 409);
+});
+
+test('accounts cannot read or alter each other’s records or immutable photos', async (t) => {
+	const a = await app(t);
+	const alice = await a.login('alice');
+	const bob = await a.login('bob');
+	const date = '2026-12-26';
+	const image = new Uint8Array([0xff, 0xd8, 0xff, 12, 34]);
+	const put = (cookie, bytes = image) => a.call('/api/photos/photo-1', cookie, { method: 'PUT', headers: { 'Content-Type': 'image/jpeg' }, body: bytes });
+	const aliceId = (await (await a.call('/api/session', alice)).json()).account.id;
+	// Another tab replaced the session after the client checked it: refuse the old journal's requests.
+	assert.equal((await a.call('/api/changes', bob, { headers: { 'X-Moodtracker-Account': aliceId } })).status, 403);
+	assert.equal((await a.call('/api/photos/photo-1', bob, { method: 'PUT', headers: { 'Content-Type': 'image/jpeg', 'X-Moodtracker-Account': aliceId }, body: image })).status, 403);
+	assert.equal((await a.call('/api/operations', bob, { method: 'POST', headers: { 'X-Moodtracker-Account': aliceId }, body: JSON.stringify({ operationId: 'switched-session', kind: 'entries', id: date, baseRevision: 0, data: entry(date, 'wrong account') }) })).status, 403);
+	assert.equal((await a.push(alice, 'photo-day', date, 0, entry(date, 'with photo', ['photo-1']))).status, 409);
+	assert.equal((await put(alice)).status, 204);
+	assert.equal((await put(alice)).status, 204);
+	assert.equal((await put(alice, new Uint8Array([0xff, 0xd8, 0xff, 99]))).status, 409);
+	assert.equal((await a.call('/api/photos/photo-1', bob)).status, 404);
+	assert.equal((await a.push(bob, 'photo-day', date, 0, entry(date, 'steal reference', ['photo-1']))).status, 409);
+	assert.equal((await a.push(alice, 'photo-day', date, 0, entry(date, 'with photo', ['photo-1']))).status, 200);
+	assert.deepEqual((await (await a.call('/api/changes', bob)).json()).changes, []);
+	assert.equal((await a.push(bob, 'photo-day', date, 0, entry(date, 'bob note'))).status, 200);
+	assert.equal((await (await a.call('/api/changes', alice)).json()).changes[0].data.note, 'with photo');
+	const download = await a.call('/api/photos/photo-1', alice);
+	assert.equal(download.headers.get('Cache-Control'), 'no-store');
+	assert.deepEqual(new Uint8Array(await download.arrayBuffer()), image);
+	assert.equal((await put(bob, new Uint8Array([0xff, 0xd8, 0xff, 66]))).status, 204);
+	assert.deepEqual(new Uint8Array(await (await a.call('/api/photos/photo-1', alice)).arrayBuffer()), image);
+});
+
+test('upload reservations bound orphan bytes across concurrent requests and preserve retries', async (t) => {
+	const a = await app(t);
+	const alice = await a.login('alice');
+	const bob = await a.login('bob');
+	const aliceId = (await (await a.call('/api/session', alice)).json()).account.id;
+	const bobId = (await (await a.call('/api/session', bob)).json()).account.id;
+	const image = new Uint8Array([0xff, 0xd8, 0xff, 19]);
+	const put = (cookie, id) => a.call(`/api/photos/${id}`, cookie, { method: 'PUT', headers: { 'Content-Type': 'image/jpeg' }, body: image });
+	const reserve = (user, id, bytes) => a.db.prepare('INSERT INTO photo_uploads VALUES (?, ?, ?)').bind(user, id, bytes).run();
+	await reserve(aliceId, 'reserved', 104857600 - image.length);
+	const results = await Promise.all(['last-a', 'last-b'].map((id) => put(alice, id)));
+	assert.deepEqual(results.map((response) => response.status).sort(), [204, 413]);
+	const accepted = results[0].status === 204 ? 'last-a' : 'last-b';
+	assert.equal((await put(alice, accepted)).status, 204);
+	assert.equal((await a.db.prepare('SELECT SUM(bytes) AS n FROM photo_uploads WHERE user_id = ?').bind(aliceId).first()).n, 104857600);
+	assert.equal((await put(bob, 'unrelated-account')).status, 204);
+	await reserve(bobId, 'global-reserved', 1073741824 - 104857600 - image.length);
+	const charlie = await a.login('charlie');
+	assert.equal((await put(charlie, 'global-refused')).status, 413);
+	assert.equal((await put(alice, accepted)).status, 204);
+	assert.equal((await a.call('/api/photos/global-refused', charlie)).status, 404);
+	// Tiny objects cannot bypass the separate object-count budget.
+	await a.db.prepare('DELETE FROM photo_uploads').run();
+	await a.db.prepare(`WITH RECURSIVE n(x) AS (VALUES(1) UNION ALL SELECT x+1 FROM n WHERE x < 1000)
+		INSERT INTO photo_uploads SELECT ?, 'tiny-' || x, 3 FROM n`).bind(aliceId).run();
+	assert.equal((await put(alice, 'too-many')).status, 413);
+	assert.equal((await put(bob, 'another-account')).status, 204);
+});
+
+test('change pagination has no gaps and all record kinds use revisions', async (t) => {
+	const a = await app(t);
+	const alice = await a.login('alice');
+	const bob = await a.login('bob');
+	for (let i = 0; i < 103; i++) {
+		const response = await a.push(alice, `op-${i}`, `id-${i}`, 0, { id: `id-${i}`, name: `med-${i}`, dose: '', perDay: 1, order: i }, 'meds');
+		assert.equal(response.status, 200);
+		if (i === 50) assert.equal((await a.push(bob, 'other', 'id-50', 0, { id: 'id-50', name: 'other-account', dose: '', perDay: 1, order: 0 }, 'meds')).status, 200);
+	}
+	const page1 = await (await a.call('/api/changes', alice)).json();
+	assert.equal(page1.changes.length, 100);
+	assert.equal(page1.hasMore, true);
+	const page2 = await (await a.call(`/api/changes?cursor=${page1.cursor}`, alice)).json();
+	assert.equal(page2.changes.length, 3);
+	assert.equal(page2.hasMore, false);
+	assert.deepEqual([...page1.changes, ...page2.changes].map((r) => r.id), Array.from({ length: 103 }, (_, i) => `id-${i}`));
+	assert.deepEqual((await (await a.call(`/api/changes?cursor=${page2.cursor}`, alice)).json()).changes, []);
+	for (const [kind, id, data] of [
+		['blocks', 'test', { id: 'test', name: 'custom block', kind: 'icons', icons: [], order: 0 }],
+		['goals', 'hobbies.walk', { id: 'hobbies.walk', times: 3, period: 'week', order: 0 }],
+		['plan', 'warning', { id: 'warning', value: 'Early warning signs' }],
+		['settings', 'preferences', { language: 'id', theme: 'dark', beans: 'classic', weekStart: 0, conditions: [], scales: [], sleepTimes: false, noteFont: 'sans' }]
+	]) {
+		assert.equal((await a.push(alice, kind, id, 0, data, kind)).status, 200);
+		assert.equal((await a.push(alice, `${kind}-delete`, id, 1, null, kind)).status, 200);
+	}
+});
+
+test('invalid requests and oversized streams cannot create cloud records', async (t) => {
+	const a = await app(t, false);
+	assert.equal((await a.call('/api/auth/google')).status, 503);
+	const token = 'a'.repeat(64);
+	await a.db.prepare('INSERT INTO users VALUES (?, ?, ?)').bind('test-user', 'test-sub', 'test@example.test').run();
+	await a.db.prepare('INSERT INTO sessions VALUES (?, ?, ?)').bind(digest(token), 'test-user', Math.floor(Date.now() / 1000) + 600).run();
+	const cookie = `__Host-moodtracker_session=${token}`;
+	assert.equal((await a.call('/api/changes?cursor=-1', cookie)).status, 400);
+	assert.equal((await a.call('/api/changes?cursor=1.5', cookie)).status, 400);
+	assert.equal((await a.call('/api/operations', cookie, { method: 'POST', body: '{' })).status, 400);
+	assert.equal((await a.push(cookie, 'bad', '2026-12-27', 0, entry('2026-12-26', 'wrong id'))).status, 400);
+	assert.equal((await a.push(cookie, 'bad', '../another-account', 0, {})).status, 400);
+	assert.equal((await a.push(cookie, 'bad', 'safe-id', 0, {}, 'pin')).status, 400);
+	assert.equal((await a.push(cookie, 'bad', 'preferences', 0, { pin: '1234' }, 'settings')).status, 400);
+	assert.equal((await a.push(cookie, 'bad', 'warning', 0, { id: 'safer', value: 'wrong key' }, 'plan')).status, 400);
+	assert.equal((await a.push(cookie, 'bad', 'med-1', 0, { id: 'med-2' }, 'meds')).status, 400);
+	for (const data of [ { ...entry('2026-12-27', ''), note: 123 }, { ...entry('2026-12-27', ''), sleep: [{ minutes: -1 }] }, { ...entry('2026-12-27', ''), scales: { elevated: 4 } } ]) {
+		assert.equal((await a.push(cookie, 'invalid-data', '2026-12-27', 0, data)).status, 400);
+	}
+	assert.equal((await a.push(cookie, 'dotted.operation', 'hobbies.walk', 0, { id: 'hobbies.walk' }, 'goals')).status, 400);
+	assert.equal((await a.push(cookie, 'bad', '../walk', 0, { id: '../walk' }, 'goals')).status, 400);
+	assert.equal((await a.push(cookie, 'bad', '2026-12-27', 0, entry('2026-12-27', 'invalid photo ID', ['photo.dot']))).status, 400);
+	assert.equal((await a.call('/api/photos/photo.dot', cookie, { method: 'PUT', headers: { 'Content-Type': 'image/jpeg' }, body: new Uint8Array([0xff, 0xd8, 0xff]) })).status, 404);
+	assert.equal((await a.call('/api/operations', cookie, { method: 'POST', headers: { Origin: 'https://evil.test' }, body: '{}' })).status, 403);
+	assert.equal((await a.call('/api/operations', cookie, { method: 'POST', body: 'x'.repeat(256 * 1024 + 1) })).status, 413);
+	assert.equal((await a.call('/api/photos/huge', cookie, { method: 'PUT', headers: { 'Content-Type': 'image/jpeg' }, body: new Uint8Array(5 * 1024 * 1024 + 1) })).status, 413);
+	assert.equal((await a.call('/api/photos/not-jpeg', cookie, { method: 'PUT', headers: { 'Content-Type': 'image/jpeg' }, body: 'not a picture' })).status, 415);
+	assert.equal((await a.db.prepare('SELECT COUNT(*) AS n FROM records').first()).n, 0);
+	// Emulate a record admitted by an older server; a valid correction must repair fresh-device sync.
+	await a.db.prepare('INSERT INTO records VALUES (?, ?, ?, ?, ?, ?)').bind('test-user', 'entries', '2026-12-27', 1, JSON.stringify({ date: '2026-12-27', note: 123 }), 'legacy').run();
+	assert.equal((await a.push(cookie, 'repair', '2026-12-27', 1, entry('2026-12-27', 'Corrected legacy record'))).status, 200);
+	const repaired = await (await a.call('/api/changes', cookie)).json();
+	assert.deepEqual(repaired.changes.map(({ revision, data }) => ({ revision, note: data.note })), [{ revision: 2, note: 'Corrected legacy record' }]);
+});

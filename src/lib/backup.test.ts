@@ -38,8 +38,18 @@ test('a backup brings everything to an empty device', async () => {
 	const backup = await readBackup(file);
 	expect(backup.settings).toEqual(settings);
 	await restore(backup, 'replace');
-	expect(await everything()).toBe(before);
-	expect(new Uint8Array((await db.photos.get('p1'))!.jpeg)).toEqual(new Uint8Array(jpeg(100_001)));
+	const first = entries.get('2026-12-01')!.photos[0];
+	const second = entries.get('2026-12-02')!.photos[0];
+	expect(first).not.toBe('p1'); // unknown imported IDs cannot reuse immutable remote photo identities
+	expect(second).not.toBe('p2');
+	const restored = JSON.parse(await everything());
+	const expected = JSON.parse(before.replaceAll('"p1"', JSON.stringify(first)).replaceAll('"p2"', JSON.stringify(second)));
+	// Generated IDs can change the photo table's primary-key order.
+	restored[3].sort((a: { jpeg: number }, b: { jpeg: number }) => a.jpeg - b.jpeg);
+	expected[3].sort((a: { jpeg: number }, b: { jpeg: number }) => a.jpeg - b.jpeg);
+	expect(restored).toEqual(expected);
+	expect(new Uint8Array((await db.photos.get(first))!.jpeg)).toEqual(new Uint8Array(jpeg(100_001)));
+	expect(new Uint8Array((await db.photos.get(second))!.jpeg)).toEqual(new Uint8Array(jpeg(3)));
 	expect(store.icons.get('mine.tea')?.label).toBe('tea');
 });
 
@@ -65,7 +75,10 @@ test('merging keeps the newer version of each day, its photos, and icons from bo
 
 	await restore(await readBackup(file), 'merge');
 	expect([...entries.values()].map(({ date, mood, updatedAt }) => [date, mood, updatedAt])).toEqual([['2026-12-01', 1, 200], ['2026-12-02', undefined, 100], ['2026-12-03', 3, 10]]);
-	expect(await db.photos.toCollection().primaryKeys()).toEqual(['new', 'p2']);
+	const imported = entries.get('2026-12-02')!.photos[0];
+	expect(await db.photos.count()).toBe(2);
+	expect(entries.get('2026-12-01')!.photos).toEqual(['new']);
+	expect(new Uint8Array((await db.photos.get(imported))!.jpeg)).toEqual(new Uint8Array(jpeg(3)));
 	const weather = store.blocks.find(({ id }) => id === 'weather')!;
 	expect(store.scales.map(({ name }) => name)).toEqual(['Elevated', 'Depressed', 'Irritable', 'Anxious', 'Pain', 'Energy']); // our own names stay as they are here
 	expect(weather.name).toBe('Sky');
@@ -76,6 +89,18 @@ test('merging keeps the newer version of each day, its photos, and icons from bo
 	expect(store.goals.length).toBe(1);
 	const ids = store.blocks.flatMap((b) => b.icons.map(({ id }) => id));
 	expect(new Set(ids).size).toBe(ids.length);
+});
+
+test('merging repairs missing photos on retained days without replacing known local bytes', async () => {
+	const backup = await readBackup(await makeBackup(settings));
+	await db.photos.delete('p1');
+	await db.photos.put({ id: 'p2', jpeg: jpeg(17) });
+	await restore(backup, 'merge'); // equal timestamps retain the local days
+	const imported = entries.get('2026-12-01')!.photos[0];
+	expect(imported).not.toBe('p1');
+	expect(new Uint8Array((await db.photos.get(imported))!.jpeg)).toEqual(new Uint8Array(jpeg(100_001)));
+	expect(entries.get('2026-12-02')!.photos).toEqual(['p2']);
+	expect(new Uint8Array((await db.photos.get('p2'))!.jpeg)).toEqual(new Uint8Array(jpeg(17)));
 });
 
 test('merging blocks from before an update keeps the new ones in their place', async () => {
@@ -195,7 +220,7 @@ test('a photo that gets ready during a restore does not bring the old day back',
 	const backup = await readBackup(await makeBackup(settings));
 	await saveEntry('2026-12-01', (e) => { e.note = 'old'; e.photos = []; });
 	const restoring = restore(backup, 'replace');
-	expect(await addPhoto('2026-12-01', jpeg(3), performance.now())).toContain("couldn't be saved");
+	expect(await addPhoto('2026-12-01', jpeg(3), performance.now())).toContain('journal');
 	await restoring;
 	expect(entries.get('2026-12-01')?.photos).toEqual(['p1']);
 	expect((await db.entries.get('2026-12-01'))?.note).toContain('line one');

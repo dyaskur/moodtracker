@@ -1,5 +1,5 @@
 import { fromKey, toKey } from './dates.ts';
-import { COLOURS, db, PLAN_FIELDS, type PlanStep, type Block, type Entry, type Goal, type Med, type Scale } from './db.ts';
+import { COLOURS, db, newId, PLAN_FIELDS, type PlanStep, type Block, type Entry, type Goal, type Med, type Scale } from './db.ts';
 import { MOST } from './goals.ts';
 import { SCALES } from './levels.ts';
 import { MAX_PHOTOS } from './photos.ts';
@@ -7,6 +7,8 @@ import { PRESETS } from './presets.ts';
 import { changeEverything, entries, store, withNew } from './store.svelte.ts';
 import { t } from './text.ts';
 import { THEMES, type Theme } from './themes.ts';
+import { keyOf, trackedRestore } from './sync-db.ts';
+export { validCloudData } from './cloud-contract.ts';
 
 const VERSION = 4; // 4 adds the safety plan; older apps would silently drop it. 3 added note titles/tags; 2 added custom scales and sleep hours.
 const START = '{"app":"moodtracker",';
@@ -78,7 +80,7 @@ const period = shape({ start: time, end: time, minutes: absent });
 const hours = shape({ minutes: whole(1, 1439), start: absent, end: absent });
 const photo = shape({ id: text, jpeg: text });
 
-const valid = shape({
+const checks = {
 	saved: date,
 	plan: maybe((v) => list(shape({ id: oneOf(PLAN_FIELDS), value: text }), 0, PLAN_FIELDS.length)(v) && new Set((v as PlanStep[]).map(({ id }) => id)).size === (v as PlanStep[]).length),
 	settings: shape({
@@ -116,7 +118,8 @@ const valid = shape({
 	}), 1),
 	meds: list(shape({ id: text, name: text, dose: text, perDay: whole(0, 4), from: maybe(start), until: maybe(date), pauses: maybe(list(shape({ from: date, until: date }))) })),
 	goals: list((goal) => ['week', 'month'].some((period) => shape({ id: text, times: whole(1, MOST[period as Goal['period']]), period: oneOf([period]) })(goal)))
-});
+};
+const valid = shape(checks);
 
 async function* linesOf(file: Blob) {
 	const reader = file.stream().pipeThrough(new TextDecoderStream()).getReader();
@@ -184,9 +187,26 @@ function bothMeds(mine: Med[], theirs: Med[]) {
 }
 
 /** Puts a checked backup on this device, in place of everything or next to it. When merging, the version of a day that was changed last wins. */
-export const restore = (backup: Backup, how: 'replace' | 'merge') => changeEverything(async () => {
+export const restore = (backup: Backup, how: 'replace' | 'merge', scope?: { accountId?: string }) => changeEverything(() => trackedRestore(async () => {
 	let { entries: days, blocks, meds, goals } = backup;
 	let steps = backup.plan ?? [];
+	const photos = new Map(backup.photos);
+	const renamed = new Map<string, string>();
+	const missing = new Set<string>();
+	const account = await db.cloud.get('account');
+	if (scope && scope.accountId !== account?.accountId) throw new Error('cloud_binding_changed');
+	for (const [id, jpeg] of backup.photos) {
+		const local = await db.photos.get(id);
+		const previous = (account && await db.cloudPhotos.get(keyOf(account.accountId, 'entries', id))) || local;
+		if (!previous || !/^[a-zA-Z0-9_-]{1,100}$/.test(id) || previous.jpeg.byteLength !== jpeg.byteLength || !new Uint8Array(previous.jpeg).every((byte, i) => byte === new Uint8Array(jpeg)[i])) {
+			const fresh = newId();
+			renamed.set(id, fresh);
+			if (!local) missing.add(id);
+			photos.delete(id);
+			photos.set(fresh, jpeg);
+		}
+	}
+	days = days.map((day) => ({ ...day, photos: day.photos.map((id) => renamed.get(id) ?? id) }));
 	if (how === 'merge') {
 		steps = both(await db.plan.toArray(), steps); // local fields, including ones intentionally cleared, win
 		const newest = new Map((await db.entries.toArray()).map((day) => [day.date, day]));
@@ -196,14 +216,16 @@ export const restore = (backup: Backup, how: 'replace' | 'merge') => changeEvery
 		meds = bothMeds(await db.meds.orderBy('order').toArray(), meds);
 		goals = both(await db.goals.orderBy('order').toArray(), goals);
 	}
+	// A locally retained day may still reference bytes missing from this device.
+	days = days.map((day) => ({ ...day, photos: day.photos.map((id) => missing.has(id) ? renamed.get(id)! : id) }));
 	const here = new Set(await db.photos.toCollection().primaryKeys());
-	const exists = (id: string) => here.has(id) || backup.photos.has(id);
+	const exists = (id: string) => here.has(id) || photos.has(id);
 	days = days.map((day) => (day.photos.every(exists) ? day : { ...day, photos: day.photos.filter(exists) }));
 	const used = new Set(days.flatMap((day) => day.photos));
 
 	await db.photos.bulkDelete([...here].filter((id) => !used.has(id)));
-	for (const [id, jpeg] of backup.photos) if (used.has(id)) await db.photos.put({ id, jpeg });
+	for (const [id, jpeg] of photos) if (used.has(id)) await db.photos.put({ id, jpeg });
 	const inOrder = <Item>(items: Item[]) => items.map((item, order) => ({ ...item, order }));
 	await Promise.all([db.entries.clear(), db.blocks.clear(), db.meds.clear(), db.goals.clear(), db.plan.clear()]);
 	await Promise.all([db.entries.bulkPut(days), db.blocks.bulkPut(inOrder(blocks)), db.meds.bulkPut(inOrder(meds)), db.goals.bulkPut(inOrder(goals)), db.plan.bulkPut(steps)]);
-});
+}));

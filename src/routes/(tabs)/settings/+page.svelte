@@ -2,6 +2,8 @@
 	import { dev } from '$app/env';
 	import Bean from '#lib/Bean.svelte';
 	import Conditions from '#lib/Conditions.svelte';
+	import CloudSync from '#lib/CloudSync.svelte';
+	import { cloudAvailable } from '#lib/sync.ts';
 	import Glyph from '#lib/Glyph.svelte';
 	import Header from '#lib/Header.svelte';
 	import { install } from '#lib/install.svelte.ts';
@@ -82,6 +84,8 @@
 	<a href="/backup">{t('Backup & export')} <span><Glyph name="right" size={18} /></span></a>
 	<button onclick={openLock}>{t('PIN lock')} <span>{t(settings.pin ? 'On' : 'Off')}<Glyph name="right" size={18} /></span></button>
 </section>
+
+{#if cloudAvailable}<CloudSync />{/if}
 
 {#if !install.done}
 	<section class="card">
