@@ -1,5 +1,5 @@
 import { liveQuery } from 'dexie';
-import { validCloudData } from './backup.ts';
+import { MAX_RECORD, validCloudData } from './cloud-contract.ts';
 import { db, newId, type Entry } from './db.ts';
 import { applyCloudPreferences, preferenceSave, savePreferences, settings } from './settings.svelte.ts';
 import { changeEverything, store } from './store.svelte.ts';
@@ -14,7 +14,7 @@ async function request(path: string, options?: RequestInit, accountId?: string) 
 	const response = await fetch(`/api/${path}`, { ...options, headers: { ...options?.headers, ...(accountId ? { 'X-Moodtracker-Account': accountId } : {}) }, cache: 'no-store', signal: AbortSignal.timeout(30_000) });
 	if (response.status === 401) { sync.session = undefined; throw new Error('login_required'); }
 	if (response.status === 403 && (await response.clone().json()).error === 'account_mismatch') throw new Error('account_mismatch');
-	if (!response.ok && response.status !== 409) throw new Error('connection_failed');
+	if (!response.ok && ![409, 413].includes(response.status)) throw new Error('connection_failed');
 	return response;
 }
 
@@ -34,12 +34,13 @@ function checked(account: CloudAccount, value: unknown): CloudRecord {
 	return { key: keyOf(account.accountId, record.kind, record.id), kind: record.kind, id: record.id, revision: record.revision, data: record.data };
 }
 
-async function photos(account: CloudAccount, record: CloudRecord) {
-	const files = new Map<string, ArrayBuffer>();
+async function photos(account: CloudAccount, record: CloudRecord, files = new Map<string, ArrayBuffer>()) {
 	if (record.kind !== 'entries' || !record.data) return files;
 	for (const id of (record.data as Entry).photos) {
 		if (!/^[a-zA-Z0-9_-]{1,100}$/.test(id)) throw new Error('invalid_response');
-		if (await db.photos.get(id)) continue;
+		if (files.has(id)) continue;
+		const saved = await db.photos.get(id);
+		if (saved) { files.set(id, saved.jpeg); continue; }
 		const response = await request(`photos/${encodeURIComponent(id)}`, undefined, account.accountId);
 		if (!response.ok) throw new Error('photo_unavailable');
 		const jpeg = await response.arrayBuffer();
@@ -62,7 +63,7 @@ async function pull(account: CloudAccount) {
 			|| !Number.isSafeInteger(page.cursor) || page.cursor < account.cursor || (page.hasMore && page.cursor === account.cursor)) throw new Error('invalid_response');
 		const records = page.changes.map((value: unknown) => checked(account, value));
 		const files = new Map<string, ArrayBuffer>();
-		for (const record of records) for (const [id, jpeg] of await photos(account, record)) files.set(id, jpeg);
+		for (const record of records) await photos(account, record, files);
 		if (records.length) await apply(async () => {
 			for (const [id, jpeg] of files) await db.photos.put({ id, jpeg });
 			for (const record of records) {
@@ -82,24 +83,36 @@ async function pull(account: CloudAccount) {
 
 async function push(account: CloudAccount, pending: Pending) {
 	if (!validCloudData(pending.kind, pending.id, pending.data)) throw new Error('invalid_local_data');
+	const body = JSON.stringify({ operationId: pending.operationId, kind: pending.kind, id: pending.id, baseRevision: pending.revision, data: pending.data });
+	const reject = () => db.transaction('rw', db.outbox, async () => {
+		const latest = await db.outbox.get(pending.key);
+		if (!latest || latest.operationId !== pending.operationId) return;
+		// Only a definitive refusal permits replacing an immutable request.
+		await db.outbox.put('next' in latest
+			? { key: latest.key, kind: latest.kind, id: latest.id, revision: latest.revision, data: latest.next!, operationId: newId() }
+			: { ...latest, rejected: 'too_large' });
+	});
+	if (new TextEncoder().encode(body).byteLength > MAX_RECORD) { await reject(); return; }
 	if (pending.kind === 'entries' && pending.data) for (const id of (pending.data as Entry).photos) {
 		const file = await db.cloudPhotos.get(keyOf(account.accountId, 'entries', id));
 		if (!file) throw new Error('photo_unavailable');
 		const response = await request(`photos/${encodeURIComponent(id)}`, { method: 'PUT', headers: { 'Content-Type': 'image/jpeg' }, body: file.jpeg }, account.accountId);
 		if (!response.ok) throw new Error('photo_unavailable');
 	}
-	const result = await (await request('operations', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-		body: JSON.stringify({ operationId: pending.operationId, kind: pending.kind, id: pending.id, baseRevision: pending.revision, data: pending.data }) }, account.accountId)).json();
-	const record = checked(account, result.record);
+	const response = await request('operations', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body }, account.accountId);
+	if (response.status === 413) { await reject(); return; }
+	const result = await response.json();
+	let record = checked(account, result.record);
 	if (record.key !== pending.key || !['applied', 'conflict'].includes(result.status)) throw new Error('invalid_response');
 	if (result.status === 'applied' && (record.revision !== pending.revision + 1 || !equal(record.data, pending.data))) throw new Error('invalid_response');
 	await apply(async () => {
 		const latest = await db.outbox.get(pending.key);
 		if (!latest || latest.operationId !== pending.operationId) return;
+		const previous = await db.cloudRecords.get(record.key);
+		if (result.status === 'conflict' && previous && previous.revision > record.revision) record = previous;
 		if (result.status === 'conflict' && !equal('next' in latest ? latest.next : latest.data, record.data)) {
 			await db.outbox.put({ ...latest, conflict: record }); return;
 		}
-		const previous = await db.cloudRecords.get(record.key);
 		if (!previous || previous.revision < record.revision) await db.cloudRecords.put(record);
 		await db.outbox.delete(record.key);
 		if ('next' in latest && !equal(latest.next, record.data)) await db.outbox.put({ ...record, data: latest.next!, operationId: newId() });
@@ -124,7 +137,7 @@ export async function synchronize() {
 			await pull(account);
 			// Each iteration rereads the durable queue: edits during a request become the next operation.
 			for (;;) {
-				const pending = (await db.outbox.toArray()).find((item) => item.key === keyOf(account.accountId, item.kind, item.id) && !item.conflict);
+				const pending = (await db.outbox.toArray()).find((item) => item.key === keyOf(account.accountId, item.kind, item.id) && !item.conflict && !item.rejected);
 				if (!pending) break;
 				await push(account, pending);
 			}
@@ -135,14 +148,16 @@ export async function synchronize() {
 	finally {
 		sync.busy = false;
 		// An edit can arrive after the queue was drained but while the final pull was still in flight.
-		if (!sync.error && sync.account?.enabled && sync.pending > sync.conflicts.length) queueMicrotask(() => void synchronize());
+		if (!sync.error && sync.account?.enabled && sync.pending > sync.conflicts.length + sync.rejected.length) queueMicrotask(() => void synchronize());
 	}
 }
 
-export async function connectCloud() {
+export async function connectCloud(expectedAccount: string) {
 	await checkSession();
 	if (!sync.session) throw new Error('login_required');
-	await navigator.locks.request('moodtracker-sync', () => bindAccount(sync.session!, preferencesOf(JSON.parse(JSON.stringify(settings)))));
+	if (sync.session.id !== expectedAccount) throw new Error('account_changed');
+	const account = { ...sync.session };
+	await navigator.locks.request('moodtracker-sync', () => bindAccount(account, preferencesOf(JSON.parse(JSON.stringify(settings)))));
 	await synchronize();
 }
 
@@ -156,15 +171,16 @@ export async function disconnectCloud() {
 	});
 }
 
-export async function resolveCloud(key: string, mine: boolean) {
+export async function resolveCloud(expected: Pending, mine: boolean) {
+	// Snapshot the versions the person chose, before waiting for another tab's sync lock.
+	expected = JSON.parse(JSON.stringify(expected));
 	await navigator.locks.request('moodtracker-sync', async () => {
 		const account = await db.cloud.get('account');
-		const pending = await db.outbox.get(key);
-		if (!account || !pending?.conflict) return;
-		const files = mine ? new Map<string, ArrayBuffer>() : await photos(account, pending.conflict);
+		if (!account || !expected.conflict) return;
+		const files = mine ? new Map<string, ArrayBuffer>() : await photos(account, expected.conflict);
 		await apply(async () => {
 			for (const [id, jpeg] of files) await db.photos.put({ id, jpeg });
-			await chooseVersion(key, mine);
+			await chooseVersion(expected, mine);
 		});
 	});
 	await synchronize();
@@ -179,8 +195,9 @@ export function startSync() {
 			sync.account = account;
 			sync.pending = pending.length;
 			sync.conflicts = pending.filter((item) => item.conflict);
+			sync.rejected = pending.filter((item) => item.rejected);
 			clearTimeout(timer);
-			if (account?.enabled && pending.some((item) => !item.conflict) && !sync.busy) timer = setTimeout(() => void synchronize(), 1000);
+			if (account?.enabled && pending.some((item) => !item.conflict && !item.rejected) && !sync.busy) timer = setTimeout(() => void synchronize(), 1000);
 		}, error() { sync.error = 'local_save_failed'; }
 	});
 	const resume = () => { if (document.visibilityState === 'visible') void synchronize(); };

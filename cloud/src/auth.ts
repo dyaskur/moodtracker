@@ -55,7 +55,7 @@ export async function auth(request: Request, env: Env, path: string): Promise<Re
 				redirect_uri: `${env.APP_ORIGIN}/api/auth/callback`, scope: 'openid email', state,
 				code_challenge: await oidc.calculatePKCECodeChallenge(verifier), code_challenge_method: 'S256'
 			}).toString(),
-			'Set-Cookie': cookie(env, 'oauth', state, 600)
+			'Set-Cookie': cookie(env, `oauth_${state}`, state, 600)
 		} });
 	}
 
@@ -64,9 +64,9 @@ export async function auth(request: Request, env: Env, path: string): Promise<Re
 	const code = url.searchParams.get('code');
 	const failed = (clearCookie = true) => new Response(null, { status: 302, headers: {
 		Location: `${env.APP_ORIGIN}/settings?sync=login_failed`,
-		...(clearCookie ? { 'Set-Cookie': cookie(env, 'oauth', '', 0) } : {})
+		...(clearCookie ? { 'Set-Cookie': cookie(env, `oauth_${state}`, '', 0) } : {})
 	} });
-	if (!state || state.length > 200 || state !== readCookie(request, env, 'oauth')) return failed(false);
+	if (!state || !/^[A-Za-z0-9_-]{1,200}$/.test(state) || state !== readCookie(request, env, `oauth_${state}`)) return failed(false);
 	// Consume state once, even when exchanging the code fails. A retry starts a fresh login.
 	const attempt = await env.DB.prepare('DELETE FROM oauth_attempts WHERE state_hash = ? AND expires_at > ? RETURNING verifier').bind(await hash(state), now()).first<{ verifier: string }>();
 	if (!attempt || !code || code.length > 4096) return failed();
@@ -84,7 +84,8 @@ export async function auth(request: Request, env: Env, path: string): Promise<Re
 		]);
 		const headers = new Headers({ Location: `${env.APP_ORIGIN}/settings?sync=connected` });
 		headers.append('Set-Cookie', cookie(env, 'session', token, SESSION_SECONDS));
-		headers.append('Set-Cookie', cookie(env, 'oauth', '', 0));
+		// A callback can finish after a newer login starts; clear only its own cookie.
+		headers.append('Set-Cookie', cookie(env, `oauth_${state}`, '', 0));
 		return new Response(null, { status: 302, headers });
 	} catch {
 		return failed();

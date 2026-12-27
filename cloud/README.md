@@ -39,7 +39,7 @@ The API currently requires the same origin as the app. `APP_ORIGIN` has no trail
 | `GET /api/session` | Stable internal account ID and verified email; no token in the response |
 | `POST /api/auth/logout` | Revoke this session without deleting local or cloud records |
 | `POST /api/operations` | Apply one record change or return its conflict |
-| `GET /api/changes?cursor=0` | Up to 100 changes, next cursor and `hasMore` |
+| `GET /api/changes?cursor=0` | Up to 100 current record revisions after the cursor, next cursor and `hasMore` |
 | `PUT /api/photos/:id` | Upload a JPEG of at most 5 MiB under this account's immutable photo ID |
 | `GET /api/photos/:id` | Download this account's JPEG; never cache it in a shared cache |
 
@@ -70,6 +70,10 @@ Kinds are `entries`, `blocks`, `meds`, `goals`, `plan` and `settings`. Non-entry
 Operation IDs are unique per account. The identical retry returns the original response, even after later edits. Reusing an ID for different input returns `409 operation_id_reused`. A D1 transaction commits the operation, record, change cursor and response together. Device clocks never decide the winner. Cursors are opaque monotonic integers; gaps from other accounts are normal.
 
 Deleted records, change history and operation responses are retained indefinitely in this foundation. A long-offline device therefore still sees tombstones. Photos cannot be overwritten or deleted through this API, so a pending/conflicting revision keeps its files. A different photo needs a new ID. Interrupted/repeated identical uploads are safe, and entry changes are refused until their photos exist. Reference-aware cleanup and history compaction must be designed before retention is shortened.
+
+The Worker and PWA share record admission checks in `src/lib/cloud-contract.ts`. Pulls omit superseded revisions, so correcting a legacy malformed record with a valid revision repairs fresh-device sync without deleting history. An oversized operation stays on its device with a warning and does not block unrelated uploads. Editing or deleting that record retries with a new operation only after a definitive rejection; uncertain requests retain their original IDs and payloads.
+
+Restoring a bound journal also queues its replacements and deletions for the account, even while sync is paused. The restore sheet warns about this before confirmation. A backup containing different photo bytes under an existing ID gets a new photo ID; archived bytes needed by pending requests never change.
 
 ## Before production activation
 

@@ -1,18 +1,17 @@
 import { db, newId, type Block, type Entry, type Goal, type Med, type PlanStep, type Scale } from './db.ts';
 import type { Theme } from './themes.ts';
+import { KINDS, preferenceKeys, type Kind } from './cloud-contract.ts';
+export { KINDS, preferenceKeys, type Kind } from './cloud-contract.ts';
 
-export const KINDS = ['entries', 'blocks', 'meds', 'goals', 'plan', 'settings'] as const;
-export type Kind = typeof KINDS[number];
 export interface Preferences {
 	language: 'en' | 'id'; theme: 'system' | 'light' | 'dark'; beans: Theme; weekStart: 0 | 1;
 	conditions: string[]; scales: Scale[]; sleepTimes: boolean; noteFont: 'sans' | 'serif';
 }
-export const preferenceKeys = ['language', 'theme', 'beans', 'weekStart', 'conditions', 'scales', 'sleepTimes', 'noteFont'] as const;
 export const preferencesOf = (value: Preferences): Preferences => Object.fromEntries(preferenceKeys.map((key) => [key, value[key]])) as unknown as Preferences;
 export type Data = Entry | Block | Med | Goal | PlanStep | Preferences | null;
 export interface CloudAccount { id: 'account'; accountId: string; email: string; enabled: boolean; cursor: number; synced?: number }
 export interface CloudRecord { key: string; kind: Kind; id: string; revision: number; data: Data }
-export interface Pending extends CloudRecord { operationId: string; next?: Data; conflict?: CloudRecord }
+export interface Pending extends CloudRecord { operationId: string; next?: Data; conflict?: CloudRecord; rejected?: 'too_large' }
 export const keyOf = (account: string, kind: Kind, id: string) => JSON.stringify([account, kind, id]);
 export const equal = (a: unknown, b: unknown): boolean => {
 	if (a === b) return true;
@@ -34,10 +33,12 @@ async function queue(account: CloudAccount, kind: Kind, id: string, data: Data) 
 		for (const photo of (data as Entry).photos) {
 			const saved = await db.photos.get(photo);
 			if (!saved) throw new Error('A pending photo is missing.');
-			await db.cloudPhotos.put({ key: keyOf(account.accountId, 'entries', photo), jpeg: saved.jpeg });
+			const key = keyOf(account.accountId, 'entries', photo);
+			if (!await db.cloudPhotos.get(key)) await db.cloudPhotos.add({ key, jpeg: saved.jpeg });
 		}
 	}
-	if (pending) await db.outbox.put({ ...pending, next: data });
+	if (pending?.rejected) await db.outbox.put({ key, kind, id, revision: pending.revision, data, operationId: newId() });
+	else if (pending) await db.outbox.put({ ...pending, next: data });
 	else {
 		const remote = await db.cloudRecords.get(key);
 		if (!remote || !equal(remote.data, data)) await db.outbox.put({ key, kind, id, revision: remote?.revision ?? 0, data, operationId: newId() });
@@ -56,6 +57,7 @@ export function trackedWrite(kind: Kind, id: string | undefined, save: () => Pro
 		};
 		const before = account ? await read() : new Map<string, Data>();
 		await save();
+		if (kind === 'settings') await db.meta.delete('cloud-preferences');
 		if (!account) return;
 		const after = await read();
 		for (const key of new Set([...before.keys(), ...after.keys()])) {
@@ -90,10 +92,11 @@ export async function bindAccount(account: { id: string; email: string }, prefer
 
 /** Resolving a conflict always makes a new operation, based on the server version shown.
  * A newer local edit wins over the frozen outgoing snapshot when choosing this device. */
-export async function chooseVersion(key: string, mine: boolean) {
+export async function chooseVersion(expected: Pending, mine: boolean) {
 	await db.transaction('rw', db.tables, async () => {
+		const key = expected.key;
 		const pending = await db.outbox.get(key);
-		if (!pending?.conflict) return;
+		if (!pending?.conflict || !equal(pending, expected)) throw new Error('conflict_changed');
 		const remote = pending.conflict;
 		const data = mine ? ('next' in pending ? pending.next! : pending.data) : remote.data;
 		await db.cloudRecords.put(remote);
@@ -111,4 +114,14 @@ export async function putRecord(record: CloudRecord) {
 		}
 	} else if (record.data === null) await tableOf(record.kind).delete(record.id);
 	else await tableOf(record.kind).put(record.data);
+}
+
+export function recoverPreferences(apply: (data: Preferences) => void) {
+	return db.transaction('rw', db.meta, db.preferences, async () => {
+		const pending = await db.meta.get('cloud-preferences');
+		if (!pending) return;
+		const current = await db.preferences.get('preferences');
+		if (current && equal(current.data, JSON.parse(pending.value))) apply(current.data);
+		await db.meta.delete('cloud-preferences');
+	});
 }

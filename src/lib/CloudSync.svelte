@@ -7,6 +7,7 @@
 	import { t } from './text.ts';
 	import type { Data } from './sync-db.ts';
 	let confirming = $state(false);
+	let confirmedAccount = $state<{ id: string; email: string }>();
 	let working = $state(false);
 	let error = $state('');
 	async function act(action: () => Promise<unknown>) {
@@ -18,6 +19,8 @@
 	onMount(() => { void act(checkSession); });
 	const message = (code: string) => t(code === 'account_mismatch'
 		? 'This journal belongs to another account. Sign in with the original account, or use a separate browser profile.'
+		: code === 'account_changed' ? 'The signed-in account changed. Close this sheet and confirm the account again.'
+		: code === 'conflict_changed' ? 'These versions changed in another window. Review them again before choosing.'
 		: code === 'login_required' ? 'Sign in again to continue syncing. Your local journal is safe.'
 		: code === 'reload_required' ? 'Changes were saved. Reload the app to show them.'
 		: 'Sync could not finish. You can keep logging offline and try again later.');
@@ -40,12 +43,15 @@
 		{#if !sync.session}
 			<a class="soft" href="/api/auth/google">{t('Continue with Google')}</a>
 		{:else if !sync.account?.enabled || sync.session.id !== sync.account.accountId}
-			<button class="soft" disabled={working || sync.busy} onclick={() => (confirming = true)}>{t('Connect this journal')}</button>
+			<button class="soft" disabled={working || sync.busy} onclick={() => { confirmedAccount = { ...sync.session! }; confirming = true; }}>{t('Connect this journal')}</button>
 		{:else}
 			<button class="soft" disabled={working || sync.busy} onclick={() => act(synchronize)}>{t('Sync now')}</button>
 		{/if}
 		{#if sync.session || sync.account?.enabled}<button class="quiet" disabled={working || sync.busy} onclick={() => act(disconnectCloud)}>{t('Disconnect')}</button>{/if}
 	</div>
+	{#each sync.rejected as item (item.key)}
+		<p class="problem" role="alert">{item.kind} · {item.id}: {t('This record is too large to sync. It is safe on this device. Shorten it or delete it to retry; other records can still sync.')}</p>
+	{/each}
 	{#if sync.conflicts.length}
 		<h3>{t('Choose which version to keep')}</h3>
 		<p>{t('Both versions are kept until you choose. Copy any text you want from the other version first.')}</p>
@@ -60,8 +66,8 @@
 					</details>
 				{/each}
 				<div class="actions">
-					<button class="soft" disabled={working || sync.busy} onclick={() => act(() => resolveCloud(item.key, true))}>{t('Keep this device')}</button>
-					<button class="quiet" disabled={working || sync.busy} onclick={() => act(() => resolveCloud(item.key, false))}>{t('Keep cloud version')}</button>
+					<button class="soft" disabled={working || sync.busy} onclick={() => act(() => resolveCloud(item, true))}>{t('Keep this device')}</button>
+					<button class="quiet" disabled={working || sync.busy} onclick={() => act(() => resolveCloud(item, false))}>{t('Keep cloud version')}</button>
 				</div>
 			</article>
 		{/each}
@@ -69,10 +75,10 @@
 </section>
 
 <Sheet bind:open={confirming} title={t('Connect this journal')}>
-	<p>{sync.session?.email}</p>
+	<p>{confirmedAccount?.email}</p>
 	<p>{t('Existing days, photos, custom blocks, medications, goals, safety plan and preferences will sync with this account. Your PIN stays on this device.')}</p>
 	<p>{t('Use this same account on your other devices. This journal cannot be switched to a different account.')}</p>
-	<button class="primary" disabled={working} onclick={() => act(async () => { await connectCloud(); confirming = false; })}>{t('Confirm and sync')}</button>
+	<button class="primary" disabled={working} onclick={() => act(async () => { await connectCloud(confirmedAccount!.id); confirming = false; })}>{t('Confirm and sync')}</button>
 	<button class="quiet" onclick={() => (confirming = false)}>{t('Cancel')}</button>
 	{#if error}<p role="alert">{message(error)}</p>{/if}
 </Sheet>

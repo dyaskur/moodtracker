@@ -14,6 +14,13 @@ async function app(t, configured = true, appOrigin = origin) {
 	const origin = appOrigin;
 	let exchanges = 0;
 	const challenges = new Set();
+	const delayedExchanges = new Map();
+	function delayExchange(code) {
+		const started = Promise.withResolvers();
+		const released = Promise.withResolvers();
+		delayedExchanges.set(code, { started, released });
+		return { started: started.promise, release: released.resolve };
+	}
 	const mf = new Miniflare({
 		workers: [{ config: {
 			name: 'api', compatibilityDate: '2026-12-01',
@@ -32,6 +39,12 @@ async function app(t, configured = true, appOrigin = origin) {
 				assert.equal(form.get('redirect_uri'), `${origin}/api/auth/callback`);
 				assert.ok(challenges.has(createHash('sha256').update(form.get('code_verifier')).digest('base64url')));
 				const sub = form.get('code');
+				const delay = delayedExchanges.get(sub);
+				if (delay) {
+					delayedExchanges.delete(sub);
+					delay.started.resolve();
+					await delay.released.promise;
+				}
 				if (sub === 'denied') return Response.json({ error: 'invalid_grant' }, { status: 400 });
 				const payload = `${base64({ alg: 'RS256', kid: 'test' })}.${base64({ iss: 'https://accounts.google.com', sub, aud: 'test-client', iat: Math.floor(Date.now() / 1000), exp: Math.floor(Date.now() / 1000) + 300 })}`;
 				return Response.json({ access_token: sub, token_type: 'Bearer', expires_in: 300, id_token: `${payload}.${sign('RSA-SHA256', Buffer.from(payload), privateKey).toString('base64url')}` });
@@ -72,7 +85,7 @@ async function app(t, configured = true, appOrigin = origin) {
 		return set.split(';')[0];
 	}
 	const push = (cookie, operationId, id, baseRevision, data, kind = 'entries') => call('/api/operations', cookie, { method: 'POST', body: JSON.stringify({ operationId, kind, id, baseRevision, data }) });
-	return { mf, db, call, start, login, push, exchanges: () => exchanges };
+	return { mf, db, call, start, login, push, delayExchange, exchanges: () => exchanges };
 }
 
 test('Google identity, single-use state, session expiry and logout', async (t) => {
@@ -90,7 +103,7 @@ test('Google identity, single-use state, session expiry and logout', async (t) =
 	}
 	const newerResult = await a.call(`/api/auth/callback?code=alice&state=${newer.state}`, newer.cookie);
 	assert.match(newerResult.headers.get('Location'), /connected/);
-	assert.ok(newerResult.headers.getSetCookie().some((value) => value.includes('moodtracker_oauth=;') && value.includes('Max-Age=0')));
+	assert.ok(newerResult.headers.getSetCookie().some((value) => value.startsWith(`${newer.cookie.split('=')[0]}=;`) && value.includes('Max-Age=0')));
 	const callback = `/api/auth/callback?code=alice&state=${first.state}`;
 	const connected = await a.call(callback, first.cookie);
 	assert.match(connected.headers.get('Location'), /connected/);
@@ -118,6 +131,41 @@ test('Google identity, single-use state, session expiry and logout', async (t) =
 	assert.match((await a.call(`/api/auth/callback?code=alice&state=${expired.state}`, expired.cookie)).headers.get('Location'), /login_failed/);
 	const local = await app(t, true, 'http://localhost:8787');
 	assert.equal((await local.call('/api/session', await local.login('local-user'))).status, 200);
+});
+
+test('callbacks finishing after a newer login starts clear only their own attempt cookie', { timeout: 30000 }, async (t) => {
+	const a = await app(t);
+	for (const sub of ['alice', 'denied', 'mismatch', 'unverified']) {
+		const older = await a.start();
+		const jar = new Map([older.cookie.split('=')]);
+		const delay = a.delayExchange(sub);
+		const pending = a.call(`/api/auth/callback?code=${sub}&state=${older.state}`, older.cookie);
+		// Wait until A has passed cookie/state checks and is exchanging its code.
+		await delay.started;
+		let newer;
+		try {
+			newer = await a.start();
+			jar.set(...newer.cookie.split('='));
+		} finally {
+			delay.release();
+		}
+		const response = await pending;
+		assert.match(response.headers.get('Location'), sub === 'alice' ? /connected/ : /login_failed/);
+		const cleared = response.headers.getSetCookie().filter((value) => value.includes('Max-Age=0'));
+		assert.equal(cleared.length, 1);
+		assert.equal(cleared[0].split(';')[0], `${older.cookie.split('=')[0]}=`);
+		// Apply A's late response as a browser would, including its cookie deletions.
+		for (const set of response.headers.getSetCookie()) {
+			const [name, value] = set.split(';')[0].split('=');
+			if (set.includes('Max-Age=0')) jar.delete(name);
+			else jar.set(name, value);
+		}
+		assert.equal(jar.get(newer.cookie.split('=')[0]), newer.state);
+		assert.equal(jar.has(older.cookie.split('=')[0]), false);
+		const result = await a.call(`/api/auth/callback?code=alice&state=${newer.state}`, [...jar].map(([name, value]) => `${name}=${value}`).join('; '));
+		assert.match(result.headers.get('Location'), /connected/);
+	}
+	assert.equal(a.exchanges(), 8);
 });
 
 test('two-device edits preserve the loser; retries and deletions never overwrite later data', async (t) => {
@@ -149,8 +197,8 @@ test('two-device edits preserve the loser; retries and deletions never overwrite
 	assert.equal((await retry.json()).record.revision, 1);
 	assert.equal((await a.push(alice, 'create', date, 0, entry(date, 'different payload'))).status, 409);
 	const changes = await (await a.call('/api/changes', otherDevice)).json();
-	assert.equal(changes.changes.length, 2);
-	assert.equal(changes.changes[1].data.note, winner.record.data.note);
+	assert.equal(changes.changes.length, 1);
+	assert.equal(changes.changes[0].data.note, winner.record.data.note);
 	const deleted = await a.push(alice, 'delete', date, 2, null);
 	assert.deepEqual((await deleted.json()).record, { kind: 'entries', id: date, revision: 3, data: null });
 	const stale = await a.push(otherDevice, 'offline-edit', date, 2, entry(date, 'offline note'));
@@ -164,7 +212,7 @@ test('two-device edits preserve the loser; retries and deletions never overwrite
 	assert.equal(JSON.parse(saved.request).data.note, 'offline note');
 	assert.equal(JSON.parse(saved.result).status, 'conflict');
 	assert.equal((await a.push(alice, 'resolve', date, 3, entry(date, 'merged deliberately'))).status, 200);
-	assert.equal((await a.push(alice, 'missing-base', 'missing', 8, null)).status, 409);
+	assert.equal((await a.push(alice, 'missing-base', '2026-12-25', 8, null)).status, 409);
 });
 
 test('accounts cannot read or alter each other’s records or immutable photos', async (t) => {
@@ -201,9 +249,9 @@ test('change pagination has no gaps and all record kinds use revisions', async (
 	const alice = await a.login('alice');
 	const bob = await a.login('bob');
 	for (let i = 0; i < 103; i++) {
-		const response = await a.push(alice, `op-${i}`, `id-${i}`, 0, { id: `id-${i}`, name: `med-${i}` }, 'meds');
+		const response = await a.push(alice, `op-${i}`, `id-${i}`, 0, { id: `id-${i}`, name: `med-${i}`, dose: '', perDay: 1, order: i }, 'meds');
 		assert.equal(response.status, 200);
-		if (i === 50) await a.push(bob, 'other', 'id-50', 0, { id: 'id-50', name: 'other-account' }, 'meds');
+		if (i === 50) assert.equal((await a.push(bob, 'other', 'id-50', 0, { id: 'id-50', name: 'other-account', dose: '', perDay: 1, order: 0 }, 'meds')).status, 200);
 	}
 	const page1 = await (await a.call('/api/changes', alice)).json();
 	assert.equal(page1.changes.length, 100);
@@ -214,10 +262,10 @@ test('change pagination has no gaps and all record kinds use revisions', async (
 	assert.deepEqual([...page1.changes, ...page2.changes].map((r) => r.id), Array.from({ length: 103 }, (_, i) => `id-${i}`));
 	assert.deepEqual((await (await a.call(`/api/changes?cursor=${page2.cursor}`, alice)).json()).changes, []);
 	for (const [kind, id, data] of [
-		['blocks', 'test', { id: 'test', name: 'custom block' }],
-		['goals', 'hobbies.walk', { id: 'hobbies.walk', times: 3, period: 'week' }],
+		['blocks', 'test', { id: 'test', name: 'custom block', kind: 'icons', icons: [], order: 0 }],
+		['goals', 'hobbies.walk', { id: 'hobbies.walk', times: 3, period: 'week', order: 0 }],
 		['plan', 'warning', { id: 'warning', value: 'Early warning signs' }],
-		['settings', 'preferences', { language: 'id', theme: 'dark' }]
+		['settings', 'preferences', { language: 'id', theme: 'dark', beans: 'classic', weekStart: 0, conditions: [], scales: [], sleepTimes: false, noteFont: 'sans' }]
 	]) {
 		assert.equal((await a.push(alice, kind, id, 0, data, kind)).status, 200);
 		assert.equal((await a.push(alice, `${kind}-delete`, id, 1, null, kind)).status, 200);
@@ -240,6 +288,9 @@ test('invalid requests and oversized streams cannot create cloud records', async
 	assert.equal((await a.push(cookie, 'bad', 'preferences', 0, { pin: '1234' }, 'settings')).status, 400);
 	assert.equal((await a.push(cookie, 'bad', 'warning', 0, { id: 'safer', value: 'wrong key' }, 'plan')).status, 400);
 	assert.equal((await a.push(cookie, 'bad', 'med-1', 0, { id: 'med-2' }, 'meds')).status, 400);
+	for (const data of [ { ...entry('2026-12-27', ''), note: 123 }, { ...entry('2026-12-27', ''), sleep: [{ minutes: -1 }] }, { ...entry('2026-12-27', ''), scales: { elevated: 4 } } ]) {
+		assert.equal((await a.push(cookie, 'invalid-data', '2026-12-27', 0, data)).status, 400);
+	}
 	assert.equal((await a.push(cookie, 'dotted.operation', 'hobbies.walk', 0, { id: 'hobbies.walk' }, 'goals')).status, 400);
 	assert.equal((await a.push(cookie, 'bad', '../walk', 0, { id: '../walk' }, 'goals')).status, 400);
 	assert.equal((await a.push(cookie, 'bad', '2026-12-27', 0, entry('2026-12-27', 'invalid photo ID', ['photo.dot']))).status, 400);
@@ -249,4 +300,9 @@ test('invalid requests and oversized streams cannot create cloud records', async
 	assert.equal((await a.call('/api/photos/huge', cookie, { method: 'PUT', headers: { 'Content-Type': 'image/jpeg' }, body: new Uint8Array(5 * 1024 * 1024 + 1) })).status, 413);
 	assert.equal((await a.call('/api/photos/not-jpeg', cookie, { method: 'PUT', headers: { 'Content-Type': 'image/jpeg' }, body: 'not a picture' })).status, 415);
 	assert.equal((await a.db.prepare('SELECT COUNT(*) AS n FROM records').first()).n, 0);
+	// Emulate a record admitted by an older server; a valid correction must repair fresh-device sync.
+	await a.db.prepare('INSERT INTO records VALUES (?, ?, ?, ?, ?, ?)').bind('test-user', 'entries', '2026-12-27', 1, JSON.stringify({ date: '2026-12-27', note: 123 }), 'legacy').run();
+	assert.equal((await a.push(cookie, 'repair', '2026-12-27', 1, entry('2026-12-27', 'Corrected legacy record'))).status, 200);
+	const repaired = await (await a.call('/api/changes', cookie)).json();
+	assert.deepEqual(repaired.changes.map(({ revision, data }) => ({ revision, note: data.note })), [{ revision: 2, note: 'Corrected legacy record' }]);
 });

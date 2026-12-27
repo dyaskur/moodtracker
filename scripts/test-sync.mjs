@@ -46,7 +46,8 @@ test('two local devices sync through Workers, D1 and R2 without losing offline e
 	const browser = process.env.SYNC_BROWSER === 'webkit' ? await webkit.launch() : await chromium.launch({ channel: 'chrome' });
 	t.after(() => browser.close());
 	const device = async (id) => {
-		const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+		// Offline/service-worker behavior has its own production-build suite. Here routes simulate API failures.
+		const context = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
 		if (id) await context.addCookies([{ name: 'moodtracker_session', value: token(id), url: origin }]);
 		await context.addInitScript(() => {
 			if (!localStorage.getItem('settings')) localStorage.setItem('settings', JSON.stringify({ welcomed: true, language: 'en', installDismissed: true }));
@@ -61,15 +62,15 @@ test('two local devices sync through Workers, D1 and R2 without losing offline e
 			await locator.screenshot({ path: `${process.env.SYNC_SHOTS}/${name}.png` });
 		}
 	};
-	const run = async (page, method) => {
+	const run = async (page, method, ...args) => {
 		// Match the UI: its controls stay disabled while an automatic sync is running.
 		await expect.poll(() => page.evaluate(async () => (await import('/src/lib/sync.ts')).sync.busy)).toBe(false);
-		return page.evaluate(async (method) => {
+		return page.evaluate(async ({ method, args }) => {
 			const cloud = await import('/src/lib/sync.ts');
 			if (cloud.sync.busy) throw new Error('A sync started before the test action');
-			await cloud[method]();
+			await cloud[method](...args);
 			if (cloud.sync.error) throw new Error(cloud.sync.error);
-		}, method);
+		}, { method, args });
 	};
 	const idle = async (page) => {
 		await expect.poll(() => page.evaluate(async () => {
@@ -95,6 +96,19 @@ test('two local devices sync through Workers, D1 and R2 without losing offline e
 	await connect(b.page);
 	await b.page.goto(`${origin}/entry?date=2026-12-27`);
 	await expect(note(b.page)).toHaveValue('A quiet morning before connecting');
+
+	await t.test('first connection refuses a session different from the confirmed account', async () => {
+		const first = await device('alice-a');
+		await first.page.goto(`${origin}/settings`);
+		await first.page.getByRole('button', { name: 'Connect this journal', exact: true }).click();
+		await expect(first.page.getByRole('dialog')).toContainText('alice@example.test');
+		await first.context.addCookies([{ name: 'moodtracker_session', value: token('bob'), url: origin }]);
+		await first.page.getByRole('button', { name: 'Confirm and sync' }).click();
+		await expect(first.page.getByRole('dialog')).toContainText('The signed-in account changed');
+		assert.equal(await first.page.evaluate(async () => (await import('/src/lib/db.ts')).db.cloud.count()), 0);
+		assert.equal((await db.prepare("SELECT COUNT(*) AS n FROM records WHERE user_id = 'bob'").first()).n, 0);
+		await first.context.close();
+	});
 
 	await t.test('offline queue survives restart, and photos and safety plan reach the other device', async () => {
 		await a.context.route('**/api/**', (route) => route.abort());
@@ -233,7 +247,149 @@ test('two local devices sync through Workers, D1 and R2 without losing offline e
 		await expect(note(b.page)).toHaveValue('Recovered after disk space is available');
 	});
 
+	await t.test('a replayed conflict keeps the newest cloud revision and refuses stale choices', async () => {
+		await a.context.route('**/api/**', (route) => route.abort());
+		await note(a.page).fill('Local draft for conflict replay');
+		await note(b.page).fill('Cloud conflict version one');
+		await run(b.page, 'synchronize');
+		await a.context.unroute('**/api/**');
+		await a.context.route('**/api/operations', async (route) => { await route.fetch(); await route.abort(); });
+		await run(a.page, 'synchronize').catch(() => {});
+		await note(b.page).fill('Cloud conflict version two');
+		await run(b.page, 'synchronize');
+		await a.context.unroute('**/api/operations');
+		await run(a.page, 'synchronize');
+		const stale = await a.page.evaluate(async () => {
+			const { db } = await import('/src/lib/db.ts');
+			return (await db.outbox.toArray()).find((item) => item.conflict);
+		});
+		assert.equal(stale.conflict.data.note, 'Cloud conflict version two');
+		await a.context.route('**/api/**', (route) => route.abort());
+		await note(a.page).fill('New local text after reviewing the conflict');
+		await assert.rejects(run(a.page, 'resolveCloud', stale, false), /conflict_changed/);
+		await expect(note(a.page)).toHaveValue('New local text after reviewing the conflict');
+		await a.context.unroute('**/api/**');
+		await a.page.goto(`${origin}/settings`);
+		await a.page.getByRole('button', { name: 'Keep cloud version' }).click();
+		await idle(a.page);
+		await a.page.goto(`${origin}/entry?date=2026-12-27`);
+		await expect(note(a.page)).toHaveValue('Cloud conflict version two');
+	});
+
+	await t.test('oversized records stay local without blocking other changes and recover after editing', async () => {
+		await a.page.evaluate(async () => {
+			const { saveEntry, savePlan } = await import('/src/lib/store.svelte.ts');
+			await saveEntry('2026-12-25', (day) => { day.note = '界'.repeat(100_000); });
+			await savePlan('grounding', 'A separate change must still sync');
+		});
+		await run(a.page, 'synchronize');
+		await run(b.page, 'synchronize');
+		assert.equal(await b.page.evaluate(async () => (await (await import('/src/lib/db.ts')).db.plan.get('grounding')).value), 'A separate change must still sync');
+		await a.page.goto(`${origin}/settings`);
+		await expect(a.page.getByRole('alert')).toContainText('too large to sync');
+		await shot(a.page, 'sync-too-large');
+		await a.page.reload();
+		await expect(a.page.getByRole('alert')).toContainText('too large to sync');
+		await a.page.evaluate(async () => {
+			const { db } = await import('/src/lib/db.ts');
+			if ((await db.entries.get('2026-12-25')).note.length !== 100_000) throw new Error('Local note was truncated');
+			await (await import('/src/lib/store.svelte.ts')).saveEntry('2026-12-25', (day) => { day.note = 'Shortened after the warning'; });
+		});
+		await run(a.page, 'synchronize');
+		await idle(a.page);
+		await run(b.page, 'synchronize');
+		assert.equal(await b.page.evaluate(async () => (await (await import('/src/lib/db.ts')).db.entries.get('2026-12-25')).note), 'Shortened after the warning');
+		await a.context.route('**/api/operations', (route) => route.fulfill({ status: 413, contentType: 'application/json', body: '{"error":"body_too_large"}' }));
+		await a.page.evaluate(async () => (await import('/src/lib/store.svelte.ts')).saveEntry('2026-12-25', (day) => { day.note = 'Server refuses this request'; }));
+		await run(a.page, 'synchronize');
+		await expect(a.page.getByRole('alert')).toContainText('too large to sync');
+		await a.context.unroute('**/api/operations');
+		await a.page.evaluate(async () => (await import('/src/lib/store.svelte.ts')).saveEntry('2026-12-25', (day) => { day.note = 'Repaired after a definitive HTTP refusal'; }));
+		await run(a.page, 'synchronize');
+		await idle(a.page);
+		await run(b.page, 'synchronize');
+		assert.equal(await b.page.evaluate(async () => (await (await import('/src/lib/db.ts')).db.entries.get('2026-12-25')).note), 'Repaired after a definitive HTTP refusal');
+	});
+
+	await t.test('backup photo replacements cannot change archived pending bytes', async () => {
+		await b.context.route('**/api/**', (route) => route.abort());
+		await a.page.evaluate(async () => {
+			const { saveEntry } = await import('/src/lib/store.svelte.ts');
+			for (const date of ['2026-12-23', '2026-12-24']) await saveEntry(date, (day) => { day.photos = ['walk-photo']; });
+		});
+		await run(a.page, 'synchronize');
+		await b.page.evaluate(async () => (await import('/src/lib/db.ts')).db.photos.delete('walk-photo'));
+		let downloads = 0;
+		await b.context.unroute('**/api/**');
+		await b.context.route('**/api/photos/walk-photo', (route) => { downloads++; return route.continue(); });
+		await run(b.page, 'synchronize');
+		assert.equal(downloads, 1); // shared across two current entry records in the same page
+		await b.context.unroute('**/api/photos/walk-photo');
+		await a.context.route('**/api/operations', (route) => route.abort());
+		await a.page.evaluate(async () => {
+			await (await import('/src/lib/store.svelte.ts')).saveEntry('2026-12-27', (day) => { day.note = 'Upload original photo before restore'; });
+		});
+		await run(a.page, 'synchronize').catch(() => {});
+		const result = await a.page.evaluate(async () => {
+			const { db } = await import('/src/lib/db.ts');
+			const { makeBackup, readBackup, restore } = await import('/src/lib/backup.ts');
+			const { settings } = await import('/src/lib/settings.svelte.ts');
+			const backup = await readBackup(await makeBackup(settings));
+			const original = [...new Uint8Array((await db.photos.get('walk-photo')).jpeg)];
+			const canvas = document.createElement('canvas'); canvas.width = canvas.height = 4;
+			canvas.getContext('2d').fillStyle = 'red'; canvas.getContext('2d').fillRect(0, 0, 4, 4);
+			const jpeg = await (await fetch(canvas.toDataURL('image/jpeg'))).arrayBuffer();
+			backup.photos.set('walk-photo', jpeg);
+			await restore(backup, 'replace');
+			const day = await db.entries.get('2026-12-27');
+			const archive = (await db.cloudPhotos.toArray()).find((item) => JSON.parse(item.key)[2] === 'walk-photo');
+			return { renamed: day.photos[0] !== 'walk-photo', archived: [...new Uint8Array(archive.jpeg)], original };
+		});
+		assert.equal(result.renamed, true);
+		assert.deepEqual(result.archived, result.original);
+		await a.context.unroute('**/api/operations');
+		await run(a.page, 'synchronize');
+		await idle(a.page);
+		await run(b.page, 'synchronize');
+		assert.equal(await b.page.evaluate(async () => {
+			const { db } = await import('/src/lib/db.ts');
+			const day = await db.entries.get('2026-12-27');
+			return day.photos[0] !== 'walk-photo' && !!await db.photos.get(day.photos[0]);
+		}), true);
+	});
+
+	await t.test('new local preferences invalidate an older cloud recovery marker', async () => {
+		await a.context.route('**/api/**', (route) => route.abort());
+		await a.page.evaluate(async () => {
+			const { db } = await import('/src/lib/db.ts');
+			const { settings, savePreferences, applyCloudPreferences } = await import('/src/lib/settings.svelte.ts');
+			const older = (await db.preferences.get('preferences')).data;
+			await db.meta.put({ id: 'cloud-preferences', value: JSON.stringify({ ...older, theme: 'light' }) });
+			settings.theme = 'dark'; settings.noteFont = 'sans';
+			await savePreferences();
+			await applyCloudPreferences();
+		});
+		await a.page.reload();
+		await expect(a.page.locator('html')).toHaveAttribute('data-theme', 'dark');
+		assert.equal(await a.page.evaluate(async () => (await import('/src/lib/settings.svelte.ts')).settings.noteFont), 'sans');
+		await a.context.unroute('**/api/**');
+		await run(a.page, 'synchronize');
+	});
+
 	await t.test('a replacement backup queues deletions, and a paused journal cannot change account', async () => {
+		await a.page.goto(`${origin}/backup`);
+		await expect(a.page.getByRole('button', { name: 'Make a backup' })).toBeVisible();
+		const file = await a.page.evaluate(async () => {
+			const { makeBackup } = await import('/src/lib/backup.ts');
+			return (await makeBackup((await import('/src/lib/settings.svelte.ts')).settings)).text();
+		});
+		await a.page.locator('input[type=file]').setInputFiles({ name: 'moodtracker-test.json', mimeType: 'application/json', buffer: Buffer.from(file) });
+		await expect(a.page.getByRole('dialog')).toContainText('other devices');
+		await a.page.getByRole('button', { name: 'Replace everything', exact: true }).click();
+		await expect(a.page.getByRole('dialog')).toContainText('Replacing removes days');
+		await shot(a.page, 'sync-restore-warning', a.page.getByRole('dialog'));
+		await a.page.getByRole('button', { name: 'Go back' }).click();
+		await a.page.keyboard.press('Escape');
 		await a.page.evaluate(async () => {
 			const { makeBackup, readBackup, restore } = await import('/src/lib/backup.ts');
 			const { settings } = await import('/src/lib/settings.svelte.ts');
@@ -247,18 +403,20 @@ test('two local devices sync through Workers, D1 and R2 without losing offline e
 		await run(a.page, 'disconnectCloud');
 		await run(b.page, 'synchronize'); // disconnecting this device leaves the other session alive
 		await a.context.addCookies([{ name: 'moodtracker_session', value: token('bob'), url: origin }]);
-		await assert.rejects(run(a.page, 'connectCloud'), /account_mismatch/);
+		await assert.rejects(run(a.page, 'connectCloud', 'bob'), /account_mismatch/);
 		const bob = await db.prepare("SELECT COUNT(*) AS n FROM records WHERE user_id = 'bob'").first();
 		assert.equal(bob.n, 0);
 	});
 	await t.test('invalid incoming application data cannot advance the device cursor', async () => {
+		await run(b.page, 'synchronize');
+		await idle(b.page);
 		const before = await b.page.evaluate(async () => (await (await import('/src/lib/db.ts')).db.cloud.get('account')).cursor);
 		const response = await b.context.request.post(`${origin}/api/operations`, { headers: { Origin: origin }, data: {
 			operationId: 'invalid-payload', kind: 'entries', id: '2026-12-26', baseRevision: 0,
 			data: { date: '2026-12-26', note: 123, photos: [], icons: [], scales: {}, updatedAt: 1 }
 		} });
-		assert.equal(response.status(), 200); // server envelope is valid, but the app payload is not
-		await assert.rejects(run(b.page, 'synchronize'), /invalid_response/);
+		assert.equal(response.status(), 400); // Worker and PWA enforce the same record contract
+		await run(b.page, 'synchronize');
 		const after = await b.page.evaluate(async () => {
 			const { db } = await import('/src/lib/db.ts');
 			return { cursor: (await db.cloud.get('account')).cursor, entry: await db.entries.get('2026-12-26') };

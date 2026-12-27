@@ -1,4 +1,5 @@
 import { auth, session } from './auth';
+import { MAX_RECORD, validCloudData } from '../../src/lib/cloud-contract';
 
 export interface Env {
 	DB: D1Database;
@@ -12,7 +13,6 @@ const kinds = ['entries', 'blocks', 'meds', 'goals', 'plan', 'settings'];
 const validId = (id: unknown): id is string => typeof id === 'string' && /^[a-zA-Z0-9_-]{1,100}$/.test(id);
 const object = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === 'object' && !Array.isArray(value);
 const error = (code: string, status = 400) => Response.json({ error: code }, { status });
-const MAX_RECORD = 256 * 1024;
 const MAX_PHOTO = 5 * 1024 * 1024;
 
 /** Read a bounded body even when Content-Length is missing or false. */
@@ -54,8 +54,10 @@ async function route(request: Request, env: Env): Promise<Response> {
 	if (url.pathname === '/api/changes' && request.method === 'GET') {
 		const cursor = Number(url.searchParams.get('cursor') ?? '0');
 		if (!Number.isSafeInteger(cursor) || cursor < 0) return error('invalid_cursor');
-		const { results } = await env.DB.prepare(`SELECT cursor, kind, id, revision, data FROM changes
-			WHERE user_id = ? AND cursor > ? ORDER BY cursor LIMIT 101`).bind(account.id, cursor).all<{ cursor: number; kind: string; id: string; revision: number; data: string | null }>();
+		// Send only current revisions. A valid correction also repairs unreadable older history.
+		const { results } = await env.DB.prepare(`SELECT c.cursor, c.kind, c.id, c.revision, c.data FROM changes c
+			JOIN records r ON r.user_id = c.user_id AND r.kind = c.kind AND r.id = c.id AND r.revision = c.revision
+			WHERE c.user_id = ? AND c.cursor > ? ORDER BY c.cursor LIMIT 101`).bind(account.id, cursor).all<{ cursor: number; kind: string; id: string; revision: number; data: string | null }>();
 		const page = results.slice(0, 100);
 		return Response.json({ changes: page.map((row) => ({ ...row, data: row.data === null ? null : JSON.parse(row.data) })), cursor: page.at(-1)?.cursor ?? cursor, hasMore: results.length > 100 });
 	}
@@ -75,6 +77,7 @@ async function route(request: Request, env: Env): Promise<Response> {
 		if (kind === 'settings' && (id !== 'preferences' || (data !== null && Object.keys(data).some((key) => !['language', 'theme', 'beans', 'weekStart', 'conditions', 'scales', 'sleepTimes', 'noteFont'].includes(key))))) return error('invalid_settings');
 		if (kind === 'plan' && (!['warning', 'grounding', 'contacts', 'care', 'safer'].includes(id) || (data !== null && (data.id !== id || typeof data.value !== 'string')))) return error('invalid_plan');
 		if (data !== null && ['blocks', 'meds', 'goals'].includes(kind) && data.id !== id) return error('invalid_record');
+		if (!validCloudData(kind, id, data)) return error('invalid_record');
 		if (data !== null && kind === 'entries') {
 			if (data.date !== id || !Array.isArray(data.photos) || data.photos.length > 3 || !data.photos.every(validId)) return error('invalid_entry');
 			// Uploads precede the operation. Never publish dangling photo references.

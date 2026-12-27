@@ -4,5 +4,5 @@ import type { CloudAccount, Pending } from './sync-db.ts';
 export const sync = $state({
 	account: undefined as CloudAccount | undefined,
 	session: undefined as { id: string; email: string } | undefined,
-	busy: false, error: '', pending: 0, conflicts: [] as Pending[]
+	busy: false, error: '', pending: 0, conflicts: [] as Pending[], rejected: [] as Pending[]
 });

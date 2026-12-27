@@ -1,5 +1,9 @@
 /** Indonesian. The key is the English text as it stands in the code. */
 export const ID = {
+	'The signed-in account changed. Close this sheet and confirm the account again.': 'Akun yang masuk sudah berubah. Tutup panel ini lalu konfirmasi akunnya lagi.',
+	'These versions changed in another window. Review them again before choosing.': 'Versi ini berubah di jendela lain. Periksa lagi sebelum memilih.',
+	'This record is too large to sync. It is safe on this device. Shorten it or delete it to retry; other records can still sync.': 'Catatan ini terlalu besar untuk disinkronkan. Isinya aman di perangkat ini. Persingkat atau hapus untuk mencoba lagi; catatan lain tetap bisa disinkronkan.',
+	'This journal is linked to cloud sync, even if paused. Restored changes will also sync to your account and other devices when connected. Replacing removes days and safety-plan fields missing from the backup on those devices too.': 'Jurnal ini terhubung ke sinkronisasi cloud, meski sedang dijeda. Perubahan dari pemulihan juga akan disinkronkan ke akun dan perangkat lain saat terhubung. Mengganti data juga menghapus hari dan isian rencana darurat yang tidak ada di backup pada perangkat lain.',
 	'Calm & support': 'Tenang & bantuan',
 	'Another window restored your safety plan. Copy any unsaved text, then reload this window. The restored plan has not been overwritten.': 'Jendela lain memulihkan rencana daruratmu. Salin teks yang belum tersimpan, lalu muat ulang jendela ini. Rencana yang dipulihkan tidak ditimpa.',
 	'The backup was restored, but this window could not refresh. Close and reopen the app.': 'Backup sudah dipulihkan, tetapi tampilan belum bisa diperbarui. Tutup dan buka kembali aplikasi.',

@@ -2,7 +2,7 @@ import type { Scale } from './db.ts';
 import type { Language } from './text.ts';
 import type { Theme } from './themes.ts';
 import { db } from './db.ts';
-import { preferencesOf, trackedWrite } from './sync-db.ts';
+import { preferencesOf, recoverPreferences, trackedWrite } from './sync-db.ts';
 
 const defaults = {
 	language: (navigator.language.startsWith('id') ? 'id' : 'en') as Language, // the phone's own at first
@@ -28,14 +28,10 @@ let saving = Promise.resolve();
 
 /** Recover a remote settings commit even if this window closed before localStorage was updated. */
 export async function applyCloudPreferences() {
-	const pending = await db.meta.get('cloud-preferences');
-	if (pending) {
-		Object.assign(settings, JSON.parse(pending.value));
+	await recoverPreferences((data) => {
+		Object.assign(settings, data);
 		localStorage.setItem('settings', JSON.stringify(settings));
-		await db.transaction('rw', db.meta, async () => {
-			if ((await db.meta.get('cloud-preferences'))?.value === pending.value) await db.meta.delete('cloud-preferences');
-		});
-	}
+	});
 }
 
 export async function initializePreferences() {

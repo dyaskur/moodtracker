@@ -56,7 +56,8 @@ There are no reminders and no sync between devices yet. Both need a server and c
 It is a SvelteKit app without a server: every page is a static file, and the days are stored in IndexedDB through Dexie. You need Node 24, and Google Chrome for the browser tests.
 
 ```sh
-npm install
+npm ci
+npm ci --prefix cloud # dependencies for the local sync tests
 npm run dev        # start it; Settings then has a button that fills in 120 sample days
 npm run check      # types
 npm test           # unit tests, then the browser tests on a real build
@@ -66,7 +67,7 @@ npm run preview    # open that build, with offline use
 
 [docs/PLAN.md](docs/PLAN.md) explains the design, the rules the code follows and where everything is. Each feature has its own file in [docs/tasks](docs/tasks).
 
-Optional cloud sync is being built separately in [`cloud/`](cloud/README.md), using Workers, D1 and R2 instead of Dexie Cloud. Its API and Google login flow can be tested locally. The PWA is not connected to it yet, and normal app development needs no cloud account or credentials.
+Optional cloud sync connects the PWA to [`cloud/`](cloud/README.md), using Workers, D1 and R2 instead of Dexie Cloud. Its API, Google login and two-device sync can be tested locally. Production sync stays hidden unless `VITE_CLOUD_SYNC=true` and requires a deployed API. Normal offline app development and automated tests need no cloud account or credentials.
 
 ## Previews and releases
 
