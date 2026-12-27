@@ -1,7 +1,7 @@
 import type { Scale } from './db.ts';
 import type { Language } from './text.ts';
 import type { Theme } from './themes.ts';
-import { equal, preferenceKeys, preferencesOf, recoverPreferences, writePreferences } from './sync-db.ts';
+import { equal, preferenceKeys, preferencesOf, recoverPreferences, writePreferences, type Preferences } from './sync-db.ts';
 
 const defaults = {
 	language: (navigator.language.startsWith('id') ? 'id' : 'en') as Language, // the phone's own at first
@@ -51,12 +51,12 @@ export async function initializePreferences() {
 	ready = true;
 }
 
-export function savePreferences(replace = false) {
+export function savePreferences(force: (keyof Preferences)[] = []) {
 	const data = preferencesOf(JSON.parse(JSON.stringify(settings)));
 	const base = observed;
 	const previous = scheduled;
 	scheduled = data; // retain explicit reversals made before an earlier save commits
-	saving = saving.catch(() => {}).then(() => writePreferences(data, base, previous, replace)).then((merged) => {
+	saving = saving.catch(() => {}).then(() => writePreferences(data, base, previous, force)).then((merged) => {
 		// Adopt unrelated committed fields without erasing edits made while this save waited.
 		const current = preferencesOf(JSON.parse(JSON.stringify(settings)));
 		const adopted = Object.fromEntries(preferenceKeys.filter((key) => equal(current[key], data[key]) && !equal(current[key], merged[key])).map((key) => [key, merged[key]]));

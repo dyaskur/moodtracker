@@ -525,15 +525,21 @@ test('two local devices sync through Workers, D1 and R2 without losing offline e
 		await a.page.locator('input[type=file]').setInputFiles({ name: 'preferences.json', mimeType: 'application/json', buffer: Buffer.from(file) });
 		await a.page.getByRole('button', { name: 'Replace everything', exact: true }).click();
 		await a.page.waitForTimeout(600);
-		await a.page.evaluate(async () => {
+		const unrelated = await a.page.evaluate(async () => {
 			const { db } = await import('/src/lib/db.ts');
 			const current = await db.preferences.get('preferences');
-			await db.preferences.put({ ...current, data: { ...current.data, theme: current.data.theme === 'dark' ? 'light' : 'dark' } });
+			const keep = { noteFont: current.data.noteFont === 'sans' ? 'serif' : 'sans', sleepTimes: !current.data.sleepTimes };
+			await db.preferences.put({ ...current, data: { ...current.data, ...keep, theme: current.data.theme === 'dark' ? 'light' : 'dark' } });
+			return keep;
 		});
 		await a.page.getByRole('button', { name: 'Replace everything', exact: true }).click();
 		await expect(a.page.getByRole('alert').filter({ hasText: 'restored.' })).toBeVisible();
 		await expect(a.page.locator('html')).toHaveAttribute('data-theme', wanted);
 		assert.equal(await a.page.evaluate(async () => (await (await import('/src/lib/db.ts')).db.preferences.get('preferences')).data.theme), wanted);
+		assert.deepEqual(await a.page.evaluate(async () => {
+			const { noteFont, sleepTimes } = (await (await import('/src/lib/db.ts')).db.preferences.get('preferences')).data;
+			return { noteFont, sleepTimes };
+		}), unrelated);
 		await run(a.page, 'synchronize');
 		await run(b.page, 'synchronize');
 	});
@@ -611,6 +617,31 @@ test('two local devices sync through Workers, D1 and R2 without losing offline e
 		await run(b.page, 'synchronize');
 		await run(a.page, 'synchronize');
 		assert.equal(await a.page.evaluate(async () => (await (await import('/src/lib/db.ts')).db.plan.get('contacts')).value), 'Draft from another window');
+	});
+
+	await t.test('a photo prepared before a restore explains why it must be selected again', async () => {
+		const local = await device();
+		await local.page.goto(`${origin}/entry?date=2026-12-14`);
+		await local.page.getByRole('button', { name: "Today's photos", exact: true }).click();
+		const png = await local.page.evaluate(() => {
+			const original = window.createImageBitmap.bind(window);
+			window.createImageBitmap = (...args) => new Promise((resolve, reject) => {
+				window.releasePhoto = () => original(...args).then(resolve, reject);
+			});
+			const canvas = document.createElement('canvas'); canvas.width = canvas.height = 4;
+			return canvas.toDataURL('image/png').split(',')[1];
+		});
+		await local.page.getByLabel('Add photos', { exact: true }).setInputFiles({ name: 'before-restore.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64') });
+		await expect.poll(() => local.page.evaluate(() => typeof window.releasePhoto)).toBe('function');
+		await local.page.evaluate(async () => {
+			await (await import('/src/lib/store.svelte.ts')).changeEverything(async () => {});
+			await window.releasePhoto();
+		});
+		const warning = local.page.getByRole('status').filter({ hasText: 'The journal is changing or needs reloading' });
+		await expect(warning).toContainText('choose the photo again');
+		assert.equal(await local.page.evaluate(async () => (await (await import('/src/lib/db.ts')).db.entries.get('2026-12-14'))?.photos.length ?? 0), 0);
+		await shot(local.page, 'photo-restore-retry', warning.locator('..'));
+		await local.context.close();
 	});
 
 	await t.test('refresh recovery keeps failed drafts and its button saves before replacing memory', async () => {

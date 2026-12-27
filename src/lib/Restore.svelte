@@ -42,7 +42,7 @@
 			committed = true;
 			if (how === 'replace') Object.assign(settings, chosen.settings);
 			settings.welcomed = true;
-			await savePreferences(how === 'replace');
+			await savePreferences(how === 'replace' ? ['theme', 'beans', 'weekStart', 'conditions', 'scales'] : []);
 			if (!refreshed) {
 				// The data committed, but the old screen is unsafe to edit. Persist settings before restarting it.
 				localStorage.setItem('settings', JSON.stringify(settings));

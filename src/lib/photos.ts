@@ -5,6 +5,7 @@ import type { Text } from './text.ts';
 
 export const MAX_PHOTOS = 3; // a day
 export const FULL: Text = 'A day holds up to three photos.';
+const CHANGED: Text = 'The journal is changing or needs reloading. Wait for it to finish or reload, then choose the photo again.';
 let adding = Promise.resolve<Text | undefined>(undefined);
 
 /** Makes a photo small enough to keep on the device: longest side 1600 px, JPEG. Fails if the browser can't open it. */
@@ -19,16 +20,17 @@ export async function shrink(file: Blob) {
 
 /** Adds a photo to the day, unless the day was deleted after it was picked. If that doesn't work, returns what to tell the person. */
 export function addPhoto(date: string, jpeg: ArrayBuffer, picked: number): Promise<Text | undefined> {
-	const blocked = store.restoring || store.reloadRequired;
 	adding = adding.catch(() => undefined).then(async () => {
+		if (store.restoring || store.reloadRequired) return CHANGED;
 		if ((deletedAt.get(date) ?? 0) > picked) return;
 		if (entries.get(date)?.photos.length === MAX_PHOTOS) return FULL; // others can be added while this one is made smaller
 		const id = newId();
 		let message: Text | undefined;
-		if (!blocked && !store.reloadRequired) try {
+		try {
 			await changeEverything(() => trackedWrite('entries', date, async () => {
 				// This check shares the entry transaction with cloud tombstones, including deletion followed by recreation.
 				if (Number((await db.meta.get(`deleted-${date}`))?.value ?? 0) > performance.timeOrigin + picked) return;
+				if (Number((await db.meta.get('photos-reset'))?.value ?? 0) > performance.timeOrigin + picked) { message = CHANGED; return; }
 				const day = await db.entries.get(date) ?? blank(date);
 				if (day.photos.length >= MAX_PHOTOS) { message = FULL; return; }
 				await db.entries.put({ ...day, photos: [...day.photos, id], updatedAt: Date.now() });

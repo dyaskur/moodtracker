@@ -92,8 +92,9 @@ async function pull(account: CloudAccount) {
 		if (!page.hasMore) break;
 	}
 	// A cache entry can be evicted or lost independently of the server cursor.
+	const available = new Set(await db.photos.toCollection().primaryKeys());
 	for (const day of await db.entries.toArray()) {
-		if (!(await Promise.all(day.photos.map((id) => db.photos.get(id)))).some((photo) => !photo)) continue;
+		if (day.photos.every((id) => available.has(id))) continue;
 		const record = await db.cloudRecords.get(keyOf(account.accountId, 'entries', day.date));
 		if (!record?.data) continue;
 		const files = await photos(account, record);

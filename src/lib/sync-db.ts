@@ -127,6 +127,10 @@ export async function putRecord(record: CloudRecord) {
 /** Call after updating the entry, in its transaction: cloud entries may share immutable photo IDs. */
 export async function deleteUnusedPhotos(ids: string[]) {
 	const used = new Set((await db.entries.toArray()).flatMap((day) => day.photos));
+	for (const pending of await db.outbox.toArray()) {
+		if (pending.kind !== 'entries' || !pending.conflict?.data) continue;
+		for (const id of (pending.conflict.data as Entry).photos) used.add(id);
+	}
 	for (const id of ids) if (!used.has(id)) await db.photos.delete(id);
 }
 
@@ -141,11 +145,11 @@ export function recoverPreferences(apply: (data: Preferences) => void) {
 }
 
 /** Merge only fields edited in this window, inside the tracked-write transaction. */
-export async function writePreferences(data: Preferences, base: Preferences, previous: Preferences, replace = false) {
+export async function writePreferences(data: Preferences, base: Preferences, previous: Preferences, force: (keyof Preferences)[] = []) {
 	let merged = data;
 	await trackedWrite('settings', 'preferences', async () => {
 		const current = (await db.preferences.get('preferences'))?.data ?? base;
-		const patch = Object.fromEntries(preferenceKeys.filter((key) => replace || !equal(data[key], base[key]) || !equal(data[key], previous[key])).map((key) => [key, data[key]]));
+		const patch = Object.fromEntries(preferenceKeys.filter((key) => force.includes(key) || !equal(data[key], base[key]) || !equal(data[key], previous[key])).map((key) => [key, data[key]]));
 		merged = { ...current, ...patch };
 		await db.preferences.put({ id: 'preferences', data: merged });
 	});

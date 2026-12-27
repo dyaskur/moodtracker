@@ -220,7 +220,7 @@ test('a photo that gets ready during a restore does not bring the old day back',
 	const backup = await readBackup(await makeBackup(settings));
 	await saveEntry('2026-12-01', (e) => { e.note = 'old'; e.photos = []; });
 	const restoring = restore(backup, 'replace');
-	expect(await addPhoto('2026-12-01', jpeg(3), performance.now())).toContain("couldn't be saved");
+	expect(await addPhoto('2026-12-01', jpeg(3), performance.now())).toContain('journal');
 	await restoring;
 	expect(entries.get('2026-12-01')?.photos).toEqual(['p1']);
 	expect((await db.entries.get('2026-12-01'))?.note).toContain('line one');

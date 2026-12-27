@@ -239,6 +239,7 @@ export const ID = {
 	'A day holds up to three photos.': 'Satu hari bisa menyimpan paling banyak tiga foto.',
 	"That picture can't be opened.": 'Gambar itu tidak bisa dibuka.',
 	"That picture couldn't be saved. Free some space on this device, then try again.": 'Gambar itu tidak bisa disimpan. Kosongkan sedikit ruang di perangkat ini, lalu coba lagi.',
+	'The journal is changing or needs reloading. Wait for it to finish or reload, then choose the photo again.': 'Jurnal sedang berubah atau perlu dimuat ulang. Tunggu sampai selesai atau muat ulang, lalu pilih fotonya lagi.',
 	'Remove this photo?': 'Hapus foto ini?',
 	'If you took it inside this app, there is no other copy.': 'Kalau kamu memotretnya dari dalam aplikasi ini, tidak ada salinan lain.',
 	'Keep it': 'Jangan dihapus',
