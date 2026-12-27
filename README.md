@@ -15,6 +15,7 @@ A mood tracker and journal for people who live with bipolar disorder, depression
 - **Remember your medications.** Every dose is one tap, and the report shows the days when some were missed and when a dose changed.
 - **Prepare for an appointment.** Pick the last 14, 30 or 90 days, or your own dates, and print the report or save it as PDF. You can also export the days as a spreadsheet, so you don't have to tell the past weeks from memory.
 - **Keep a journal.** Add a note with a title and tags, and up to three photos, and find the day again by searching. Six questions help when you don't know where to start.
+- **Find a calmer moment.** Open Calm & support for an optional breathing guide, an offline personal safety plan included in backups, and country-labeled help contacts. Calling and online support still need a connection.
 
 ## What you can do
 

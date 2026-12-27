@@ -6,9 +6,9 @@ The person can save everything to a file, bring it back on another phone, and ha
 
 ## 1 Backup
 
-- `makeBackup` in `src/lib/backup.ts` puts the entries, blocks, medications, goals, settings and photos in one JSON file, `moodtracker-2026-12-22.json`. Photos are base64.
+- `makeBackup` in `src/lib/backup.ts` puts the entries, blocks, medications, goals, safety plan, settings and photos in one JSON file, `moodtracker-2026-12-22.json`. Photos are base64.
 - Every photo has a line of its own. The file is valid JSON, but the app writes and reads it line by line: browsers don't allow a text of more than about 500 MB, and with a photo a day that is reached within a few years.
-- `version` is 3. Raise it when an older app would read a new file wrongly. An app that finds a higher number asks for an update and changes nothing.
+- `version` is 4, adding the safety plan. Raise it when an older app would read a new file wrongly. An app that finds a higher number asks for an update and changes nothing.
 - The PIN stays out, and so do the things that belong to one device, such as the dismissed install card.
 - The file is ready before "Share or save" shows. See part 5 of [task 19](19-dailybean-extras.md) for why. Chrome on Android can't share a `.json`, so there it is a download.
 
@@ -17,6 +17,7 @@ The person can save everything to a file, bring it back on another phone, and ha
 - `readBackup` reads and checks the whole file first: every date, time, level and id, and that the last line is there. One wrong value refuses the file. `makeBackup` runs the same check, so a file that couldn't be restored is never handed out.
 - Then the person chooses. "Merge" is first. "Replace everything" asks once more. On the welcome screen there is nothing to lose, so it only asks whether this is the right file.
 - When merging, the later `updatedAt` wins for each day. Names, order and settings stay as they are here, and blocks, icons, medications and goals that are missing here are added. A medication that was stopped or started again on the other phone is so here too.
+- Safety-plan fields already on this device win during merge, including deliberate blanks. Replace takes the plan from the backup; older backups have no plan, so replacing with one clears it.
 - Everything is written in one transaction, so a restore that fails changes nothing. Photos that no day uses any more are removed in it too.
 - While it runs, `Restoring.svelte` covers the app in every window. A tap would save an old copy over a restored day. A window that shows the "wasn't saved" banner is the exception: its last change exists nowhere else, so it keeps that and doesn't read the restored days.
 - With a PIN, the question what to do with the file waits until the app is unlocked.

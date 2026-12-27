@@ -50,6 +50,9 @@ After task 6 the app is already a simple, usable DailyBean.
 - [ ] [20 Export and import](tasks/20-export-import.md): backup file, restore, spreadsheet, printing
 - [ ] [21 Cloud sync](tasks/21-cloud-sync.md)
 - [ ] [22 Reminders](tasks/22-reminders.md): these need a server, so they come after sync
+- [ ] [23 Calm & support](tasks/23-calm-support.md): offline breathing guide, safety plan and country-labeled help links
+
+Cloud sync will use our own Cloudflare Workers API, D1 records and R2 photos with optional Google login, not Dexie Cloud. Task 21 records the implementation order; nothing is provisioned yet.
 
 ## Rules for every task
 
@@ -76,6 +79,7 @@ After task 6 the app is already a simple, usable DailyBean.
 | `/customize` | Blocks and icons | [customize](ref/mock-customize.png) |
 | `/goals` | Goals | |
 | `/backup` | Backup, restore and spreadsheet | |
+| `/support` | Breathing, offline safety plan and help contacts | |
 | `/medications` | Medication list | [medications](ref/mock-medications.png) |
 | `/welcome` | First start | [welcome](ref/mock-welcome.png) |
 

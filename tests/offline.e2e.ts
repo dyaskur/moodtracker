@@ -8,6 +8,39 @@ test.beforeEach(async ({ page, context }) => {
 	await page.waitForURL('/?log');
 });
 
+test('the safety plan persists offline and the breathing guide completes four cycles', async ({ page }) => {
+	await page.goto('/support');
+	const grounding = page.getByRole('textbox', { name: 'What helps me feel grounded' });
+	await grounding.fill('Sit with a friend and name five things I can see.');
+	await page.goto('/settings');
+	await page.getByRole('link', { name: 'Calm & support' }).click();
+	await expect(grounding).toHaveValue('Sit with a friend and name five things I can see.');
+	await page.reload();
+	await expect(grounding).toHaveValue('Sit with a friend and name five things I can see.');
+	await page.clock.install();
+	await page.getByRole('button', { name: 'Start breathing guide' }).click();
+	await expect(page.getByRole('status')).toHaveText('Breathe in');
+	await page.clock.runFor(4000);
+	await expect(page.getByRole('status')).toHaveText('Hold gently');
+	await page.clock.runFor(4000);
+	await expect(page.getByRole('status')).toHaveText('Breathe out');
+	await page.clock.runFor(4000);
+	await expect(page.getByRole('status')).toHaveText('Rest');
+	await page.clock.runFor(52000);
+	await expect(page.getByRole('status')).toHaveText('Back to your own rhythm');
+	await page.getByRole('button', { name: '4-7-8 breathing' }).click();
+	await page.getByRole('button', { name: 'Start breathing guide' }).click();
+	await page.clock.runFor(4000);
+	await expect(page.getByRole('status')).toHaveText('Hold gently');
+	await page.clock.runFor(7000);
+	await expect(page.getByRole('status')).toHaveText('Breathe out');
+	await page.clock.runFor(8000);
+	await expect(page.getByRole('status')).toHaveText('Breathe in');
+	await page.getByRole('button', { name: 'Stop breathing guide' }).click();
+	await page.clock.runFor(76000);
+	await expect(page.getByRole('status')).toHaveText('Breathe at a comfortable pace');
+});
+
 test('every tab opens without a network', async ({ page }) => {
 	for (const path of ['/', '/report', '/journal', '/settings']) {
 		await page.goto(path);
@@ -103,6 +136,8 @@ test('a backup brings the days to a device that starts empty', async ({ page, br
 	await page.getByRole('button', { name: 'Hobbies' }).click();
 	await page.getByRole('button', { name: 'walk' }).click();
 	await page.waitForTimeout(100); // a tap reaches the disk within about 10 ms
+	await page.goto('/support');
+	await page.getByRole('textbox', { name: 'People I can reach out to' }).fill('Call a trusted friend');
 	await page.goto('/backup');
 	await page.getByRole('button', { name: 'Make a backup' }).click();
 	const download = page.waitForEvent('download');
@@ -118,6 +153,8 @@ test('a backup brings the days to a device that starts empty', async ({ page, br
 	await other.goto('/entry');
 	await expect(other.getByRole('button', { name: 'good', exact: true })).toHaveAttribute('aria-pressed', 'true');
 	await expect(other.getByRole('button', { name: 'walk' })).toHaveAttribute('aria-pressed', 'true');
+	await other.goto('/support');
+	await expect(other.getByRole('textbox', { name: 'People I can reach out to' })).toHaveValue('Call a trusted friend');
 	await device.close();
 });
 

@@ -1,6 +1,6 @@
 import { SvelteMap } from 'svelte/reactivity';
 import { toKey } from './dates.ts';
-import { db, type Block, type Entry, type Goal, type Med, type Scale } from './db.ts';
+import { db, type Block, type Entry, type Goal, type Med, type Scale, type PlanField } from './db.ts';
 import { ANY_HINTS, SCALES } from './levels.ts';
 import { seedBlocks } from './seed.ts';
 import { settings } from './settings.svelte.ts';
@@ -8,6 +8,7 @@ import { named, t } from './text.ts';
 
 /** Every logged day, by date. Screens read this; only the functions below change it. */
 export const entries = new SvelteMap<string, Entry>();
+export const plan = new SvelteMap<PlanField, string>();
 
 // The blocks and icons that come with the app are saved with their English names and shown in the chosen language. One that the person renamed stays as it was typed.
 const OURS = new Map(seedBlocks.flatMap((block) => [[block.id, block.name], ...block.icons.map(({ id, label }): [string, string] => [id, label])] as [string, string][]));
@@ -65,17 +66,27 @@ export function withNew(saved: Block[]) {
 
 /** Call once, from the root layout, and wait for it before showing any page. */
 export async function load() {
-	const [e, b, m, g] = await Promise.all([
+	const [e, b, m, g, p] = await Promise.all([
 		db.entries.toArray(),
 		db.blocks.orderBy('order').toArray(),
 		db.meds.orderBy('order').toArray(),
-		db.goals.orderBy('order').toArray()
+		db.goals.orderBy('order').toArray(),
+		db.plan.toArray()
 	]);
 	entries.clear();
 	for (const entry of e) entries.set(entry.date, entry);
 	savedBlocks = withNew(b);
 	meds = m;
 	goals = g;
+	plan.clear();
+	for (const { id, value } of p) plan.set(id, value);
+}
+
+/** Each field saves separately, so editing contacts cannot overwrite a grounding step in another window. */
+export function savePlan(id: PlanField, value: string) {
+	if (restoring) return Promise.resolve(false);
+	plan.set(id, value);
+	return write(`plan-${id}`, () => db.plan.put({ id, value: plan.get(id) ?? '' }));
 }
 
 /** Call when the app comes back to the front, and every minute: a phone left open overnight must move to the new day. */

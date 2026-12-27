@@ -3,7 +3,7 @@ import { beforeEach, expect, test, vi } from 'vitest';
 import { makeBackup, readBackup, restore, type SavedSettings } from './backup.ts';
 import { db, type Entry, type Med } from './db.ts';
 import { addPhoto } from './photos.ts';
-import { deleteEntry, entries, load, saveBlocks, saveEntry, saveGoals, saveMeds, store } from './store.svelte.ts';
+import { deleteEntry, entries, load, plan, savePlan, saveBlocks, saveEntry, saveGoals, saveMeds, store } from './store.svelte.ts';
 
 const settings: SavedSettings = { theme: 'dark', beans: 'sky', weekStart: 1, conditions: ['PTSD'], scales: ['anxious'] };
 const jpeg = (size: number) => Uint8Array.from({ length: size }, (_, i) => (i * 7) % 256).buffer;
@@ -22,6 +22,7 @@ beforeEach(async () => {
 	await saveBlocks([{ id: 'mine', name: 'Mine', kind: 'icons', order: 0, icons: [{ id: 'mine.tea', label: 'tea', image: 'herb' }] }, ...store.blocks.map((b) => (b.id === 'scales' ? { ...b, rows: [{ id: 'elevated', name: 'High' }, { id: 'energy', name: 'Energy', colour: 'teal' as const }] } : b))]);
 	await saveMeds([{ id: 'm1', name: 'Lithium', dose: '5 mg', perDay: 2, order: 0 }]);
 	await saveGoals([{ id: 'mine.tea', times: 28, period: 'month', order: 0 }]);
+	await savePlan('grounding', 'Walk outside 🪴');
 });
 
 test('a backup brings everything to an empty device', async () => {
@@ -134,7 +135,8 @@ test('a file with anything wrong in it is refused', async () => {
 		'sleep of a whole day, which has no bedtime': good.replace('{"minutes":450}', '{"minutes":1440}'),
 		'sleep that is hours and times at once': good.replace('{"minutes":450}', '{"minutes":450,"start":null}'),
 		'sleep with hours next to times': good.replace('{"minutes":450}', '{"minutes":450},{"start":"23:00","end":"07:00"}'),
-		'a newer version': good.replace('"version":3', '"version":4'),
+		'a newer version': good.replace('"version":4', '"version":5'),
+		'a plan with a non-text value': good.replace('"value":"Walk outside 🪴"', '"value":10'),
 		'another file': '{"app":"other"}'
 	};
 	for (const [what, text] of Object.entries(broken)) {
@@ -142,10 +144,27 @@ test('a file with anything wrong in it is refused', async () => {
 		await expect(readBackup(new Blob([text])), what).rejects.toThrow(what === 'another file' ? "isn't a Moodtracker" : what === 'a newer version' ? 'newer version' : 'damaged');
 	}
 	expect((await readBackup(new Blob([good]))).entries.length).toBe(2);
-	for (const old of [1, 2]) expect((await readBackup(new Blob([good.replace('"version":3', `"version":${old}`)]))).entries.length).toBe(2); // files from before stay good
+	for (const old of [1, 2, 3]) expect((await readBackup(new Blob([good.replace('"version":4', `"version":${old}`)]))).entries.length).toBe(2); // files from before stay good
 	const withPin = good.replace('"settings":{', '"settings":{"pin":"",');
 	expect(withPin).not.toBe(good);
 	expect((await readBackup(new Blob([withPin]))).settings).toEqual(settings);
+});
+
+test('merging keeps local safety-plan fields, and replacing with an old backup clears the plan', async () => {
+	await savePlan('contacts', 'A friend, 12345');
+	const backup = await readBackup(await makeBackup(settings));
+	await savePlan('contacts', ''); // deliberately removed on this device
+	await db.plan.delete('grounding');
+	await load();
+	await restore(backup, 'merge');
+	expect(plan.get('contacts')).toBe('');
+	expect(plan.get('grounding')).toBe('Walk outside 🪴');
+	// Use the original streaming format, without the plan field, just as old files were written.
+	const text = await (await makeBackup(settings)).text();
+	const legacy = text.replace(/,"plan":\[[^\n]*?\],"photos"/, ',"photos"').replace('"version":4', '"version":3');
+	await restore(await readBackup(new Blob([legacy])), 'replace');
+	expect(plan.size).toBe(0);
+	expect(await db.plan.count()).toBe(0);
 });
 
 test('a photo that gets ready during a restore does not bring the old day back', async () => {

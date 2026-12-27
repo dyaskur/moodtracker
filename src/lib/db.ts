@@ -73,6 +73,10 @@ export interface Goal {
 	order: number;
 }
 
+export const PLAN_FIELDS = ['warning', 'grounding', 'contacts', 'care', 'safer'] as const;
+export type PlanField = (typeof PLAN_FIELDS)[number];
+export interface PlanStep { id: PlanField; value: string }
+
 /** For new medications and photos. crypto.randomUUID() doesn't exist when a phone opens the app over plain http on the same Wi-Fi. */
 export const newId = () => crypto.getRandomValues(new Uint32Array(4)).join('-');
 
@@ -81,9 +85,11 @@ export const db = new Dexie('moodtracker') as Dexie & {
 	blocks: EntityTable<Block, 'id'>;
 	meds: EntityTable<Med, 'id'>;
 	goals: EntityTable<Goal, 'id'>;
+	plan: EntityTable<PlanStep, 'id'>;
 	photos: EntityTable<{ id: string; jpeg: ArrayBuffer }, 'id'>; // not a Blob: Safari can't store one in a private window
 };
 
 db.version(1).stores({ entries: 'date', blocks: 'id, order', meds: 'id, order', photos: 'id' });
 db.version(2).stores({ goals: 'id, order' });
+db.version(3).stores({ plan: 'id' });
 db.on('populate', (tx) => tx.table('blocks').bulkAdd(seedBlocks));
