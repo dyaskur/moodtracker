@@ -85,6 +85,8 @@ const FIRST = 'welcome'; // only shows while there are no days
 const errors = [];
 await Promise.all(Object.entries(SIZES).map(async ([size, options]) => {
 	const context = await browser.newContext({ ...options, locale: 'en-US', timezoneId: 'Asia/Jakarta', reducedMotion: 'reduce', serviceWorkers: 'block' });
+	// Screenshot fixtures always represent a signed-out journal and never contact production account data.
+	await context.route('**/api/session', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '{"account":null}' }));
 	await context.clock.setFixedTime(new Date('2026-12-22T10:00:00+07:00'));
 	const page = await context.newPage();
 	let where = `${FIRST}, ${size}`;

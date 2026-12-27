@@ -7,7 +7,8 @@
     "migrate:local": "wrangler d1 migrations apply DB --local",
     "check": "tsc --noEmit",
     "build": "wrangler deploy --dry-run --outdir dist",
-    "test": "npm run build && node --test test/*.test.mjs"
+    "build:pages": "wrangler pages functions build functions --outdir dist/pages --output-routes-path dist/pages-routes.json --compatibility-date 2026-12-01",
+    "test": "npm run build && npm run build:pages && node --test test/*.test.mjs"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "5.20261223.1",
