@@ -13,6 +13,14 @@ CREATE TABLE sessions (
 );
 CREATE INDEX sessions_expiry ON sessions(expires_at);
 
+-- Reservations count even when upload completion is uncertain. Retrying the same ID reuses its slot.
+CREATE TABLE photo_uploads (
+  user_id TEXT NOT NULL REFERENCES users(id),
+  id TEXT NOT NULL,
+  bytes INTEGER NOT NULL CHECK (bytes >= 3),
+  PRIMARY KEY (user_id, id)
+);
+
 CREATE TABLE oauth_attempts (
   state_hash TEXT PRIMARY KEY,
   verifier TEXT NOT NULL,

@@ -36,8 +36,11 @@ test('"none" and "did not sleep" are kept, because they differ from "not logged"
 test('deleting a day removes its photos and no others', async () => {
 	await db.photos.bulkAdd([{ id: 'mine', jpeg: new ArrayBuffer() }, { id: 'other', jpeg: new ArrayBuffer() }]);
 	await saveEntry(day, (e) => { e.photos = ['mine']; });
+	await saveEntry('2026-12-21', (e) => { e.photos = ['mine']; });
 	await deleteEntry(day);
 	expect(entries.has(day)).toBe(false);
+	expect(await db.photos.toCollection().primaryKeys()).toEqual(['mine', 'other']);
+	await deleteEntry('2026-12-21');
 	expect(await db.photos.toCollection().primaryKeys()).toEqual(['other']);
 });
 
@@ -67,4 +70,36 @@ test('a day that could not be saved keeps the banner up until it is saved', asyn
 	await saveBlocks(store.blocks);
 	expect(store.saveFailed).toBe(false);
 	expect((await db.entries.get(day))?.mood).toBe(4);
+});
+
+test('an older failed load cannot block edits after a newer load succeeds', async () => {
+	let reject!: (reason: Error) => void;
+	const read = vi.spyOn(db.entries, 'toArray').mockImplementationOnce(() => new Promise((_, fail) => { reject = fail; }) as ReturnType<typeof db.entries.toArray>);
+	const older = load().catch(() => {});
+	await load();
+	reject(new Error('superseded read failed'));
+	await older;
+	read.mockRestore();
+	expect(await saveEntry(day, (e) => { e.note = 'Still editable'; })).toBe(true);
+	expect((await db.entries.get(day))?.note).toBe('Still editable');
+});
+
+test('a load that overlaps a failed save retains the draft until recovery saves it', async () => {
+	const { changeEverything } = await import('./store.svelte.ts');
+	let reject!: (reason: Error) => void;
+	const read = vi.spyOn(db.entries, 'toArray').mockImplementationOnce(() => new Promise((_, fail) => { reject = fail; }) as ReturnType<typeof db.entries.toArray>);
+	const loading = load().catch(() => {});
+	const put = vi.spyOn(db.entries, 'put').mockRejectedValue(new Error('full'));
+	expect(await saveEntry(day, (e) => { e.note = 'Only copy of my draft'; })).toBe(false);
+	reject(new Error('read failed'));
+	await loading;
+	read.mockRestore();
+	await expect(changeEverything(async () => {}, false)).rejects.toThrow('earlier change');
+	expect(entries.get(day)?.note).toBe('Only copy of my draft');
+	expect(store.saveFailed).toBe(true);
+	put.mockRestore();
+	await changeEverything(async () => {}, false);
+	expect(store.saveFailed).toBe(false);
+	expect(store.reloadRequired).toBe(false);
+	expect((await db.entries.get(day))?.note).toBe('Only copy of my draft');
 });

@@ -338,6 +338,7 @@ test('two local devices sync through Workers, D1 and R2 without losing offline e
 
 	await t.test('invalid photo uploads and unsupported IDs can be removed without blocking the queue', async () => {
 		for (const refusal of ['signature', 'size', 'server']) {
+			if (refusal === 'server') await a.context.route('**/api/photos/refused-server', (route) => route.fulfill({ status: 415, contentType: 'application/json', body: '{"error":"jpeg_required"}' }));
 			await a.page.evaluate(async (refusal) => {
 				const { db } = await import('/src/lib/db.ts');
 				const { saveEntry, savePlan } = await import('/src/lib/store.svelte.ts');
@@ -346,7 +347,6 @@ test('two local devices sync through Workers, D1 and R2 without losing offline e
 				await saveEntry('2026-12-26', (day) => { day.photos = [`refused-${refusal}`]; }, { id: `refused-${refusal}`, save: () => db.photos.put({ id: `refused-${refusal}`, jpeg }) });
 				await savePlan('grounding', `Independent of ${refusal} photo refusal`);
 			}, refusal);
-			if (refusal === 'server') await a.context.route('**/api/photos/refused-server', (route) => route.fulfill({ status: 415, contentType: 'application/json', body: '{"error":"jpeg_required"}' }));
 			await run(a.page, 'synchronize');
 			await run(b.page, 'synchronize');
 			assert.equal(await b.page.evaluate(async () => (await (await import('/src/lib/db.ts')).db.plan.get('grounding')).value), `Independent of ${refusal} photo refusal`);
@@ -400,7 +400,7 @@ test('two local devices sync through Workers, D1 and R2 without losing offline e
 		assert.equal(await b.page.evaluate(async () => (await (await import('/src/lib/db.ts')).db.entries.get('2026-12-23')).note), 'Reuse the cached photo without rewriting it');
 		await a.context.route('**/api/operations', (route) => route.abort());
 		await a.page.evaluate(async () => {
-			await (await import('/src/lib/store.svelte.ts')).saveEntry('2026-12-27', (day) => { day.note = 'Upload original photo before restore'; });
+			await (await import('/src/lib/store.svelte.ts')).saveEntry('2026-12-27', (day) => { day.note = 'Upload original photo before restore'; day.photos = ['walk-photo']; });
 		});
 		await run(a.page, 'synchronize').catch(() => {});
 		const result = await a.page.evaluate(async () => {
@@ -481,6 +481,7 @@ test('two local devices sync through Workers, D1 and R2 without losing offline e
 		await run(b.page, 'synchronize');
 		assert.equal(await b.page.evaluate(async () => (await import('/src/lib/settings.svelte.ts')).settings.noteFont), 'sans');
 		assert.equal(await b.page.evaluate(async () => (await (await import('/src/lib/db.ts')).db.entries.get('2026-12-27')).note), 'Downloaded note survives screen failure');
+		assert.equal(await b.page.evaluate(async () => (await (await import('/src/lib/db.ts')).db.entries.get('2026-12-27')).mood), 2);
 	});
 
 	await t.test('a local preference edit preserves unrelated cloud fields committed before adoption', async () => {
@@ -513,6 +514,28 @@ test('two local devices sync through Workers, D1 and R2 without losing offline e
 		await run(a.page, 'synchronize');
 		await run(b.page, 'synchronize');
 		assert.equal(await b.page.evaluate(async () => (await import('/src/lib/settings.svelte.ts')).settings.noteFont), 'serif');
+		assert.equal(await b.page.evaluate(async () => (await import('/src/lib/settings.svelte.ts')).settings.sleepTimes), true);
+	});
+
+	await t.test('replace backup forces its preferences over an unadopted disk change', async () => {
+		await a.page.goto(`${origin}/backup`);
+		await expect(a.page.getByRole('button', { name: 'Make a backup' })).toBeVisible();
+		const file = await a.page.evaluate(async () => (await (await import('/src/lib/backup.ts')).makeBackup((await import('/src/lib/settings.svelte.ts')).settings)).text());
+		const wanted = JSON.parse(file).settings.theme;
+		await a.page.locator('input[type=file]').setInputFiles({ name: 'preferences.json', mimeType: 'application/json', buffer: Buffer.from(file) });
+		await a.page.getByRole('button', { name: 'Replace everything', exact: true }).click();
+		await a.page.waitForTimeout(600);
+		await a.page.evaluate(async () => {
+			const { db } = await import('/src/lib/db.ts');
+			const current = await db.preferences.get('preferences');
+			await db.preferences.put({ ...current, data: { ...current.data, theme: current.data.theme === 'dark' ? 'light' : 'dark' } });
+		});
+		await a.page.getByRole('button', { name: 'Replace everything', exact: true }).click();
+		await expect(a.page.getByRole('alert').filter({ hasText: 'restored.' })).toBeVisible();
+		await expect(a.page.locator('html')).toHaveAttribute('data-theme', wanted);
+		assert.equal(await a.page.evaluate(async () => (await (await import('/src/lib/db.ts')).db.preferences.get('preferences')).data.theme), wanted);
+		await run(a.page, 'synchronize');
+		await run(b.page, 'synchronize');
 	});
 
 	await t.test('new local preferences invalidate an older cloud recovery marker', async () => {
@@ -531,6 +554,104 @@ test('two local devices sync through Workers, D1 and R2 without losing offline e
 		assert.equal(await a.page.evaluate(async () => (await import('/src/lib/settings.svelte.ts')).settings.noteFont), 'sans');
 		await a.context.unroute('**/api/**');
 		await run(a.page, 'synchronize');
+	});
+
+	await t.test('cloud deletions cancel old photo work and unchanged entries recover missing cached photos', async () => {
+		await a.page.evaluate(async () => {
+			const { db } = await import('/src/lib/db.ts');
+			const { saveEntry } = await import('/src/lib/store.svelte.ts');
+			const canvas = document.createElement('canvas'); canvas.width = canvas.height = 4;
+			const jpeg = await (await fetch(canvas.toDataURL('image/jpeg'))).arrayBuffer();
+			await saveEntry('2026-12-19', (day) => { day.note = 'Original day'; day.photos = ['shared-photo']; }, { id: 'shared-photo', save: () => db.photos.put({ id: 'shared-photo', jpeg }) });
+			await saveEntry('2026-12-20', (day) => { day.note = 'Surviving day'; day.photos = ['shared-photo']; });
+		});
+		await run(a.page, 'synchronize');
+		await run(b.page, 'synchronize');
+		const picked = await b.page.evaluate(() => performance.now());
+		await a.page.evaluate(async () => (await import('/src/lib/store.svelte.ts')).deleteEntry('2026-12-19'));
+		await run(a.page, 'synchronize');
+		await run(b.page, 'synchronize');
+		for (const recreate of [false, true]) {
+			if (recreate) {
+				await a.page.evaluate(async () => (await import('/src/lib/store.svelte.ts')).saveEntry('2026-12-19', (day) => { day.note = 'Replacement day'; }));
+				await run(a.page, 'synchronize');
+				await run(b.page, 'synchronize');
+			}
+			const day = await b.page.evaluate(async (picked) => {
+				const { addPhoto } = await import('/src/lib/photos.ts');
+				await addPhoto('2026-12-19', new ArrayBuffer(8), picked);
+				return (await (await import('/src/lib/db.ts')).db.entries.get('2026-12-19')) ?? null;
+			}, picked);
+			assert.deepEqual(day?.photos ?? [], []);
+			assert.equal(day?.note ?? null, recreate ? 'Replacement day' : null);
+		}
+		await b.page.evaluate(async () => (await import('/src/lib/store.svelte.ts')).deleteEntry('2026-12-19'));
+		await b.page.evaluate(async () => (await import('/src/lib/db.ts')).db.photos.delete('shared-photo'));
+		await run(b.page, 'synchronize');
+		assert.ok(await b.page.evaluate(async () => (await (await import('/src/lib/db.ts')).db.photos.get('shared-photo'))?.jpeg.byteLength > 100));
+		await b.page.evaluate(async () => (await import('/src/lib/photos.ts')).removePhoto('2026-12-20', 'shared-photo'));
+		assert.equal(await b.page.evaluate(async () => !!await (await import('/src/lib/db.ts')).db.photos.get('shared-photo')), false);
+		await run(b.page, 'synchronize');
+		await run(a.page, 'synchronize');
+	});
+
+	await t.test('routine sync does not invalidate a plan draft in a window awaiting refresh', async () => {
+		const stale = await b.context.newPage();
+		await stale.addInitScript(() => {
+			const descriptor = Object.getOwnPropertyDescriptor(BroadcastChannel.prototype, 'onmessage');
+			Object.defineProperty(BroadcastChannel.prototype, 'onmessage', { ...descriptor, set(value) { if (this.name !== 'moodtracker') descriptor.set.call(this, value); } });
+		});
+		await stale.goto(`${origin}/support`);
+		await expect(stale.getByRole('textbox', { name: 'What helps me feel grounded' })).toBeVisible();
+		await a.page.evaluate(async () => (await import('/src/lib/store.svelte.ts')).saveEntry('2026-12-19', (day) => { day.note = 'Unrelated cloud edit'; }));
+		await run(a.page, 'synchronize');
+		await run(b.page, 'synchronize');
+		assert.equal(await stale.evaluate(async () => (await import('/src/lib/store.svelte.ts')).savePlan('contacts', 'Draft from another window')), true);
+		await stale.close();
+		await run(b.page, 'synchronize');
+		await run(a.page, 'synchronize');
+		assert.equal(await a.page.evaluate(async () => (await (await import('/src/lib/db.ts')).db.plan.get('contacts')).value), 'Draft from another window');
+	});
+
+	await t.test('refresh recovery keeps failed drafts and its button saves before replacing memory', async () => {
+		await a.page.goto(`${origin}/entry?date=2026-12-27`);
+		await expect(note(a.page)).toBeVisible();
+		await idle(a.page);
+		await a.page.evaluate(async () => {
+			const { db } = await import('/src/lib/db.ts');
+			const { load, saveEntry } = await import('/src/lib/store.svelte.ts');
+			const read = db.entries.toArray;
+			let reject;
+			db.entries.toArray = () => new Promise((_, fail) => { reject = fail; });
+			const loading = load().catch(() => {});
+			const put = IDBObjectStore.prototype.put;
+			window.restoreDraftWrites = () => { IDBObjectStore.prototype.put = put; };
+			IDBObjectStore.prototype.put = function (...args) {
+				if (this.name === 'entries') throw new DOMException('Disk is full', 'QuotaExceededError');
+				return put.apply(this, args);
+			};
+			await saveEntry('2026-12-27', (day) => { day.note = 'Only copy of the pending draft'; });
+			reject(new Error('Read failed during edit'));
+			await loading;
+			db.entries.toArray = read;
+		});
+		await run(a.page, 'synchronize').catch(() => {});
+		// Pause automatic recovery so both manual-button outcomes are exercised deterministically.
+		await a.page.evaluate(async () => (await import('/src/lib/db.ts')).db.cloud.update('account', { enabled: false }));
+		await expect(a.page.locator('.banner')).toContainText("Your last change wasn't saved");
+		await expect(note(a.page)).toHaveValue('Only copy of the pending draft');
+		await shot(a.page, 'sync-unsaved-refresh', a.page.locator('.banner'));
+		await a.page.getByRole('button', { name: 'Reload', exact: true }).click();
+		await expect.poll(() => a.page.evaluate(async () => (await import('/src/lib/store.svelte.ts')).store.restoring)).toBe(false);
+		await expect(note(a.page)).toHaveValue('Only copy of the pending draft');
+		await expect(a.page.locator('.banner')).toContainText("Your last change wasn't saved");
+		await a.page.evaluate(() => window.restoreDraftWrites());
+		await a.page.getByRole('button', { name: 'Reload', exact: true }).click();
+		await expect(a.page.locator('.banner')).toHaveCount(0);
+		await a.page.evaluate(async () => (await import('/src/lib/db.ts')).db.cloud.update('account', { enabled: true }));
+		await run(a.page, 'synchronize');
+		await run(b.page, 'synchronize');
+		assert.equal(await b.page.evaluate(async () => (await (await import('/src/lib/db.ts')).db.entries.get('2026-12-27')).note), 'Only copy of the pending draft');
 	});
 
 	await t.test('a replacement backup queues deletions, and a paused journal cannot change account', async () => {

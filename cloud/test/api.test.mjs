@@ -244,6 +244,35 @@ test('accounts cannot read or alter each other’s records or immutable photos',
 	assert.deepEqual(new Uint8Array(await (await a.call('/api/photos/photo-1', alice)).arrayBuffer()), image);
 });
 
+test('upload reservations bound orphan bytes across concurrent requests and preserve retries', async (t) => {
+	const a = await app(t);
+	const alice = await a.login('alice');
+	const bob = await a.login('bob');
+	const aliceId = (await (await a.call('/api/session', alice)).json()).account.id;
+	const bobId = (await (await a.call('/api/session', bob)).json()).account.id;
+	const image = new Uint8Array([0xff, 0xd8, 0xff, 19]);
+	const put = (cookie, id) => a.call(`/api/photos/${id}`, cookie, { method: 'PUT', headers: { 'Content-Type': 'image/jpeg' }, body: image });
+	const reserve = (user, id, bytes) => a.db.prepare('INSERT INTO photo_uploads VALUES (?, ?, ?)').bind(user, id, bytes).run();
+	await reserve(aliceId, 'reserved', 104857600 - image.length);
+	const results = await Promise.all(['last-a', 'last-b'].map((id) => put(alice, id)));
+	assert.deepEqual(results.map((response) => response.status).sort(), [204, 413]);
+	const accepted = results[0].status === 204 ? 'last-a' : 'last-b';
+	assert.equal((await put(alice, accepted)).status, 204);
+	assert.equal((await a.db.prepare('SELECT SUM(bytes) AS n FROM photo_uploads WHERE user_id = ?').bind(aliceId).first()).n, 104857600);
+	assert.equal((await put(bob, 'unrelated-account')).status, 204);
+	await reserve(bobId, 'global-reserved', 1073741824 - 104857600 - image.length);
+	const charlie = await a.login('charlie');
+	assert.equal((await put(charlie, 'global-refused')).status, 413);
+	assert.equal((await put(alice, accepted)).status, 204);
+	assert.equal((await a.call('/api/photos/global-refused', charlie)).status, 404);
+	// Tiny objects cannot bypass the separate object-count budget.
+	await a.db.prepare('DELETE FROM photo_uploads').run();
+	await a.db.prepare(`WITH RECURSIVE n(x) AS (VALUES(1) UNION ALL SELECT x+1 FROM n WHERE x < 1000)
+		INSERT INTO photo_uploads SELECT ?, 'tiny-' || x, 3 FROM n`).bind(aliceId).run();
+	assert.equal((await put(alice, 'too-many')).status, 413);
+	assert.equal((await put(bob, 'another-account')).status, 204);
+});
+
 test('change pagination has no gaps and all record kinds use revisions', async (t) => {
 	const a = await app(t);
 	const alice = await a.login('alice');

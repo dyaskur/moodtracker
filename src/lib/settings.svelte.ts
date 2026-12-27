@@ -20,9 +20,17 @@ const defaults = {
 	installDismissed: false // the card on the calendar
 };
 
-export const settings: typeof defaults = $state({ ...defaults, ...JSON.parse(localStorage.getItem('settings') ?? '{}') });
+function readStored<Value extends object>(key: string, fallback: Value): Value {
+	try {
+		const value = JSON.parse(localStorage.getItem(key) ?? 'null');
+		if (value && typeof value === 'object' && !Array.isArray(value)) return { ...fallback, ...value };
+	} catch { /* A damaged device-only cache must not prevent opening the journal. */ }
+	return fallback;
+}
+
+export const settings: typeof defaults = $state(readStored('settings', defaults));
 // Keep the committed baseline across reloads so an edit survives navigation before its async write finishes.
-let observed = preferencesOf(JSON.parse(localStorage.getItem('preferences-observed') ?? JSON.stringify(settings)));
+let observed = preferencesOf(JSON.parse(JSON.stringify(readStored('preferences-observed', settings))));
 let scheduled = observed;
 let ready = $state(false);
 export const preferenceSave = $state({ failed: false });
@@ -43,15 +51,17 @@ export async function initializePreferences() {
 	ready = true;
 }
 
-export function savePreferences() {
+export function savePreferences(replace = false) {
 	const data = preferencesOf(JSON.parse(JSON.stringify(settings)));
 	const base = observed;
 	const previous = scheduled;
 	scheduled = data; // retain explicit reversals made before an earlier save commits
-	saving = saving.catch(() => {}).then(() => writePreferences(data, base, previous)).then((merged) => {
+	saving = saving.catch(() => {}).then(() => writePreferences(data, base, previous, replace)).then((merged) => {
 		// Adopt unrelated committed fields without erasing edits made while this save waited.
 		const current = preferencesOf(JSON.parse(JSON.stringify(settings)));
-		Object.assign(settings, Object.fromEntries(preferenceKeys.filter((key) => equal(current[key], data[key]) && !equal(current[key], merged[key])).map((key) => [key, merged[key]])));
+		const adopted = Object.fromEntries(preferenceKeys.filter((key) => equal(current[key], data[key]) && !equal(current[key], merged[key])).map((key) => [key, merged[key]]));
+		if (scheduled === data) scheduled = { ...scheduled, ...adopted };
+		Object.assign(settings, adopted);
 		observed = merged;
 		localStorage.setItem('preferences-observed', JSON.stringify(merged));
 	})

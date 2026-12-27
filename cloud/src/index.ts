@@ -124,6 +124,18 @@ async function route(request: Request, env: Env): Promise<Response> {
 			if (request.headers.get('Content-Type') !== 'image/jpeg') return error('jpeg_required', 415);
 			const bytes = await body(request, MAX_PHOTO);
 			if (bytes[0] !== 0xff || bytes[1] !== 0xd8 || bytes[2] !== 0xff) return error('jpeg_required', 415);
+			// One atomic reservation bounds published and orphaned uploads, including concurrent requests.
+			// Pre-release limits: 100 MiB/1,000 photos per account, 1 GiB/10,000 for the deployment.
+			await env.DB.prepare(`INSERT INTO photo_uploads (user_id, id, bytes)
+				SELECT ?, ?, ? WHERE
+				(SELECT COALESCE(SUM(bytes), 0) FROM photo_uploads WHERE user_id = ?) + ? <= 104857600
+				AND (SELECT COUNT(*) FROM photo_uploads WHERE user_id = ?) < 1000
+				AND (SELECT COALESCE(SUM(bytes), 0) FROM photo_uploads) + ? <= 1073741824
+				AND (SELECT COUNT(*) FROM photo_uploads) < 10000
+				ON CONFLICT (user_id, id) DO NOTHING`).bind(account.id, photo[1], bytes.byteLength, account.id, bytes.byteLength, account.id, bytes.byteLength).run();
+			const reservation = await env.DB.prepare('SELECT bytes FROM photo_uploads WHERE user_id = ? AND id = ?').bind(account.id, photo[1]).first<{ bytes: number }>();
+			if (!reservation) return error('photo_storage_limit', 413);
+			if (reservation.bytes !== bytes.byteLength) return error('photo_id_reused', 409);
 			// Immutable object IDs: a retry may resend the same bytes, never replace another version.
 			const checksum = await crypto.subtle.digest('SHA-256', bytes);
 			const file = await env.PHOTOS.put(key, bytes, { sha256: checksum, onlyIf: { etagDoesNotMatch: '*' }, httpMetadata: { contentType: 'image/jpeg' } });

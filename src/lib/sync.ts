@@ -2,7 +2,7 @@ import { liveQuery } from 'dexie';
 import { MAX_RECORD, validCloudData } from './cloud-contract.ts';
 import { db, newId, type Entry } from './db.ts';
 import { applyCloudPreferences, preferenceSave, savePreferences, settings } from './settings.svelte.ts';
-import { changeEverything, load, store } from './store.svelte.ts';
+import { changeEverything, store } from './store.svelte.ts';
 import { bindAccount, chooseVersion, equal, KINDS, keyOf, preferencesOf, putRecord, type CloudAccount, type CloudRecord, type Pending } from './sync-db.ts';
 import { sync } from './sync-state.svelte.ts';
 export { sync } from './sync-state.svelte.ts';
@@ -52,7 +52,7 @@ async function photos(account: CloudAccount, record: CloudRecord, files = new Ma
 }
 
 async function apply(change: () => Promise<void>) {
-	const refreshed = await changeEverything(change);
+	const refreshed = await changeEverything(change, false);
 	await applyCloudPreferences();
 	if (!refreshed) throw new Error('reload_required');
 }
@@ -90,6 +90,14 @@ async function pull(account: CloudAccount) {
 		});
 		account.cursor = page.cursor;
 		if (!page.hasMore) break;
+	}
+	// A cache entry can be evicted or lost independently of the server cursor.
+	for (const day of await db.entries.toArray()) {
+		if (!(await Promise.all(day.photos.map((id) => db.photos.get(id)))).some((photo) => !photo)) continue;
+		const record = await db.cloudRecords.get(keyOf(account.accountId, 'entries', day.date));
+		if (!record?.data) continue;
+		const files = await photos(account, record);
+		await db.transaction('rw', db.photos, () => keepPhotos(record, files));
 	}
 }
 
@@ -149,7 +157,7 @@ export async function synchronize() {
 		await navigator.locks.request('moodtracker-sync', async () => {
 			const account = await db.cloud.get('account');
 			if (!account?.enabled) return;
-			if (store.reloadRequired) await load();
+			if (store.reloadRequired || store.saveFailed) await changeEverything(async () => {}, false);
 			if (store.reloadRequired) throw new Error('reload_required');
 			await applyCloudPreferences();
 			await savePreferences();

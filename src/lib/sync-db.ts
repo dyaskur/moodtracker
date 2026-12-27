@@ -109,13 +109,25 @@ export async function chooseVersion(expected: Pending, mine: boolean) {
 }
 
 export async function putRecord(record: CloudRecord) {
+	if (record.kind === 'plan' && !equal(await tableOf(record.kind).get(record.id), record.data ?? undefined)) {
+		await db.meta.put({ id: 'restore', value: newId() });
+	}
 	if (record.kind === 'settings') {
 		if (record.data) {
 			await db.preferences.put({ id: 'preferences', data: record.data as Preferences });
 			await db.meta.put({ id: 'cloud-preferences', value: JSON.stringify(record.data) });
 		}
-	} else if (record.data === null) await tableOf(record.kind).delete(record.id);
+	} else if (record.data === null) {
+		await tableOf(record.kind).delete(record.id);
+		if (record.kind === 'entries') await db.meta.put({ id: `deleted-${record.id}`, value: String(performance.timeOrigin + performance.now()) });
+	}
 	else await tableOf(record.kind).put(record.data);
+}
+
+/** Call after updating the entry, in its transaction: cloud entries may share immutable photo IDs. */
+export async function deleteUnusedPhotos(ids: string[]) {
+	const used = new Set((await db.entries.toArray()).flatMap((day) => day.photos));
+	for (const id of ids) if (!used.has(id)) await db.photos.delete(id);
 }
 
 export function recoverPreferences(apply: (data: Preferences) => void) {
@@ -129,11 +141,11 @@ export function recoverPreferences(apply: (data: Preferences) => void) {
 }
 
 /** Merge only fields edited in this window, inside the tracked-write transaction. */
-export async function writePreferences(data: Preferences, base: Preferences, previous: Preferences) {
+export async function writePreferences(data: Preferences, base: Preferences, previous: Preferences, replace = false) {
 	let merged = data;
 	await trackedWrite('settings', 'preferences', async () => {
 		const current = (await db.preferences.get('preferences'))?.data ?? base;
-		const patch = Object.fromEntries(preferenceKeys.filter((key) => !equal(data[key], base[key]) || !equal(data[key], previous[key])).map((key) => [key, data[key]]));
+		const patch = Object.fromEntries(preferenceKeys.filter((key) => replace || !equal(data[key], base[key]) || !equal(data[key], previous[key])).map((key) => [key, data[key]]));
 		merged = { ...current, ...patch };
 		await db.preferences.put({ id: 'preferences', data: merged });
 	});

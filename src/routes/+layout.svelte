@@ -10,7 +10,7 @@
 	import Restoring from '#lib/Restoring.svelte';
 	import { initializePreferences, settings } from '#lib/settings.svelte.ts';
 	import { startSync } from '#lib/sync.ts';
-	import { entries, load, refreshToday, store } from '#lib/store.svelte.ts';
+	import { changeEverything, entries, load, refreshToday, store } from '#lib/store.svelte.ts';
 	import { t } from '#lib/text.ts';
 	import type { LayoutProps } from './$types';
 	let { children }: LayoutProps = $props();
@@ -58,13 +58,17 @@
 
 <svelte:document onvisibilitychange={look} />
 
-{#if store.reloadRequired}
-	<p class="banner" role="alert">{t('Your journal changed, but this screen could not refresh. Reload before editing.')}
-		<button onclick={() => location.reload()}>{t('Reload')}</button>
-	</p>
-{:else if store.planConflict}
+{#if store.planConflict}
 	<p class="banner" role="alert">{t('Another window restored your safety plan. Copy any unsaved text, then reload this window. The restored plan has not been overwritten.')}</p>
-{:else if store.saveFailed}<p class="banner" role="alert">{t("Your last change wasn't saved. Free some space on this device, then try again.")}</p>{/if}
+{:else if store.saveFailed}
+	<p class="banner" role="alert">{t("Your last change wasn't saved. Free some space on this device, then try again.")}
+		{#if store.reloadRequired}<button onclick={() => changeEverything(async () => {}, false).catch(console.error)}>{t('Reload')}</button>{/if}
+	</p>
+{:else if store.reloadRequired}
+	<p class="banner" role="alert">{t('Your journal changed, but this screen could not refresh. Reload before editing.')}
+		<button onclick={() => changeEverything(async () => {}, false).catch(console.error)}>{t('Reload')}</button>
+	</p>
+{/if}
 
 {#await startup then}
 	{@render children()}

@@ -84,6 +84,7 @@ Restoring a bound journal also queues its replacements and deletions for the acc
 3. Configure a Google web OAuth client with the approved callback, then install its secret through the deployment's secret mechanism. Never paste secrets into an issue or PR.
 4. Review the local PWA integration before setting `VITE_CLOUD_SYNC=true`. It includes a durable account-bound outbox, first-upload confirmation, incoming-record validation, conflict choices, photo downloads, restore tracking, retry and disconnect. Logging still works with no account. Photo/history cleanup is deliberately deferred so pending versions cannot lose their files.
 5. Verify real Google login, two physical devices, offline/restart/reconnect, account switching and free-plan CPU limits before exposing a sync switch.
+6. Confirm the pre-release photo budgets before exposure: 100 MiB or 1,000 photos per account, 1 GiB or 10,000 photos across this deployment. D1 reserves bytes and an object slot atomically before every new R2 ID, including unreferenced uploads. Interrupted uploads keep their reservation; retries of the same ID reuse it even at the limit. Reservations are not automatically reclaimed because an R2 write may have completed despite an uncertain response. These limits bound stored photos, not request charges, other projects, or a Cloudflare billing account. This never-deployed prototype adds the ledger to its initial schema; recreate disposable local databases made before it.
 
 ## Free allowances are limits, not an unlimited-free promise
 

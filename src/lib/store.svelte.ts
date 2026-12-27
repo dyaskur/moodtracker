@@ -5,7 +5,7 @@ import { ANY_HINTS, SCALES } from './levels.ts';
 import { seedBlocks } from './seed.ts';
 import { settings } from './settings.svelte.ts';
 import { named, t } from './text.ts';
-import { trackedWrite } from './sync-db.ts';
+import { deleteUnusedPhotos, trackedWrite } from './sync-db.ts';
 
 /** Every logged day, by date. Screens read this; only the functions below change it. */
 export const entries = new SvelteMap<string, Entry>();
@@ -82,8 +82,9 @@ export async function load() {
 		db.meds.orderBy('order').toArray(),
 		db.goals.orderBy('order').toArray(),
 		db.transaction('r', db.plan, db.meta, () => Promise.all([db.plan.toArray(), db.meta.get('restore')]))
-	]).catch((error) => { reloadRequired = true; throw error; });
+	]).catch((error) => { if (generation === loadGeneration) reloadRequired = true; throw error; });
 	if (generation !== loadGeneration) return;
+	if (failed.size) { reloadRequired = true; return; } // an edit may have failed while these reads were in flight
 	entries.clear();
 	for (const entry of e) entries.set(entry.date, entry);
 	savedBlocks = withNew(b);
@@ -146,17 +147,17 @@ async function write(what: string, save: () => Promise<unknown>) {
 }
 
 /** Throws only if the restore did not commit. Returns false if the committed data needs a screen reload. */
-export async function changeEverything(change: () => Promise<void>) {
+export async function changeEverything(change: () => Promise<void>, resetPlan = true) {
 	restoring = true;
 	try {
 		for (const [what, save] of [...failed]) if (!(await attempt(what, save))) throw new Error('An earlier change is not on the disk yet, and reading the disk again would lose it.');
 		await db.transaction('rw', db.tables, () => {
 			otherWindows.postMessage('restoring'); // from in here, so that what they read next waits for this transaction
-			return db.meta.put({ id: 'restore', value: newId() }).then(change);
+			return (resetPlan ? db.meta.put({ id: 'restore', value: newId() }) : Promise.resolve()).then(change);
 		});
 		try {
 			await load();
-			return true;
+			return !reloadRequired;
 		} catch (error) {
 			console.error(error);
 			return false; // the transaction committed; callers must apply settings and reload, not claim a rollback
@@ -166,7 +167,7 @@ export async function changeEverything(change: () => Promise<void>) {
 	}
 }
 
-const blank = (date: string): Entry => ({ date, scales: {}, icons: [], note: '', photos: [], updatedAt: 0 });
+export const blank = (date: string): Entry => ({ date, scales: {}, icons: [], note: '', photos: [], updatedAt: 0 });
 
 const isBlank = (e: Entry) =>
 	!e.mood && !e.sleep && !e.meds && !e.exercise && e.steps === undefined && !e.title?.trim() && !e.note.trim() && !e.tags && !e.icons.length && !e.photos.length && !Object.keys(e.scales).length;
@@ -203,9 +204,11 @@ export function deleteEntry(date: string) {
 	const photos = entries.get(date)?.photos ?? [];
 	entries.delete(date);
 	deletedAt.set(date, performance.now());
-	return write(date, () => trackedWrite('entries', date, () =>
-		Promise.all([db.entries.delete(date), db.photos.bulkDelete(photos)])
-	));
+	return write(date, () => trackedWrite('entries', date, async () => {
+		await db.entries.delete(date);
+		await db.meta.put({ id: `deleted-${date}`, value: String(performance.timeOrigin + performance.now()) });
+		await deleteUnusedPhotos(photos);
+	}));
 }
 
 /** Saves the whole list, in the order given. */

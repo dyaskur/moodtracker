@@ -1,9 +1,11 @@
 import { db, newId } from './db.ts';
-import { deletedAt, entries, saveEntry } from './store.svelte.ts';
+import { blank, changeEverything, deletedAt, entries, saveEntry, store } from './store.svelte.ts';
+import { deleteUnusedPhotos, trackedWrite } from './sync-db.ts';
 import type { Text } from './text.ts';
 
 export const MAX_PHOTOS = 3; // a day
 export const FULL: Text = 'A day holds up to three photos.';
+let adding = Promise.resolve<Text | undefined>(undefined);
 
 /** Makes a photo small enough to keep on the device: longest side 1600 px, JPEG. Fails if the browser can't open it. */
 export async function shrink(file: Blob) {
@@ -16,14 +18,28 @@ export async function shrink(file: Blob) {
 }
 
 /** Adds a photo to the day, unless the day was deleted after it was picked. If that doesn't work, returns what to tell the person. */
-export async function addPhoto(date: string, jpeg: ArrayBuffer, picked: number): Promise<Text | undefined> {
-	if ((deletedAt.get(date) ?? 0) > picked) return;
-	if (entries.get(date)?.photos.length === MAX_PHOTOS) return FULL; // others can be added while this one is made smaller
-	const id = newId();
-	if (await saveEntry(date, (e) => { e.photos.push(id); }, { id, save: () => db.photos.put({ id, jpeg }) })) return;
-	await removePhoto(date, id); // a photo is what fills up a device, so ask instead of trying again later
-	return "That picture couldn't be saved. Free some space on this device, then try again.";
+export function addPhoto(date: string, jpeg: ArrayBuffer, picked: number): Promise<Text | undefined> {
+	const blocked = store.restoring || store.reloadRequired;
+	adding = adding.catch(() => undefined).then(async () => {
+		if ((deletedAt.get(date) ?? 0) > picked) return;
+		if (entries.get(date)?.photos.length === MAX_PHOTOS) return FULL; // others can be added while this one is made smaller
+		const id = newId();
+		let message: Text | undefined;
+		if (!blocked && !store.reloadRequired) try {
+			await changeEverything(() => trackedWrite('entries', date, async () => {
+				// This check shares the entry transaction with cloud tombstones, including deletion followed by recreation.
+				if (Number((await db.meta.get(`deleted-${date}`))?.value ?? 0) > performance.timeOrigin + picked) return;
+				const day = await db.entries.get(date) ?? blank(date);
+				if (day.photos.length >= MAX_PHOTOS) { message = FULL; return; }
+				await db.entries.put({ ...day, photos: [...day.photos, id], updatedAt: Date.now() });
+				await db.photos.put({ id, jpeg });
+			}), false);
+			return message;
+		} catch (error) { console.error(error); }
+		return "That picture couldn't be saved. Free some space on this device, then try again.";
+	});
+	return adding;
 }
 
 export const removePhoto = (date: string, id: string) =>
-	saveEntry(date, (e) => { e.photos = e.photos.filter((photo) => photo !== id); }, { id, save: () => db.photos.delete(id) });
+	saveEntry(date, (e) => { e.photos = e.photos.filter((photo) => photo !== id); }, { id, save: () => deleteUnusedPhotos([id]) });
