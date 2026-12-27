@@ -8,6 +8,127 @@ test.beforeEach(async ({ page, context }) => {
 	await page.waitForURL('/?log');
 });
 
+test('the safety plan persists offline and the breathing guide completes four cycles', async ({ page }) => {
+	await page.goto('/support');
+	const grounding = page.getByRole('textbox', { name: 'What helps me feel grounded' });
+	await grounding.fill('Sit with a friend and name five things I can see.');
+	await page.goto('/settings');
+	await page.getByRole('link', { name: 'Calm & support' }).click();
+	await expect(grounding).toHaveValue('Sit with a friend and name five things I can see.');
+	await page.reload();
+	await expect(grounding).toHaveValue('Sit with a friend and name five things I can see.');
+	await page.clock.install();
+	await page.getByRole('button', { name: 'Start breathing guide' }).click();
+	await expect(page.getByRole('status')).toHaveText('Breathe in');
+	await page.clock.runFor(4000);
+	await expect(page.getByRole('status')).toHaveText('Hold gently');
+	await page.clock.runFor(4000);
+	await expect(page.getByRole('status')).toHaveText('Breathe out');
+	await page.clock.runFor(4000);
+	await expect(page.getByRole('status')).toHaveText('Rest');
+	await page.clock.runFor(52000);
+	await expect(page.getByRole('status')).toHaveText('Back to your own rhythm');
+	await page.getByRole('button', { name: '4-7-8 breathing' }).click();
+	await page.getByRole('button', { name: 'Start breathing guide' }).click();
+	await page.clock.runFor(4000);
+	await expect(page.getByRole('status')).toHaveText('Hold gently');
+	await page.clock.runFor(7000);
+	await expect(page.getByRole('status')).toHaveText('Breathe out');
+	await page.clock.runFor(8000);
+	await expect(page.getByRole('status')).toHaveText('Breathe in');
+	await page.getByRole('button', { name: 'Stop breathing guide' }).click();
+	await page.clock.runFor(76000);
+	await expect(page.getByRole('status')).toHaveText('Breathe at a comfortable pace');
+});
+
+for (const how of ['merge', 'replace'] as const) test(`an unsaved plan in another window cannot undo a ${how}`, async ({ page, context }) => {
+	await page.goto('/support');
+	const grounding = page.getByRole('textbox', { name: 'What helps me feel grounded' });
+	await grounding.fill('Instructions in the backup');
+	await page.goto('/backup');
+	await page.getByRole('button', { name: 'Make a backup' }).click();
+	const download = page.waitForEvent('download');
+	await page.getByRole('button', { name: 'Save to this device' }).click();
+	const file = await (await download).path();
+	const other = await context.newPage();
+	await other.goto('/support');
+	await other.evaluate(() => {
+		const put = IDBObjectStore.prototype.put;
+		Object.assign(window, { failPlan: true });
+		IDBObjectStore.prototype.put = function (...args: Parameters<typeof put>) {
+			if (this.name === 'plan' && (window as unknown as { failPlan: boolean }).failPlan) throw new DOMException('full', 'QuotaExceededError');
+			return put.apply(this, args);
+		};
+	});
+	const pending = other.getByRole('textbox', { name: 'What helps me feel grounded' });
+	await pending.fill('Unsaved text I can still copy');
+	await expect(other.getByRole('alert')).toContainText("Your last change wasn't saved");
+	await page.goto('/support');
+	await grounding.fill('Newer local instructions');
+	await page.goto('/backup');
+	await page.getByLabel('Restore a backup').setInputFiles(file);
+	await page.getByRole('button', { name: how === 'merge' ? 'Merge' : 'Replace everything', exact: true }).click();
+	if (how === 'replace') {
+		await page.waitForTimeout(600); // replacement requires a second deliberate tap
+		await page.getByRole('button', { name: 'Replace everything', exact: true }).click();
+	}
+	await expect(page.getByRole('alert')).toContainText('Done.');
+	await other.evaluate(() => Object.assign(window, { failPlan: false }));
+	await other.getByRole('textbox', { name: 'People I can reach out to' }).fill('Another pending edit');
+	await page.goto('/support');
+	await page.reload();
+	await expect(grounding).toHaveValue(how === 'merge' ? 'Newer local instructions' : 'Instructions in the backup');
+	await expect(other.getByRole('alert')).toContainText('Another window restored your safety plan');
+	await expect(pending).toHaveValue('Unsaved text I can still copy');
+	await expect(pending).toHaveAttribute('readonly', '');
+	await other.getByRole('button', { name: 'Back', exact: true }).click();
+	await other.getByRole('link', { name: 'Settings', exact: true }).click();
+	await other.getByRole('link', { name: 'Backup & export', exact: true }).click();
+	await other.getByRole('button', { name: 'Make a backup' }).click();
+	await expect(other.getByText('Your backup is not ready because some changes are unsaved. Follow the warning at the top of the app, then try again.')).toBeVisible();
+	await expect(other.getByRole('button', { name: 'Save to this device' })).toHaveCount(0);
+});
+
+test('a committed restore restarts a failed refresh and still applies backup settings', async ({ page }) => {
+	await page.goto('/settings');
+	await page.getByText('Dark', { exact: true }).click();
+	await page.goto('/support');
+	const grounding = page.getByRole('textbox', { name: 'What helps me feel grounded' });
+	await grounding.fill('Restored instructions');
+	await page.goto('/backup');
+	await page.getByRole('button', { name: 'Make a backup' }).click();
+	const download = page.waitForEvent('download');
+	await page.getByRole('button', { name: 'Save to this device' }).click();
+	const file = await (await download).path();
+	await page.goto('/settings');
+	await page.getByText('Light', { exact: true }).click();
+	await page.goto('/support');
+	await grounding.fill('Before replacement');
+	await page.goto('/backup');
+	await page.getByLabel('Restore a backup').setInputFiles(file);
+	await page.getByRole('button', { name: 'Replace everything', exact: true }).click();
+	await page.evaluate(() => {
+		let committed = false;
+		const put = IDBObjectStore.prototype.put;
+		IDBObjectStore.prototype.put = function (...args: Parameters<typeof put>) {
+			if (this.name === 'meta') committed = true;
+			return put.apply(this, args);
+		};
+		const get = IDBObjectStore.prototype.getAll;
+		IDBObjectStore.prototype.getAll = function (...args: Parameters<typeof get>) {
+			if (this.name === 'plan' && committed) throw new DOMException('Read unavailable', 'UnknownError');
+			return get.apply(this, args);
+		};
+	});
+	await page.waitForTimeout(600);
+	const reloaded = page.waitForEvent('load');
+	await page.getByRole('button', { name: 'Replace everything', exact: true }).click();
+	await reloaded;
+	await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+	await page.goto('/support');
+	await expect(grounding).toHaveValue('Restored instructions');
+});
+
 test('every tab opens without a network', async ({ page }) => {
 	for (const path of ['/', '/report', '/journal', '/settings']) {
 		await page.goto(path);
@@ -103,6 +224,8 @@ test('a backup brings the days to a device that starts empty', async ({ page, br
 	await page.getByRole('button', { name: 'Hobbies' }).click();
 	await page.getByRole('button', { name: 'walk' }).click();
 	await page.waitForTimeout(100); // a tap reaches the disk within about 10 ms
+	await page.goto('/support');
+	await page.getByRole('textbox', { name: 'People I can reach out to' }).fill('Call a trusted friend');
 	await page.goto('/backup');
 	await page.getByRole('button', { name: 'Make a backup' }).click();
 	const download = page.waitForEvent('download');
@@ -118,6 +241,8 @@ test('a backup brings the days to a device that starts empty', async ({ page, br
 	await other.goto('/entry');
 	await expect(other.getByRole('button', { name: 'good', exact: true })).toHaveAttribute('aria-pressed', 'true');
 	await expect(other.getByRole('button', { name: 'walk' })).toHaveAttribute('aria-pressed', 'true');
+	await other.goto('/support');
+	await expect(other.getByRole('textbox', { name: 'People I can reach out to' })).toHaveValue('Call a trusted friend');
 	await device.close();
 });
 

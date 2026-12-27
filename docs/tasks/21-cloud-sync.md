@@ -1,23 +1,48 @@
 # 21 Cloud sync
 
-This comes after export and import, because a backup file has to exist before anything can go wrong with a server. The same journal then shows on two devices, and the app still works fully offline.
+Optional sync lets the same journal appear on two devices. Logging still works without an account or a network. Build this after backup and restore; the offline app remains the source of immediate reads and writes.
 
-## Decide first
+## Agreed direction
 
-| Option | For | Against |
+Use our own backend, not Dexie Cloud. Prefer services with free allowances; check current limits before deployment rather than promising that usage will always be free.
+
+| Part | Choice | Responsibility |
 | --- | --- | --- |
-| [Dexie Cloud](https://dexie.org/pricing) | Works with the existing Dexie tables, with login and offline changes included | Free for 3 users, then €0.12 per user a month. Hosting it yourself costs €3,495 once |
-| Own server with a small sync endpoint | Full control, one table per user | Login, conflicts and photos are your own work |
+| App | Existing Svelte PWA and local Dexie database | Instant offline reads and writes, pending changes |
+| Login | Google sign-in | Optional account for syncing; no login needed for local use |
+| API | Cloudflare Workers | Verify login, issue sessions, authorize every operation, accept and return changes |
+| Records | Cloudflare D1 | Users, sync revisions, days, blocks, medications, goals, safety-plan fields and synced settings |
+| Files | Private Cloudflare R2 bucket | Photos, uploaded separately from records; no public bucket access |
 
-## What the MVP already prepares
+Google login needs an OAuth client configured for the production origin and callback. The API verifies Google's identity and maps it to a stable internal user ID; it must not trust an email or user ID supplied by the browser. Use an established OAuth/session implementation when implementation begins.
 
-- One entry per day and one function that changes it, `saveEntry`, so there is one place to add sync.
-- `updatedAt` on each day settles most conflicts: the later change wins.
-- Screens read from memory, so sync only has to update that copy and the database.
+## Implementation order
 
-## Look out for
+1. Add the Worker, D1 migrations and local backend tests. Keep deployment configuration separate from the static Pages app. Decide whether production uses a same-origin API route or an API subdomain before configuring cookies and OAuth callbacks.
+2. Add optional Google sign-in and sign-out. Local data stays on the device. Confirm which account receives existing local data before the first upload, and keep pending changes bound to that account so switching users cannot mix journals.
+3. Add durable pending changes in IndexedDB. Every local write and its pending operation must be saved atomically. Sync after a successful connection and when the app returns to the foreground; failure must never block logging.
+4. Sync records with server revisions, a per-account change cursor, idempotent operation IDs and deletion markers. Include custom blocks, scale names, medication histories, goals and the safety plan. Keep device-only settings such as the PIN out of sync.
+5. Upload photos to R2 using account-authorized object keys. Retry interrupted uploads; publish a photo reference only when its upload has succeeded. Download missing photos for offline access and handle unavailable files without losing the day.
+6. Add visible sync status, retry and disconnect controls. Test a real two-device workflow before enabling sync for everyone.
 
-- Dexie Cloud needs [keys that are unique across all users](https://dexie.org/cloud/docs/best-practices), or private keys that start with `#`. The date and block keys then become `#2026-12-22` and `#symptoms`. A table's primary key can't be changed in place, so copy the rows to new tables once.
-- `saveBlocks` and `saveMeds` rewrite their whole table. Before syncing, save only the rows that changed, or two devices overwrite each other.
-- A deleted day needs a marker. Without one, the other device brings it back.
-- `updatedAt` comes from the phone's clock, which can be wrong.
+## Conflict and deletion rules to settle before implementation
+
+- Existing `updatedAt` comes from the device clock. Do not use it as the sole authority for cloud conflicts; use server revisions and detect concurrent edits.
+- A concurrent edit must not silently discard a whole day's notes or photos. Keep both conflicting versions until the person chooses, with a clear recovery path.
+- A deleted record needs a tombstone so an offline device cannot resurrect it. Define tombstone retention and how a long-absent device resynchronizes.
+- `saveBlocks`, `saveMeds` and `saveGoals` currently rewrite entire tables. Track changes per record, including reordering and deletions, before syncing them.
+- Backup merge/replace is a local operation today. Define how it queues cloud updates and deletions before enabling restore on a synced account.
+- R2 object cleanup must not delete a photo still referenced by another revision or pending operation.
+
+## Acceptance checks
+
+- [ ] Local use, including first-run logging, never requires login.
+- [ ] An offline edit survives restart and reaches a second device after reconnecting.
+- [ ] Two devices editing the same day expose a conflict without silently losing text or photos.
+- [ ] Deletion remains deleted after a long-offline device reconnects.
+- [ ] Interrupted sync and repeated requests do not duplicate records or photos.
+- [ ] Account switching, sign-out and restore do not mix data between accounts.
+- [ ] Record and file endpoints reject access to another account's data.
+- [ ] Free-tier allowances and expected usage are checked before provisioning.
+
+This task is planned only. No cloud database, bucket, login client or API is provisioned by the support-page work.

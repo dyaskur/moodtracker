@@ -103,6 +103,7 @@
 	{#snippet right()}<Fortune />{/snippet}
 </Header>
 
+<a class="support" href="/support">♡ {t('Calm & support')}</a>
 {#if iPhone || entries.size >= 3}<InstallCard />{/if}
 
 <div class="sides">
@@ -175,6 +176,7 @@
 </Sheet>
 
 <style>
+	.support { display: block; width: fit-content; min-height: 44px; padding: 10px 12px; margin: 0 auto; border-radius: 99px; color: var(--accent-text); font-size: 0.81rem; font-weight: 600; text-decoration: none; }
 	button { padding: 0; border: 0; background: none; }
 	.month { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; padding: 0 10px; }
 	.lens { display: grid; place-items: center; min-height: 44px; color: var(--muted); }

@@ -7,7 +7,7 @@
 </script>
 
 <header>
-	<span>{#if back}<button aria-label={t('Back')} onclick={goBack}><Glyph name="left" size={26} /></button>{:else}{@render left?.()}{/if}</span>
+	<span>{#if back}<button aria-label={t('Back')} onclick={goBack}><Glyph name="left" size={26} /></button>{:else if left}{@render left()}{:else}<a href="/support" aria-label={t('Calm & support')}>♡</a>{/if}</span>
 	<h1>{@render children()}</h1>
 	<span class="right">{@render right?.()}</span>
 </header>
@@ -18,4 +18,5 @@
 	h1 :global(svg) { color: var(--muted); }
 	.right { justify-self: end; }
 	button { display: grid; place-items: center start; width: 44px; height: 44px; padding: 0; border: 0; background: none; }
+	a { display: grid; place-items: center start; width: 44px; height: 44px; color: var(--accent-text); font-size: 1.6rem; text-decoration: none; }
 </style>

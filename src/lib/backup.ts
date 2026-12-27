@@ -1,5 +1,5 @@
 import { fromKey, toKey } from './dates.ts';
-import { COLOURS, db, type Block, type Entry, type Goal, type Med, type Scale } from './db.ts';
+import { COLOURS, db, PLAN_FIELDS, type PlanStep, type Block, type Entry, type Goal, type Med, type Scale } from './db.ts';
 import { MOST } from './goals.ts';
 import { SCALES } from './levels.ts';
 import { MAX_PHOTOS } from './photos.ts';
@@ -8,7 +8,7 @@ import { changeEverything, entries, store, withNew } from './store.svelte.ts';
 import { t } from './text.ts';
 import { THEMES, type Theme } from './themes.ts';
 
-const VERSION = 3; // raise it when an older app would read a new file wrongly. 2: added rows in Highs & lows, and sleep with only the hours. 3: a day can have only a title or tags, which an older app deletes as empty
+const VERSION = 4; // 4 adds the safety plan; older apps would silently drop it. 3 added note titles/tags; 2 added custom scales and sleep hours.
 const START = '{"app":"moodtracker",';
 
 /** The settings that belong to the person. The PIN and what this device was told or asked stay out. */
@@ -26,6 +26,7 @@ export interface Backup {
 	blocks: Block[];
 	meds: Med[];
 	goals: Goal[];
+	plan?: PlanStep[]; // absent in backups before version 4
 	photos: Map<string, ArrayBuffer>;
 }
 
@@ -38,9 +39,12 @@ const fromBase64 = (text: string) => Uint8Array.from(atob(text), (c) => c.charCo
 
 /** Everything in one JSON file. Each photo has a line of its own, so nobody ever needs the whole file as one text: browsers limit how long that can be. */
 export async function makeBackup({ theme, beans, weekStart, conditions, scales }: SavedSettings) {
+	if (store.saveFailed) throw new Error('Save pending changes before making a backup.');
+	const plan = await db.plan.toArray(); // another window may have saved or cleared fields since our last refresh
+	if (store.saveFailed) throw new Error('Save pending changes before making a backup.');
 	const days = [...entries.values()];
 	const saved = toKey(new Date());
-	const head = { app: 'moodtracker', version: VERSION, saved, settings: { theme, beans, weekStart, conditions, scales }, entries: days, blocks: store.savedBlocks, meds: store.meds, goals: store.goals };
+	const head = { app: 'moodtracker', version: VERSION, saved, settings: { theme, beans, weekStart, conditions, scales }, entries: days, blocks: store.savedBlocks, meds: store.meds, goals: store.goals, plan };
 	if (!valid(head)) throw new Error('Restoring would refuse this backup.'); // better now than when the old phone is gone
 	const parts: BlobPart[] = [`${JSON.stringify(head).slice(0, -1)},"photos":[\n`];
 	let comma = '';
@@ -76,6 +80,7 @@ const photo = shape({ id: text, jpeg: text });
 
 const valid = shape({
 	saved: date,
+	plan: maybe((v) => list(shape({ id: oneOf(PLAN_FIELDS), value: text }), 0, PLAN_FIELDS.length)(v) && new Set((v as PlanStep[]).map(({ id }) => id)).size === (v as PlanStep[]).length),
 	settings: shape({
 		theme: oneOf(['system', 'light', 'dark']),
 		beans: oneOf(Object.keys(THEMES)),
@@ -142,7 +147,7 @@ export async function readBackup(file: Blob): Promise<Backup> {
 					photos.set(saved.id, fromBase64(saved.jpeg));
 				}
 			}
-			complete &&= valid(head);
+			complete &&= Number.isInteger(head.version) && head.version >= 1 && valid(head) && (head.version < 4 || Array.isArray(head.plan));
 		}
 	} catch {
 		throw new Error(t('This backup is damaged or incomplete. Nothing was changed.'));
@@ -181,7 +186,9 @@ function bothMeds(mine: Med[], theirs: Med[]) {
 /** Puts a checked backup on this device, in place of everything or next to it. When merging, the version of a day that was changed last wins. */
 export const restore = (backup: Backup, how: 'replace' | 'merge') => changeEverything(async () => {
 	let { entries: days, blocks, meds, goals } = backup;
+	let steps = backup.plan ?? [];
 	if (how === 'merge') {
+		steps = both(await db.plan.toArray(), steps); // local fields, including ones intentionally cleared, win
 		const newest = new Map((await db.entries.toArray()).map((day) => [day.date, day]));
 		for (const day of days) if (day.updatedAt > (newest.get(day.date)?.updatedAt ?? -1)) newest.set(day.date, day);
 		days = [...newest.values()];
@@ -197,6 +204,6 @@ export const restore = (backup: Backup, how: 'replace' | 'merge') => changeEvery
 	await db.photos.bulkDelete([...here].filter((id) => !used.has(id)));
 	for (const [id, jpeg] of backup.photos) if (used.has(id)) await db.photos.put({ id, jpeg });
 	const inOrder = <Item>(items: Item[]) => items.map((item, order) => ({ ...item, order }));
-	await Promise.all([db.entries.clear(), db.blocks.clear(), db.meds.clear(), db.goals.clear()]);
-	await Promise.all([db.entries.bulkPut(days), db.blocks.bulkPut(inOrder(blocks)), db.meds.bulkPut(inOrder(meds)), db.goals.bulkPut(inOrder(goals))]);
+	await Promise.all([db.entries.clear(), db.blocks.clear(), db.meds.clear(), db.goals.clear(), db.plan.clear()]);
+	await Promise.all([db.entries.bulkPut(days), db.blocks.bulkPut(inOrder(blocks)), db.meds.bulkPut(inOrder(meds)), db.goals.bulkPut(inOrder(goals)), db.plan.bulkPut(steps)]);
 });

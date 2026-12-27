@@ -40,7 +40,7 @@
 
 	<section class="card">
 		<div class="title"><h2>{t('Back up')}</h2></div>
-		<p>{t('Your days, photos, blocks, medications and goals in one file. Keep it somewhere safe: anyone who has it can read it.')}</p>
+		<p>{t('Your days, photos, blocks, medications, goals and safety plan in one file. Keep it somewhere safe: anyone who has it can read it.')}</p>
 		<button class="primary" onclick={() => make('backup')}>{t('Make a backup')}</button>
 		<small>{settings.backedUp ? t('Last backup: {date}', { date: mediumDate(settings.backedUp) }) : t('No backup yet')}</small>
 	</section>
@@ -63,7 +63,7 @@
 		<p>{file.name}<br /><span>{dayCount(entries.size)}, {size(file.size)}</span></p>
 		<FileButtons {file} onsaved={saved} />
 	{:else if failed}
-		<p role="alert">{t("That didn't work. Close other apps, then try again.")}</p>
+		<p role="alert">{t(store.saveFailed ? 'Your backup is not ready because some changes are unsaved. Follow the warning at the top of the app, then try again.' : "That didn't work. Close other apps, then try again.")}</p>
 	{:else}
 		<p role="status">{t('One moment…')}</p>
 	{/if}
