@@ -1,6 +1,9 @@
 /** Indonesian. The key is the English text as it stands in the code. */
 export const ID = {
 	'Calm & support': 'Tenang & bantuan',
+	'Another window restored your safety plan. Copy any unsaved text, then reload this window. The restored plan has not been overwritten.': 'Jendela lain memulihkan rencana daruratmu. Salin teks yang belum tersimpan, lalu muat ulang jendela ini. Rencana yang dipulihkan tidak ditimpa.',
+	'The backup was restored, but this window could not refresh. Close and reopen the app.': 'Backup sudah dipulihkan, tetapi tampilan belum bisa diperbarui. Tutup dan buka kembali aplikasi.',
+	'Your backup is not ready because some changes are unsaved. Follow the warning at the top of the app, then try again.': 'Backup belum siap karena ada perubahan yang belum tersimpan. Ikuti peringatan di bagian atas aplikasi, lalu coba lagi.',
 	'My early warning signs': 'Tanda awal yang perlu kuperhatikan',
 	'Changes in sleep, thoughts or energy I want to notice.': 'Perubahan tidur, pikiran, atau energi yang perlu kuperhatikan.',
 	'What helps me feel grounded': 'Yang membantuku merasa tenang',

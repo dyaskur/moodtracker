@@ -33,15 +33,23 @@
 	async function put(how: 'merge' | 'replace') {
 		const chosen = backup!;
 		busy = true;
+		let committed = false;
 		try {
-			await restore(chosen, how);
+			const refreshed = await restore(chosen, how);
+			committed = true;
 			if (how === 'replace') Object.assign(settings, chosen.settings);
 			settings.welcomed = true;
+			if (!refreshed) {
+				// The data committed, but the old screen is unsafe to edit. Persist settings before restarting it.
+				localStorage.setItem('settings', JSON.stringify(settings));
+				location.reload();
+				return;
+			}
 			message = how === 'merge' ? t('Done. The backup is merged with what was here.') : t('Done. {days} restored.', { days: dayCount(chosen.entries.length) });
 			onrestored?.();
 		} catch (error) {
 			console.error(error);
-			message = t("This backup doesn't fit here. Nothing was changed. Free some space on this device, then try again.");
+			message = committed ? t('The backup was restored, but this window could not refresh. Close and reopen the app.') : t("This backup doesn't fit here. Nothing was changed. Free some space on this device, then try again.");
 		}
 		busy = false;
 		backup = undefined;

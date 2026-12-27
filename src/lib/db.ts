@@ -86,10 +86,12 @@ export const db = new Dexie('moodtracker') as Dexie & {
 	meds: EntityTable<Med, 'id'>;
 	goals: EntityTable<Goal, 'id'>;
 	plan: EntityTable<PlanStep, 'id'>;
+	meta: EntityTable<{ id: string; value: string }, 'id'>; // device-only restore generation, never exported
 	photos: EntityTable<{ id: string; jpeg: ArrayBuffer }, 'id'>; // not a Blob: Safari can't store one in a private window
 };
 
 db.version(1).stores({ entries: 'date', blocks: 'id, order', meds: 'id, order', photos: 'id' });
 db.version(2).stores({ goals: 'id, order' });
 db.version(3).stores({ plan: 'id' });
+db.version(4).stores({ meta: 'id' });
 db.on('populate', (tx) => tx.table('blocks').bulkAdd(seedBlocks));

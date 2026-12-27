@@ -63,7 +63,7 @@
 		<p>{file.name}<br /><span>{dayCount(entries.size)}, {size(file.size)}</span></p>
 		<FileButtons {file} onsaved={saved} />
 	{:else if failed}
-		<p role="alert">{t("That didn't work. Close other apps, then try again.")}</p>
+		<p role="alert">{t(store.saveFailed ? 'Your backup is not ready because some changes are unsaved. Follow the warning at the top of the app, then try again.' : "That didn't work. Close other apps, then try again.")}</p>
 	{:else}
 		<p role="status">{t('One moment…')}</p>
 	{/if}

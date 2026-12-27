@@ -48,7 +48,9 @@
 
 <svelte:document onvisibilitychange={look} />
 
-{#if store.saveFailed}<p class="banner" role="alert">{t("Your last change wasn't saved. Free some space on this device, then try again.")}</p>{/if}
+{#if store.planConflict}
+	<p class="banner" role="alert">{t('Another window restored your safety plan. Copy any unsaved text, then reload this window. The restored plan has not been overwritten.')}</p>
+{:else if store.saveFailed}<p class="banner" role="alert">{t("Your last change wasn't saved. Free some space on this device, then try again.")}</p>{/if}
 
 {#await start() then}
 	{@render children()}

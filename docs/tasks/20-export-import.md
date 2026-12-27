@@ -18,8 +18,11 @@ The person can save everything to a file, bring it back on another phone, and ha
 - Then the person chooses. "Merge" is first. "Replace everything" asks once more. On the welcome screen there is nothing to lose, so it only asks whether this is the right file.
 - When merging, the later `updatedAt` wins for each day. Names, order and settings stay as they are here, and blocks, icons, medications and goals that are missing here are added. A medication that was stopped or started again on the other phone is so here too.
 - Safety-plan fields already on this device win during merge, including deliberate blanks. Replace takes the plan from the backup; older backups have no plan, so replacing with one clears it.
+- Format-4 backups must contain a plan array, even if empty. An incomplete format-4 file cannot silently clear the plan.
 - Everything is written in one transaction, so a restore that fails changes nothing. Photos that no day uses any more are removed in it too.
+- If the transaction committed but refreshing the screen fails, the app applies the backup settings and restarts the screen. It must not describe that as a rollback.
 - While it runs, `Restoring.svelte` covers the app in every window. A tap would save an old copy over a restored day. A window that shows the "wasn't saved" banner is the exception: its last change exists nowhere else, so it keeps that and doesn't read the restored days.
+- Safety-plan retries check a device-only restore generation inside their write transaction. An older retry cannot overwrite a restored field; the window keeps its unsaved text available to copy and asks for a reload.
 - With a PIN, the question what to do with the file waits until the app is unlocked.
 - Two things that merging can't know: a day that was deleted here comes back if the file has it, and a medication typed in on both phones is there twice.
 

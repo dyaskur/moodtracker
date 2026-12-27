@@ -83,7 +83,7 @@
 			<p>{t('Write this when you feel able, with someone you trust if that helps. Every change saves on this device and is included in backups.')}</p>
 			{#each PLAN_FIELDS as id}
 				<label><b>{t(fields[id][0])}</b><span>{t(fields[id][1])}</span>
-					<textarea rows="3" value={plan.get(id) ?? ''} disabled={store.restoring} oninput={(e) => savePlan(id, e.currentTarget.value)}></textarea>
+					<textarea rows="3" value={plan.get(id) ?? ''} disabled={store.restoring} readonly={store.planConflict} oninput={(e) => savePlan(id, e.currentTarget.value)}></textarea>
 				</label>
 			{/each}
 			<p class="hint">{t('Merging a backup keeps the safety-plan fields already on this device. Replacing everything replaces the plan too; older backups have no plan.')}</p>

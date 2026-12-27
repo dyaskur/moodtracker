@@ -8,12 +8,15 @@ An offline `/support` page provides a short breathing guide and a personal safet
 - Five independently saved plan fields: early warning signs, grounding steps, trusted contacts, clinician details and safer surroundings. Each field saves through the existing retry/banner mechanism into Dexie's local `plan` table.
 - Indonesia's Healing119.id, US 988 and an international helpline finder, labeled by country rather than inferred from interface language. Calls require phone service; websites and chat require internet. Nothing contacts someone automatically.
 - English and Indonesian text. Backup format 4 includes the plan. Merge keeps existing local fields, including intentional blanks; replace replaces the plan, and replacing with an older backup clears it.
+- Format-4 files must contain a plan array; only older formats may omit it. Backups read the saved plan from the database and refuse export while this window has unsaved changes.
+- A device-only restore generation prevents a failed plan write in another window from undoing a restore. Conflicting text stays available to copy, with editing paused until that window reloads. Old background reads cannot revert newer plan edits.
 
 ## Checks
 
 - [x] Breathing transitions at the specified times, ends after four cycles and stops on request.
 - [x] A plan written offline survives navigation and reload.
 - [x] Backup round-trip preserves the plan; merge and older-backup replacement follow the rules above.
+- [x] A failed save in another window cannot undo merge or replace. A committed restore with a failed screen refresh still applies settings and restarts the screen.
 - [x] Phone and tablet layouts, dark mode and Indonesian text render without horizontal overflow.
 - [ ] Check phone/SMS link handoff and external websites on a real phone without placing test calls to crisis services; they are not offline services.
 

@@ -8,7 +8,7 @@ import { deleteEntry, entries, load, plan, savePlan, saveBlocks, saveEntry, save
 const settings: SavedSettings = { theme: 'dark', beans: 'sky', weekStart: 1, conditions: ['PTSD'], scales: ['anxious'] };
 const jpeg = (size: number) => Uint8Array.from({ length: size }, (_, i) => (i * 7) % 256).buffer;
 const day = (date: string, updatedAt: number, fields: Partial<Entry>): Entry => ({ date, scales: {}, icons: [], note: '', photos: [], updatedAt, ...fields });
-const everything = async () => JSON.stringify(await Promise.all(db.tables.map((table) => table.toArray().then((rows) => rows.map((row) => (row.jpeg ? { ...row, jpeg: row.jpeg.byteLength } : row))))));
+const everything = async () => JSON.stringify(await Promise.all(db.tables.filter(({ name }) => name !== 'meta').map((table) => table.toArray().then((rows) => rows.map((row) => (row.jpeg ? { ...row, jpeg: row.jpeg.byteLength } : row))))));
 
 beforeEach(async () => {
 	await db.delete();
@@ -137,6 +137,7 @@ test('a file with anything wrong in it is refused', async () => {
 		'sleep with hours next to times': good.replace('{"minutes":450}', '{"minutes":450},{"start":"23:00","end":"07:00"}'),
 		'a newer version': good.replace('"version":4', '"version":5'),
 		'a plan with a non-text value': good.replace('"value":"Walk outside 🪴"', '"value":10'),
+		'a format-4 file without its plan': good.replace(/,"plan":\[[^\n]*?\],"photos"/, ',"photos"'),
 		'another file': '{"app":"other"}'
 	};
 	for (const [what, text] of Object.entries(broken)) {
@@ -148,6 +149,29 @@ test('a file with anything wrong in it is refused', async () => {
 	const withPin = good.replace('"settings":{', '"settings":{"pin":"",');
 	expect(withPin).not.toBe(good);
 	expect((await readBackup(new Blob([withPin]))).settings).toEqual(settings);
+});
+
+test('an older load cannot revert a newer plan edit or export', async () => {
+	const days = await db.entries.toArray();
+	let release!: (value: Entry[]) => void;
+	const delayed = new Promise<Entry[]>((resolve) => { release = resolve; });
+	const read = vi.spyOn(db.entries, 'toArray').mockReturnValueOnce(delayed as ReturnType<typeof db.entries.toArray>);
+	const planRead = vi.spyOn(db.plan, 'toArray');
+	const loading = load();
+	await vi.waitFor(() => expect(planRead).toHaveBeenCalled());
+	await planRead.mock.results[0].value;
+	await savePlan('grounding', 'A newer grounding step');
+	release(days);
+	await loading;
+	read.mockRestore();
+	planRead.mockRestore();
+	expect(plan.get('grounding')).toBe('A newer grounding step');
+	expect((await readBackup(await makeBackup(settings))).plan).toContainEqual({ id: 'grounding', value: 'A newer grounding step' });
+});
+
+test('a backup reads the saved plan even if this window has not refreshed', async () => {
+	await db.plan.put({ id: 'grounding', value: '' }); // a contact or instruction cleared in another window
+	expect((await readBackup(await makeBackup(settings))).plan).toContainEqual({ id: 'grounding', value: '' });
 });
 
 test('merging keeps local safety-plan fields, and replacing with an old backup clears the plan', async () => {
@@ -181,9 +205,24 @@ test('a restore that fails halfway changes nothing', async () => {
 	const backup = await readBackup(await makeBackup(settings));
 	await deleteEntry('2026-12-01');
 	const before = await everything();
+	const generation = await db.meta.get('restore');
 	const put = vi.spyOn(db.goals, 'bulkPut').mockRejectedValueOnce(new Error('full'));
 	await expect(restore(backup, 'replace')).rejects.toThrow('full');
 	put.mockRestore();
 	expect(await everything()).toBe(before);
+	expect(await db.meta.get('restore')).toEqual(generation);
 	expect(entries.has('2026-12-01')).toBe(false);
+});
+
+test('a committed restore is not reported as rolled back when refreshing the screen fails', async () => {
+	const backup = await readBackup(await makeBackup(settings));
+	await savePlan('grounding', 'Before replacement');
+	const read = vi.spyOn(db.plan, 'toArray').mockRejectedValueOnce(new Error('read unavailable'));
+	const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+	expect(await restore(backup, 'replace')).toBe(false); // committed, but the caller must restart the screen
+	read.mockRestore();
+	log.mockRestore();
+	expect((await db.plan.get('grounding'))?.value).toBe('Walk outside 🪴');
+	await load();
+	expect(plan.get('grounding')).toBe('Walk outside 🪴');
 });

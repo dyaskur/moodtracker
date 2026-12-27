@@ -1,6 +1,6 @@
 import { SvelteMap } from 'svelte/reactivity';
 import { toKey } from './dates.ts';
-import { db, type Block, type Entry, type Goal, type Med, type Scale, type PlanField } from './db.ts';
+import { db, newId, type Block, type Entry, type Goal, type Med, type Scale, type PlanField } from './db.ts';
 import { ANY_HINTS, SCALES } from './levels.ts';
 import { seedBlocks } from './seed.ts';
 import { settings } from './settings.svelte.ts';
@@ -33,6 +33,10 @@ let goals = $state.raw<Goal[]>([]);
 const liveGoals = $derived(goals.filter(({ id }) => icons.has(id))); // a deleted icon takes its goal along
 let today = $state(toKey(new Date()));
 let restoring = $state(false);
+let planConflict = $state(false);
+let planEpoch = '';
+let planEdits = 0;
+let loadGeneration = 0;
 const failed = new SvelteMap<string, () => Promise<unknown>>(); // writes that never reached the disk, by what they save
 
 export const store = {
@@ -44,7 +48,8 @@ export const store = {
 	get goals() { return liveGoals; },
 	get today() { return today; },
 	get restoring() { return restoring; }, // here or in another window. Restoring.svelte covers the app, because a tap would save an old copy over the restored day
-	get saveFailed() { return failed.size > 0; }
+	get saveFailed() { return failed.size > 0; },
+	get planConflict() { return planConflict; }
 };
 
 /** Whether every day shows this block. The others wait under 'Log more', so a day starts short. */
@@ -66,27 +71,41 @@ export function withNew(saved: Block[]) {
 
 /** Call once, from the root layout, and wait for it before showing any page. */
 export async function load() {
-	const [e, b, m, g, p] = await Promise.all([
+	const generation = ++loadGeneration;
+	const edits = planEdits;
+	const [e, b, m, g, [p, epoch]] = await Promise.all([
 		db.entries.toArray(),
 		db.blocks.orderBy('order').toArray(),
 		db.meds.orderBy('order').toArray(),
 		db.goals.orderBy('order').toArray(),
-		db.plan.toArray()
+		db.transaction('r', db.plan, db.meta, () => Promise.all([db.plan.toArray(), db.meta.get('restore')]))
 	]);
+	if (generation !== loadGeneration) return;
 	entries.clear();
 	for (const entry of e) entries.set(entry.date, entry);
 	savedBlocks = withNew(b);
 	meds = m;
 	goals = g;
-	plan.clear();
-	for (const { id, value } of p) plan.set(id, value);
+	if (edits === planEdits && ![...failed.keys()].some((id) => id.startsWith('plan-'))) {
+		plan.clear();
+		for (const { id, value } of p) plan.set(id, value);
+		planEpoch = epoch?.value ?? '';
+	}
 }
 
 /** Each field saves separately, so editing contacts cannot overwrite a grounding step in another window. */
 export function savePlan(id: PlanField, value: string) {
-	if (restoring) return Promise.resolve(false);
+	if (restoring || planConflict) return Promise.resolve(false);
+	const epoch = planEpoch;
+	planEdits++;
 	plan.set(id, value);
-	return write(`plan-${id}`, () => db.plan.put({ id, value: plan.get(id) ?? '' }));
+	return write(`plan-${id}`, () => db.transaction('rw', db.plan, db.meta, async () => {
+		if ((await db.meta.get('restore'))?.value !== (epoch || undefined)) {
+			planConflict = true;
+			throw new Error('Another window restored the plan. Keep unsaved text until the window is reloaded.');
+		}
+		await db.plan.put({ id, value: plan.get(id) ?? '' });
+	}));
 }
 
 /** Call when the app comes back to the front, and every minute: a phone left open overnight must move to the new day. */
@@ -122,16 +141,22 @@ async function write(what: string, save: () => Promise<unknown>) {
 	return saved;
 }
 
-/** For a restore, which can touch every table: either all of it is saved or nothing is, and then this throws. */
+/** Throws only if the restore did not commit. Returns false if the committed data needs a screen reload. */
 export async function changeEverything(change: () => Promise<void>) {
 	restoring = true;
 	try {
 		for (const [what, save] of [...failed]) if (!(await attempt(what, save))) throw new Error('An earlier change is not on the disk yet, and reading the disk again would lose it.');
 		await db.transaction('rw', db.tables, () => {
 			otherWindows.postMessage('restoring'); // from in here, so that what they read next waits for this transaction
-			return change();
+			return db.meta.put({ id: 'restore', value: newId() }).then(change);
 		});
-		await load();
+		try {
+			await load();
+			return true;
+		} catch (error) {
+			console.error(error);
+			return false; // the transaction committed; callers must apply settings and reload, not claim a rollback
+		}
 	} finally {
 		restoring = false;
 	}

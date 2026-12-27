@@ -4,7 +4,7 @@ import { MOST } from './goals.ts';
 import { SCALES } from './levels.ts';
 import { MAX_PHOTOS } from './photos.ts';
 import { PRESETS } from './presets.ts';
-import { changeEverything, entries, plan, store, withNew } from './store.svelte.ts';
+import { changeEverything, entries, store, withNew } from './store.svelte.ts';
 import { t } from './text.ts';
 import { THEMES, type Theme } from './themes.ts';
 
@@ -39,9 +39,12 @@ const fromBase64 = (text: string) => Uint8Array.from(atob(text), (c) => c.charCo
 
 /** Everything in one JSON file. Each photo has a line of its own, so nobody ever needs the whole file as one text: browsers limit how long that can be. */
 export async function makeBackup({ theme, beans, weekStart, conditions, scales }: SavedSettings) {
+	if (store.saveFailed) throw new Error('Save pending changes before making a backup.');
+	const plan = await db.plan.toArray(); // another window may have saved or cleared fields since our last refresh
+	if (store.saveFailed) throw new Error('Save pending changes before making a backup.');
 	const days = [...entries.values()];
 	const saved = toKey(new Date());
-	const head = { app: 'moodtracker', version: VERSION, saved, settings: { theme, beans, weekStart, conditions, scales }, entries: days, blocks: store.savedBlocks, meds: store.meds, goals: store.goals, plan: [...plan].map(([id, value]) => ({ id, value })) };
+	const head = { app: 'moodtracker', version: VERSION, saved, settings: { theme, beans, weekStart, conditions, scales }, entries: days, blocks: store.savedBlocks, meds: store.meds, goals: store.goals, plan };
 	if (!valid(head)) throw new Error('Restoring would refuse this backup.'); // better now than when the old phone is gone
 	const parts: BlobPart[] = [`${JSON.stringify(head).slice(0, -1)},"photos":[\n`];
 	let comma = '';
@@ -144,7 +147,7 @@ export async function readBackup(file: Blob): Promise<Backup> {
 					photos.set(saved.id, fromBase64(saved.jpeg));
 				}
 			}
-			complete &&= valid(head);
+			complete &&= Number.isInteger(head.version) && head.version >= 1 && valid(head) && (head.version < 4 || Array.isArray(head.plan));
 		}
 	} catch {
 		throw new Error(t('This backup is damaged or incomplete. Nothing was changed.'));
