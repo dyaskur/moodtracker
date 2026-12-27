@@ -62,8 +62,11 @@ export async function auth(request: Request, env: Env, path: string): Promise<Re
 	const url = new URL(request.url);
 	const state = url.searchParams.get('state');
 	const code = url.searchParams.get('code');
-	const failed = () => new Response(null, { status: 302, headers: { Location: `${env.APP_ORIGIN}/settings?sync=login_failed`, 'Set-Cookie': cookie(env, 'oauth', '', 0) } });
-	if (!state || state.length > 200 || state !== readCookie(request, env, 'oauth')) return failed();
+	const failed = (clearCookie = true) => new Response(null, { status: 302, headers: {
+		Location: `${env.APP_ORIGIN}/settings?sync=login_failed`,
+		...(clearCookie ? { 'Set-Cookie': cookie(env, 'oauth', '', 0) } : {})
+	} });
+	if (!state || state.length > 200 || state !== readCookie(request, env, 'oauth')) return failed(false);
 	// Consume state once, even when exchanging the code fails. A retry starts a fresh login.
 	const attempt = await env.DB.prepare('DELETE FROM oauth_attempts WHERE state_hash = ? AND expires_at > ? RETURNING verifier').bind(await hash(state), now()).first<{ verifier: string }>();
 	if (!attempt || !code || code.length > 4096) return failed();

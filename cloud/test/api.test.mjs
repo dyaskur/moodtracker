@@ -81,11 +81,21 @@ test('Google identity, single-use state, session expiry and logout', async (t) =
 	const first = await a.start();
 	assert.match((await a.call(`/api/auth/callback?code=alice&state=${first.state}`, 'wrong=cookie')).headers.get('Location'), /login_failed/);
 	assert.equal(a.exchanges(), 0);
+	const older = await a.start();
+	const newer = await a.start();
+	for (const state of [older.state, '', 'x'.repeat(201)]) {
+		const rejected = await a.call(`/api/auth/callback?code=alice&state=${state}`, newer.cookie);
+		assert.match(rejected.headers.get('Location'), /login_failed/);
+		assert.equal(rejected.headers.get('Set-Cookie'), null); // an old tab must not clear the newer tab's cookie
+	}
+	const newerResult = await a.call(`/api/auth/callback?code=alice&state=${newer.state}`, newer.cookie);
+	assert.match(newerResult.headers.get('Location'), /connected/);
+	assert.ok(newerResult.headers.getSetCookie().some((value) => value.includes('moodtracker_oauth=;') && value.includes('Max-Age=0')));
 	const callback = `/api/auth/callback?code=alice&state=${first.state}`;
 	const connected = await a.call(callback, first.cookie);
 	assert.match(connected.headers.get('Location'), /connected/);
 	assert.match((await a.call(callback, first.cookie)).headers.get('Location'), /login_failed/);
-	assert.equal(a.exchanges(), 1);
+	assert.equal(a.exchanges(), 2);
 	for (const sub of ['denied', 'mismatch', 'unverified']) {
 		const attempt = await a.start();
 		assert.match((await a.call(`/api/auth/callback?code=${sub}&state=${attempt.state}`, attempt.cookie)).headers.get('Location'), /login_failed/);
@@ -200,7 +210,7 @@ test('change pagination has no gaps and all record kinds use revisions', async (
 	assert.deepEqual((await (await a.call(`/api/changes?cursor=${page2.cursor}`, alice)).json()).changes, []);
 	for (const [kind, id, data] of [
 		['blocks', 'test', { id: 'test', name: 'custom block' }],
-		['goals', 'test', { id: 'test', times: 3, period: 'week' }],
+		['goals', 'hobbies.walk', { id: 'hobbies.walk', times: 3, period: 'week' }],
 		['plan', 'warning', { id: 'warning', value: 'Early warning signs' }],
 		['settings', 'preferences', { language: 'id', theme: 'dark' }]
 	]) {
@@ -225,6 +235,10 @@ test('invalid requests and oversized streams cannot create cloud records', async
 	assert.equal((await a.push(cookie, 'bad', 'preferences', 0, { pin: '1234' }, 'settings')).status, 400);
 	assert.equal((await a.push(cookie, 'bad', 'warning', 0, { id: 'safer', value: 'wrong key' }, 'plan')).status, 400);
 	assert.equal((await a.push(cookie, 'bad', 'med-1', 0, { id: 'med-2' }, 'meds')).status, 400);
+	assert.equal((await a.push(cookie, 'dotted.operation', 'hobbies.walk', 0, { id: 'hobbies.walk' }, 'goals')).status, 400);
+	assert.equal((await a.push(cookie, 'bad', '../walk', 0, { id: '../walk' }, 'goals')).status, 400);
+	assert.equal((await a.push(cookie, 'bad', '2026-12-27', 0, entry('2026-12-27', 'invalid photo ID', ['photo.dot']))).status, 400);
+	assert.equal((await a.call('/api/photos/photo.dot', cookie, { method: 'PUT', headers: { 'Content-Type': 'image/jpeg' }, body: new Uint8Array([0xff, 0xd8, 0xff]) })).status, 404);
 	assert.equal((await a.call('/api/operations', cookie, { method: 'POST', headers: { Origin: 'https://evil.test' }, body: '{}' })).status, 403);
 	assert.equal((await a.call('/api/operations', cookie, { method: 'POST', body: 'x'.repeat(256 * 1024 + 1) })).status, 413);
 	assert.equal((await a.call('/api/photos/huge', cookie, { method: 'PUT', headers: { 'Content-Type': 'image/jpeg' }, body: new Uint8Array(5 * 1024 * 1024 + 1) })).status, 413);

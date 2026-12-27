@@ -65,7 +65,8 @@ async function route(request: Request, env: Env): Promise<Response> {
 			op = parsed;
 		} catch (e) { if (e instanceof RangeError) throw e; return error('invalid_json'); }
 		const { operationId, kind, id, baseRevision, data } = op;
-		if (!validId(operationId) || typeof kind !== 'string' || !kinds.includes(kind) || !validId(id)
+		if (!validId(operationId) || typeof kind !== 'string' || !kinds.includes(kind) || typeof id !== 'string'
+			|| !(kind === 'goals' ? /^[a-zA-Z0-9_.-]{1,100}$/.test(id) : validId(id))
 			|| !Number.isSafeInteger(baseRevision) || (baseRevision as number) < 0 || (baseRevision as number) >= Number.MAX_SAFE_INTEGER
 			|| !(data === null || object(data))) return error('invalid_operation');
 		if (kind === 'settings' && (id !== 'preferences' || (data !== null && Object.keys(data).some((key) => !['language', 'theme', 'beans', 'weekStart', 'conditions', 'scales', 'sleepTimes', 'noteFont'].includes(key))))) return error('invalid_settings');
