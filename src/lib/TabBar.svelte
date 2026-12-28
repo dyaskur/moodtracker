@@ -14,9 +14,8 @@
 	}
 	const today = $derived(`/entry?date=${store.today}`);
 
-	const pick = (mood: Mood) => {
-		saveEntry(store.today, (e) => { e.mood = mood; });
-		goto(today);
+	const pick = async (mood: Mood) => {
+		if (await saveEntry(store.today, (e) => { e.mood = mood; })) goto(today);
 	};
 </script>
 

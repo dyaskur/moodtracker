@@ -105,6 +105,76 @@ test('two local devices sync through Workers, D1 and R2 without losing offline e
 	await b.page.goto(`${origin}/entry?date=2026-12-27`);
 	await expect(note(b.page)).toHaveValue('A quiet morning before connecting');
 
+	await t.test('refreshes block editing and navigation without opening the restore modal', async () => {
+		await a.page.goto(`${origin}/entry?date=2026-12-27`);
+		await note(a.page).waitFor();
+		await idle(a.page);
+		await a.page.evaluate(async () => {
+			const { db } = await import('/src/lib/db.ts');
+			const { changeEverything } = await import('/src/lib/store.svelte.ts');
+			const read = db.entries.toArray.bind(db.entries);
+			const rows = await read();
+			db.entries.toArray = () => {
+				db.entries.toArray = read;
+				return new Promise((done) => { window.finishRefresh = () => done(rows); });
+			};
+			window.refreshDone = changeEverything(async () => {}, false).finally(() => { db.entries.toArray = read; });
+		});
+		try {
+			await expect(note(a.page)).toBeDisabled();
+			await expect(a.page.getByRole('button', { name: 'good', exact: true })).toBeDisabled();
+			await expect(a.page.getByRole('button', { name: 'Delete this day', exact: true })).toBeDisabled();
+			await expect(a.page.getByRole('button', { name: 'Done', exact: true })).toBeDisabled();
+			await expect(a.page.getByRole('dialog', { name: 'Restoring' })).toBeHidden();
+		} finally {
+			await expect.poll(() => a.page.evaluate(() => typeof window.finishRefresh)).toBe('function');
+			await a.page.evaluate(async () => { window.finishRefresh(); await window.refreshDone; });
+		}
+		await expect(note(a.page)).toBeEnabled();
+		await note(a.page).fill('An edit after the refresh');
+		await expect.poll(() => a.page.evaluate(async () => (await (await import('/src/lib/db.ts')).db.entries.get('2026-12-27'))?.note)).toBe('An edit after the refresh');
+		await note(a.page).fill('A quiet morning before connecting');
+		await run(a.page, 'synchronize');
+	});
+
+	await t.test('failed mood saves and deletions keep their screens open for retry', async () => {
+		const local = await device();
+		await local.page.goto(`${origin}/?log`);
+		await local.page.getByRole('button', { name: 'good', exact: true }).waitFor();
+		await local.page.evaluate(() => {
+			const put = IDBObjectStore.prototype.put;
+			window.allowWrites = () => { IDBObjectStore.prototype.put = put; };
+			IDBObjectStore.prototype.put = function (...args) {
+				if (this.name === 'entries') throw new DOMException('Disk is full', 'QuotaExceededError');
+				return put.apply(this, args);
+			};
+		});
+		await local.page.getByRole('button', { name: 'good', exact: true }).click();
+		await expect(local.page.locator('.banner')).toContainText("Your last change wasn't saved");
+		await expect(local.page).toHaveURL(`${origin}/?log`);
+		await local.page.evaluate(() => window.allowWrites());
+		await local.page.getByRole('button', { name: 'good', exact: true }).click();
+		await local.page.waitForURL('**/entry?date=*');
+		const entryUrl = local.page.url();
+		await local.page.getByRole('button', { name: 'Delete this day', exact: true }).click();
+		await local.page.evaluate(() => {
+			const remove = IDBObjectStore.prototype.delete;
+			window.allowDeletion = () => { IDBObjectStore.prototype.delete = remove; };
+			IDBObjectStore.prototype.delete = function (...args) {
+				if (this.name === 'entries') throw new DOMException('Disk unavailable', 'UnknownError');
+				return remove.apply(this, args);
+			};
+		});
+		await local.page.getByRole('button', { name: 'Delete', exact: true }).click();
+		await expect.poll(() => local.page.evaluate(async () => (await import('/src/lib/store.svelte.ts')).store.saveFailed)).toBe(true);
+		await expect(local.page).toHaveURL(entryUrl);
+		await expect(local.page.getByRole('dialog', { name: 'Delete this day?' })).toBeVisible();
+		await local.page.evaluate(() => window.allowDeletion());
+		await local.page.getByRole('button', { name: 'Delete', exact: true }).click();
+		await expect(local.page).not.toHaveURL(entryUrl);
+		await local.context.close();
+	});
+
 	await t.test('a fresh device can sign in from welcome without starting a new journal', async () => {
 		const fresh = await device('alice-a');
 		await fresh.page.goto(`${origin}/settings`);

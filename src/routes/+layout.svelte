@@ -73,7 +73,9 @@
 {/if}
 
 {#await startup then}
-	{@render children()}
+	<fieldset class="editing" disabled={store.restoring || store.reloadRequired} aria-busy={store.restoring}>
+		{@render children()}
+	</fieldset>
 	<InstallSheet />
 	<Lock />
 	<Restoring />
@@ -82,5 +84,6 @@
 {/await}
 
 <style>
+	.editing { display: contents; }
 	.banner { position: sticky; top: 0; z-index: 3; margin: 0; padding: calc(12px + env(safe-area-inset-top)) 16px 12px; background: var(--irritable-3); color: #fff; font-size: 0.9rem; }
 </style>
