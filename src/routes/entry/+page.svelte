@@ -73,8 +73,8 @@
 	const rate = (mood: Mood) => saveEntry(date, (e) => { e.mood = e.mood === mood ? undefined : mood; });
 
 	async function remove() {
+		if (!await deleteEntry(date)) return; // stay here if the deletion was rejected or could not reach the disk
 		deleting = false;
-		await deleteEntry(date); // going back can leave the document, and then the browser cancels a deletion that is still running
 		goBack();
 	}
 </script>

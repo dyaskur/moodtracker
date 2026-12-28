@@ -443,6 +443,11 @@ export const ID = {
 	"This browser didn't share it. Try to save it instead.": 'Browser ini tidak bisa membagikannya. Coba simpan saja.',
 
 	// Welcome and install
+	'Welcome to Moodtracker': 'Selamat datang di Moodtracker',
+	'A little space for your mood and everyday moments.': 'Ruang kecil untuk suasana hati dan cerita harianmu.',
+	'Sign in to bring your synced journal to this device.': 'Masuk untuk mengambil jurnal yang sudah tersinkron ke perangkat ini.',
+	'Continue without an account': 'Lanjut tanpa akun',
+	'No registration needed. Your journal works offline.': 'Tidak perlu daftar. Jurnalmu bisa dipakai tanpa internet.',
 	'What would you like to keep an eye on?': 'Apa yang ingin kamu pantau?',
 	'Pick any that fit. We\'ll show matching symptoms on each day, and you can change this later in Settings.': 'Pilih yang sesuai, boleh lebih dari satu. Gejala yang cocok akan muncul di catatan tiap hari, dan pilihannya bisa diubah nanti di Setelan.',
 	'Already have a journal somewhere else?': 'Sudah punya jurnal di tempat lain?',

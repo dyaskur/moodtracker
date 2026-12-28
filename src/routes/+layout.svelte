@@ -9,7 +9,7 @@
 	import { checkLock } from '#lib/lock.svelte.ts';
 	import Restoring from '#lib/Restoring.svelte';
 	import { initializePreferences, settings } from '#lib/settings.svelte.ts';
-	import { startSync } from '#lib/sync.ts';
+	import { cloudAvailable, startSync } from '#lib/sync.ts';
 	import { changeEverything, entries, load, refreshToday, store } from '#lib/store.svelte.ts';
 	import { t } from '#lib/text.ts';
 	import type { LayoutProps } from './$types';
@@ -27,6 +27,8 @@
 		await initializePreferences();
 		await load();
 		if (entries.size || store.meds.length) settings.welcomed = true;
+		// A fresh device returns from Google here before it has connected its journal.
+		if (cloudAvailable && page.url.pathname === '/settings' && ['connected', 'login_failed'].includes(page.url.searchParams.get('sync') ?? '')) return;
 		const welcome = page.url.pathname === '/welcome';
 		if (settings.welcomed === welcome) await goto(welcome ? '/' : '/welcome', { replace: true });
 	}
@@ -71,7 +73,9 @@
 {/if}
 
 {#await startup then}
-	{@render children()}
+	<fieldset class="editing" disabled={store.restoring || store.reloadRequired} aria-busy={store.restoring}>
+		{@render children()}
+	</fieldset>
 	<InstallSheet />
 	<Lock />
 	<Restoring />
@@ -80,5 +84,6 @@
 {/await}
 
 <style>
+	.editing { display: contents; }
 	.banner { position: sticky; top: 0; z-index: 3; margin: 0; padding: calc(12px + env(safe-area-inset-top)) 16px 12px; background: var(--irritable-3); color: #fff; font-size: 0.9rem; }
 </style>
