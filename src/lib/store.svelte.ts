@@ -34,6 +34,7 @@ let goals = $state.raw<Goal[]>([]);
 const liveGoals = $derived(goals.filter(({ id }) => icons.has(id))); // a deleted icon takes its goal along
 let today = $state(toKey(new Date()));
 let restoring = $state(0);
+let restoringBackup = $state(0);
 let reloadRequired = $state(false);
 let planConflict = $state(false);
 let planEpoch = '';
@@ -51,7 +52,8 @@ export const store = {
 	get meds() { return meds; },
 	get goals() { return liveGoals; },
 	get today() { return today; },
-	get restoring() { return restoring > 0; }, // here or in another window. Restoring.svelte covers the app, because a tap would save an old copy over the restored day
+	get restoring() { return restoring > 0; }, // keep stale writes blocked during both sync and backup restoration
+	get restoringBackup() { return restoringBackup > 0; }, // only a backup needs the full-screen restore dialog
 	get reloadRequired() { return reloadRequired; },
 	get saveFailed() { return failed.size > 0; },
 	get planConflict() { return planConflict; }
@@ -134,9 +136,13 @@ export const refreshToday = () => { today = toKey(new Date()); };
 const otherWindows = new BroadcastChannel('moodtracker');
 otherWindows.onmessage = async ({ data }) => {
 	if (failed.size) return;
-	if (data !== 'restoring') return load();
+	if (data !== 'restoring' && data !== 'refreshing') return load();
 	restoring++;
-	await load().finally(() => { restoring--; }); // the database lets it read only after the restore, also when that fails or its window is closed
+	if (data === 'restoring') restoringBackup++;
+	await load().finally(() => {
+		restoring--;
+		if (data === 'restoring') restoringBackup--;
+	}); // the database lets it read only after the restore, also when that fails or its window is closed
 };
 
 async function attempt(what: string, save: () => Promise<unknown>) {
@@ -162,10 +168,11 @@ async function write(what: string, save: () => Promise<unknown>) {
 /** Throws only if the restore did not commit. Returns false if the committed data needs a screen reload. */
 export async function changeEverything(change: () => Promise<void>, resetPlan = true) {
 	restoring++;
+	if (resetPlan) restoringBackup++;
 	try {
 		for (const [what, save] of [...failed]) if (!(await attempt(what, save))) throw new Error('An earlier change is not on the disk yet, and reading the disk again would lose it.');
 		await db.transaction('rw', db.tables, () => {
-			otherWindows.postMessage('restoring'); // from in here, so that what they read next waits for this transaction
+			otherWindows.postMessage(resetPlan ? 'restoring' : 'refreshing'); // from in here, so that what they read next waits for this transaction
 			return (resetPlan ? db.meta.bulkPut([
 				{ id: 'restore', value: newId() },
 				{ id: 'photos-reset', value: String(performance.timeOrigin + performance.now()) }
@@ -180,6 +187,7 @@ export async function changeEverything(change: () => Promise<void>, resetPlan = 
 		}
 	} finally {
 		restoring--;
+		if (resetPlan) restoringBackup--;
 	}
 }
 

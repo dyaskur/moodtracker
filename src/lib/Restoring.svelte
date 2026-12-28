@@ -4,9 +4,9 @@
 	/** Covers the app in every window while a backup is restored. A modal dialog, because a sheet can be open below it. */
 	let dialog: HTMLDialogElement;
 
-	const show = () => { if (store.restoring && !dialog.open) dialog.showModal(); };
+	const show = () => { if (store.restoringBackup && !dialog.open) dialog.showModal(); };
 	$effect(() => {
-		if (store.restoring) show();
+		if (store.restoringBackup) show();
 		else dialog.close();
 	});
 </script>

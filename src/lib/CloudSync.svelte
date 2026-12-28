@@ -78,7 +78,7 @@
 	<p>{confirmedAccount?.email}</p>
 	<p>{t('Existing days, photos, custom blocks, medications, goals, safety plan and preferences will sync with this account. Your PIN stays on this device.')}</p>
 	<p>{t('Use this same account on your other devices. This journal cannot be switched to a different account.')}</p>
-	<button class="primary" disabled={working} onclick={() => act(async () => { await connectCloud(confirmedAccount!.id); confirming = false; })}>{t('Confirm and sync')}</button>
+	<button class="primary" disabled={working} onclick={() => act(async () => { await connectCloud(confirmedAccount!.id); settings.welcomed = true; confirming = false; })}>{t('Confirm and sync')}</button>
 	<button class="quiet" onclick={() => (confirming = false)}>{t('Cancel')}</button>
 	{#if error}<p role="alert">{message(error)}</p>{/if}
 </Sheet>

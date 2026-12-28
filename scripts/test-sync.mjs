@@ -81,12 +81,20 @@ test('two local devices sync through Workers, D1 and R2 without losing offline e
 	const note = (page) => page.getByRole('textbox', { name: "Today's note" });
 	const connect = async (page) => {
 		await page.goto(`${origin}/settings`);
+		await page.locator('dialog[aria-label="Restoring"]').waitFor({ state: 'attached' });
+		await page.evaluate(() => {
+			window.restoreFlashes = 0;
+			new MutationObserver((changes) => {
+				for (const change of changes) if (change.oldValue === null) window.restoreFlashes++;
+			}).observe(document.querySelector('dialog[aria-label="Restoring"]'), { attributes: true, attributeFilter: ['open'], attributeOldValue: true });
+		});
 		await page.getByRole('button', { name: 'Connect this journal', exact: true }).click();
 		await expect(page.getByRole('dialog')).toContainText('alice@example.test');
 		await shot(page, 'sync-confirm', page.getByRole('dialog', { name: 'Connect this journal' }));
 		await page.getByRole('button', { name: 'Confirm and sync' }).click();
 		await expect(page.getByRole('dialog', { name: 'Connect this journal' })).toBeHidden({ timeout: 20_000 });
 		await idle(page);
+		assert.equal(await page.evaluate(() => window.restoreFlashes), 0, 'connecting must not flash the backup-restore modal');
 	};
 	await a.page.goto(`${origin}/entry?date=2026-12-27`);
 	await note(a.page).fill('A quiet morning before connecting');
@@ -96,6 +104,39 @@ test('two local devices sync through Workers, D1 and R2 without losing offline e
 	await connect(b.page);
 	await b.page.goto(`${origin}/entry?date=2026-12-27`);
 	await expect(note(b.page)).toHaveValue('A quiet morning before connecting');
+
+	await t.test('a fresh device can sign in from welcome without starting a new journal', async () => {
+		const fresh = await device('alice-a');
+		await fresh.page.goto(`${origin}/settings`);
+		await fresh.page.getByRole('button', { name: 'Connect this journal', exact: true }).waitFor();
+		await fresh.page.evaluate(async () => { (await import('/src/lib/settings.svelte.ts')).settings.welcomed = false; });
+		await fresh.page.goto(`${origin}/welcome`);
+		await expect(fresh.page.getByRole('button', { name: 'Continue without an account' })).toBeVisible();
+		await expect(fresh.page.getByRole('heading', { name: 'What would you like to keep an eye on?' })).toBeHidden();
+		await shot(fresh.page, 'welcome-english', fresh.page.locator('main'));
+		await fresh.page.locator('label[lang="id"]').click();
+		await expect(fresh.page.getByRole('button', { name: 'Lanjut tanpa akun' })).toBeVisible();
+		await shot(fresh.page, 'welcome-indonesia', fresh.page.locator('main'));
+		await fresh.page.locator('label[lang="en"]').click();
+		await fresh.page.setViewportSize({ width: 320, height: 740 });
+		await fresh.page.emulateMedia({ colorScheme: 'dark' });
+		await shot(fresh.page, 'welcome-dark-small', fresh.page.locator('main'));
+		await fresh.page.getByRole('button', { name: 'Continue without an account' }).click();
+		await expect(fresh.page.getByRole('heading', { name: 'What would you like to keep an eye on?' })).toBeVisible();
+		await shot(fresh.page, 'welcome-conditions', fresh.page.locator('main'));
+		await fresh.page.getByRole('button', { name: 'Back', exact: true }).click();
+		// Google itself is tested separately; simulate its return to this fresh device's real session.
+		await fresh.context.route('**/api/auth/google', (route) => route.fulfill({ contentType: 'text/html', body: '<script>location.replace("/settings?sync=connected")</script>' }));
+		await fresh.page.getByRole('link', { name: 'Continue with Google' }).click();
+		await expect(fresh.page).toHaveURL(`${origin}/settings?sync=connected`);
+		await fresh.page.getByRole('button', { name: 'Connect this journal', exact: true }).click();
+		await fresh.page.getByRole('button', { name: 'Confirm and sync' }).click();
+		await expect(fresh.page.getByRole('dialog', { name: 'Connect this journal' })).toBeHidden();
+		await idle(fresh.page);
+		await fresh.page.goto(`${origin}/entry?date=2026-12-27`);
+		await expect(note(fresh.page)).toHaveValue('A quiet morning before connecting');
+		await fresh.context.close();
+	});
 
 	await t.test('first connection refuses a session different from the confirmed account', async () => {
 		const first = await device('alice-a');

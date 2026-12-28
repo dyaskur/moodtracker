@@ -4,6 +4,7 @@ test.beforeEach(async ({ page, context }) => {
 	await page.goto('/');
 	await page.waitForFunction(() => navigator.serviceWorker.controller); // every file is stored, and this first visit uses them
 	await context.setOffline(true);
+	await page.getByRole('button', { name: 'Continue without an account' }).click();
 	await page.getByRole('button', { name: 'Start' }).click(); // a new person sees the welcome screen first
 	await page.waitForURL('/?log');
 });
