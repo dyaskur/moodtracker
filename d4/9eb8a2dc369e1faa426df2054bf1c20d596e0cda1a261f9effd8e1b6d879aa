@@ -1,0 +1,171 @@
+README.md
+  s_5260c845703b55::t_83e64e0af4abc5 85-88
+android/.gitignore
+  s_5260c845703b55::t_f24de69d3db282 1-101
+android/app/.gitignore
+  s_5260c845703b55::t_947099469dde55 1-2
+android/app/build.gradle
+  s_bfaa015b39861a::t_402f805d18564f 1-54
+android/app/capacitor.build.gradle
+  s_bfaa015b39861a::t_95755b00488721 1-20
+android/app/proguard-rules.pro
+  s_5260c845703b55::t_d4372fcef37ba3 1-21
+android/app/src/androidTest/java/com/getcapacitor/myapp/ExampleInstrumentedTest.java
+  s_5260c845703b55::t_3a1bf059cb3fec 1-26
+android/app/src/main/AndroidManifest.xml
+  s_bfaa015b39861a::t_ebc58fd5936a17 1-56
+android/app/src/main/java/lc/gj/moodtracker/HomeWidgetPlugin.java
+  s_bfaa015b39861a::t_a477bf10a10c0d 1-37
+android/app/src/main/java/lc/gj/moodtracker/MainActivity.java
+  s_bfaa015b39861a::t_9d729662388fd4 1-12
+android/app/src/main/java/lc/gj/moodtracker/MoodWidget.java
+  s_5260c845703b55::t_4e8f15d071e3a5 1-26
+android/app/src/main/res/drawable-v24/ic_launcher_foreground.xml
+  s_5260c845703b55::t_20492d44977561 1-34
+android/app/src/main/res/drawable/ic_launcher_background.xml
+  s_5260c845703b55::t_2273dec3e92828 1-170
+android/app/src/main/res/drawable/widget_card.xml
+  s_5260c845703b55::t_61825ea44a2e46 1-4
+android/app/src/main/res/layout/activity_main.xml
+  s_5260c845703b55::t_85f87071d0208f 1-12
+android/app/src/main/res/layout/mood_widget.xml
+  s_5260c845703b55::t_f613d728da7bf8 1-26
+android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
+  s_5260c845703b55::t_a0d988de336f16 1-5
+android/app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml
+  s_5260c845703b55::t_775daca002e929 1-5
+android/app/src/main/res/values-in/widget.xml
+  s_5260c845703b55::t_ff61090b2a519b 1-8
+android/app/src/main/res/values/ic_launcher_background.xml
+  s_5260c845703b55::t_bafd1e24fcc106 1-4
+android/app/src/main/res/values/strings.xml
+  s_5260c845703b55::t_d22271aefa9e1d 1-7
+android/app/src/main/res/values/styles.xml
+  s_5260c845703b55::t_3d0adcedb016e5 1-22
+android/app/src/main/res/values/widget.xml
+  s_5260c845703b55::t_2ecd057e89a52f 1-8
+android/app/src/main/res/xml/file_paths.xml
+  s_5260c845703b55::t_ea63d98e29755d 1-5
+android/app/src/main/res/xml/mood_widget.xml
+  s_bfaa015b39861a::t_eca78fa58b9cb6 1-8
+android/app/src/test/java/com/getcapacitor/myapp/ExampleUnitTest.java
+  s_5260c845703b55::t_5c9d8450e0ec78 1-18
+android/build.gradle
+  s_5260c845703b55::t_fb42678cabe266 1-29
+android/capacitor.settings.gradle
+  s_bfaa015b39861a::t_79156af8b10015 1-9
+android/gradle.properties
+  s_5260c845703b55::t_7bc22fccd379dd 1-22
+android/gradle/wrapper/gradle-wrapper.properties
+  s_5260c845703b55::t_1dab9325350520 1-7
+android/gradlew
+  s_5260c845703b55::t_04a7a9686e70b0 1-251
+android/gradlew.bat
+  s_5260c845703b55::t_9f7f63e7c753a0 1-94
+android/settings.gradle
+  s_5260c845703b55::t_61b660d0c7b95d 1-5
+android/variables.gradle
+  s_5260c845703b55::t_a3dde26b83b4dc 1-16
+capacitor.config.json
+  s_5260c845703b55::t_b718cd7da1ce6c 1-5
+docs/home-widgets.md
+  s_bfaa015b39861a::t_64a14b5b4e0167 1-23
+ios/.gitignore
+  s_5260c845703b55::t_0fc1e5fc3d8352 1-13
+ios/App/App.xcodeproj/project.pbxproj
+  s_5260c845703b55::t_9bc7e7f1e4cf7b 1-547
+ios/App/App.xcodeproj/project.xcworkspace/xcshareddata/IDEWorkspaceChecks.plist
+  s_5260c845703b55::t_0e8401725dc78a 1-8
+ios/App/App/AppDelegate.swift
+  s_5260c845703b55::t_b4e81d2363304f 1-44
+ios/App/App/Assets.xcassets/AppIcon.appiconset/Contents.json
+  s_5260c845703b55::t_ecfca88eaa99cd 1-14
+ios/App/App/Assets.xcassets/Contents.json
+  s_5260c845703b55::t_b305556ce94446 1-6
+ios/App/App/Assets.xcassets/Splash.imageset/Contents.json
+  s_5260c845703b55::t_32c6aefaf2760f 1-23
+ios/App/App/Base.lproj/LaunchScreen.storyboard
+  s_5260c845703b55::t_4666121e1c0ec2 1-32
+ios/App/App/Base.lproj/Main.storyboard
+  s_5260c845703b55::t_25d3f7f95588b7 1-19
+ios/App/App/Info.plist
+  s_bfaa015b39861a::t_7ee1784f714eb6 1-75
+ios/App/App/SceneDelegate.swift
+  s_5260c845703b55::t_c2c17cd4004e36 1-24
+ios/App/CapApp-SPM/.gitignore
+  s_5260c845703b55::t_081cc9ae7fe4f3 1-9
+ios/App/CapApp-SPM/Package.swift
+  s_bfaa015b39861a::t_b3eab482f17868 1-29
+ios/App/CapApp-SPM/README.md
+  s_5260c845703b55::t_f70ff391738813 1-5
+ios/App/CapApp-SPM/Sources/CapApp-SPM/CapApp-SPM.swift
+  s_5260c845703b55::t_dcb09e7808d825 1
+ios/App/MoodWidget/Info.plist
+  s_5260c845703b55::t_12cc64eb296ee1 1-11
+ios/App/MoodWidget/MoodWidget.swift
+  s_5260c845703b55::t_e8e805c7a0db67 1-64
+ios/debug.xcconfig
+  s_5260c845703b55::t_2b69c4d95a57d4 1
+package-lock.json
+  s_bfaa015b39861a::t_39aaa1c4a7983d 11-15,20,34-106,124-268,743-766,805-813,826-849,869-886,896-975,1002-1028,1043-1082,1108-1134,1195-1203,1222-1235,1251-1311,1321-1359,1637-1652,1673-1678,1716-1740,1755-1804,1854-1867,1897-1932,1947-1965,2014-2101,2117-2139,2150-2158,2166-2209,2278-2295,2343-2356,2371-2400,2583-2597,2611-2680
+package.json
+  s_bfaa015b39861a::t_c8c175aa00b814 20-21,24,38-42
+src/lib/AppLogin.svelte
+  s_bfaa015b39861a::t_643b06ed4bc8f0 1-23
+src/lib/CloudSync.svelte
+  s_bfaa015b39861a::t_f9f3524bcad599 4,45
+src/lib/GoogleButton.svelte
+  s_bfaa015b39861a::t_c313e9bc9fdbd1 1-23
+src/lib/WidgetCheckin.svelte
+  s_5260c845703b55::t_e55eb301a5b96d 1-61
+src/lib/WidgetSetup.svelte
+  s_bfaa015b39861a::t_7f18d51cc0f74e 1-39
+src/lib/app-login.test.ts
+  s_bfaa015b39861a::t_4748be263c9f83 1-46
+src/lib/app-login.ts
+  s_bfaa015b39861a::t_7775cbb903a194 1-32
+src/lib/cloud-api.ts
+  s_bfaa015b39861a::t_3b8f06909b8f97 1-16
+src/lib/install.svelte.ts
+  s_5260c845703b55::t_6d392752579ab2 1,10
+src/lib/sync.ts
+  s_bfaa015b39861a::t_17df6a39d6f5db 2,15,23,202
+src/lib/text.id.ts
+  s_bfaa015b39861a::t_77e4d3788055e2 59-67
+src/lib/widget.test.ts
+  s_5260c845703b55::t_3a9dab9107200f 1-12
+src/lib/widget.ts
+  s_5260c845703b55::t_50e3307345562b 1-7
+src/routes/(tabs)/settings/+page.svelte
+  s_bfaa015b39861a::t_09fdddf32ad6f0 2,17,90-91
+src/routes/+layout.svelte
+  s_bfaa015b39861a::t_69c437fe38284f 8-10,82
+src/routes/welcome/+page.svelte
+  s_bfaa015b39861a::t_fca4032f6a2b2c 5,38,63
+vite.config.ts
+  s_5260c845703b55::t_86e65df74f9b67 14
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "d49eb8a2dc369e1faa426df2054bf1c20d596e0cda1a261f9effd8e1b6d879aa",
+  "prompts": {},
+  "sessions": {
+    "s_5260c845703b55": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c40e-531e-7690-98ae-2b0e9243c826",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "unknown"
+    },
+    "s_bfaa015b39861a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4ab34325-7b54-485f-84e3-8ac176f4affb",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "unknown"
+    }
+  }
+}
