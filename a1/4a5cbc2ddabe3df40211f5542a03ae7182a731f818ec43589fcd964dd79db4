@@ -1,0 +1,57 @@
+README.md
+  s_8ddc3d38bebde4::t_a76116af447871 28
+src/lib/DayCard.svelte
+  s_8ddc3d38bebde4::t_5e019eb1945b91 26
+src/lib/GoalReminders.svelte
+  s_8ddc3d38bebde4::t_990905dacd0369 1-60
+src/lib/backup.test.ts
+  s_8ddc3d38bebde4::t_a3eec1dc784dba 163,173,213
+src/lib/backup.ts
+  s_8ddc3d38bebde4::t_ff94e41b947b18 13,99,113,117,176
+src/lib/blocks/DailyGoals.svelte
+  s_8ddc3d38bebde4::t_98b4f53bc2aa1d 1-117
+src/lib/cloud-contract.ts
+  s_8ddc3d38bebde4::t_13c2f1865bc585 30,34,36
+src/lib/daily-goals.test.ts
+  s_8ddc3d38bebde4::t_7b7d01a7cde931 1-60
+src/lib/daily-goals.ts
+  s_8ddc3d38bebde4::t_e9c6065e22d845 1-36
+src/lib/db.ts
+  s_8ddc3d38bebde4::t_15465e70110e09 20,51,57,72-80
+src/lib/seed.ts
+  s_8ddc3d38bebde4::t_aeba85343fc5cf 32
+src/lib/store.svelte.ts
+  s_8ddc3d38bebde4::t_4e0b2313fa6b5c 66,198
+src/lib/text.id.ts
+  s_5260c845703b55::t_59ad24117605cb 264-277
+src/routes/+layout.svelte
+  s_8ddc3d38bebde4::t_44cc237a9d86c5 7,80
+src/routes/entry/+page.svelte
+  s_8ddc3d38bebde4::t_2aa80a9b047db7 9,93
+tests/offline.e2e.ts
+  s_8ddc3d38bebde4::t_de5db50848d2be 304-324
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "a14a5cbc2ddabe3df40211f5542a03ae7182a731f818ec43589fcd964dd79db4",
+  "prompts": {},
+  "sessions": {
+    "s_5260c845703b55": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c40e-531e-7690-98ae-2b0e9243c826",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Muhammad Dyas Yaskur <dyas@yaskur.com>"
+    },
+    "s_8ddc3d38bebde4": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c405-2ddf-7a21-b9d8-9668f6bca9ca",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Muhammad Dyas Yaskur <dyas@yaskur.com>"
+    }
+  }
+}
