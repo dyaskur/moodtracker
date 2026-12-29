@@ -301,3 +301,24 @@ test('the PIN is asked for after a restart, and Escape does not get around it', 
 	await page.keyboard.type('2580');
 	await expect(lock).toBeHidden();
 });
+
+test('daily goals persist offline, can be unchecked and removed', async ({ page }) => {
+	await page.goto('/entry');
+	const card = page.getByRole('group', { name: 'Daily Goals' });
+	await card.getByText('+ Add goal').click();
+	const editor = page.getByRole('dialog');
+	await editor.getByLabel('Name').fill('Walk outside');
+	await editor.getByText('Today only').click();
+	await editor.getByText('Save').click();
+	const check = card.getByRole('button', { name: 'Walk outside', exact: true });
+	await check.click();
+	await expect(card).toContainText('1 of 1 completed');
+	await page.reload();
+	await expect(check).toHaveAttribute('aria-pressed', 'true');
+	await check.click();
+	await expect(card).toContainText('0 of 1 completed');
+	await card.getByText('Walk outside').click();
+	await editor.getByRole('button', { name: 'Remove' }).click();
+	await editor.getByRole('button', { name: 'Remove' }).click();
+	await expect(check).toHaveCount(0);
+});

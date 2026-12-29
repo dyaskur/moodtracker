@@ -25,6 +25,7 @@ A mood tracker and journal for people who live with bipolar disorder, depression
 - Record how long you slept, or when, and your medications, exercise and steps
 - Start with a short page: what you use less waits under "Log more"
 - Set goals, such as a walk three times a week
+- Add a one-time or repeating task in Daily Goals. Tap its circle to check it off. Optional reminders appear while the app is open.
 - Write the note in a sans or serif font, use simple Markdown such as `**bold**` and `- lists`, and preview the result
 
 **Look back**

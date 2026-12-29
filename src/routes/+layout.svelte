@@ -4,6 +4,7 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import '../app.css';
+	import GoalReminders from '#lib/GoalReminders.svelte';
 	import InstallSheet from '#lib/InstallSheet.svelte';
 	import Lock from '#lib/Lock.svelte';
 	import { checkLock } from '#lib/lock.svelte.ts';
@@ -76,6 +77,7 @@
 	<fieldset class="editing" disabled={store.restoring || store.reloadRequired} aria-busy={store.restoring}>
 		{@render children()}
 	</fieldset>
+	<GoalReminders />
 	<InstallSheet />
 	<Lock />
 	<Restoring />

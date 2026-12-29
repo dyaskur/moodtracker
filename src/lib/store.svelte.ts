@@ -63,6 +63,7 @@ export const store = {
 export function isMain({ always, kind, id }: Block) {
 	if (always !== undefined) return always;
 	if (kind === 'goals') return liveGoals.length > 0;
+	if (kind === 'dailyGoals') return true;
 	if (kind === 'meds') return meds.length > 0;
 	if (id === 'symptoms') return settings.conditions.length > 0;
 	return ['scales', 'sleep', 'emotions', 'note'].includes(id);
@@ -194,7 +195,7 @@ export async function changeEverything(change: () => Promise<void>, resetPlan = 
 export const blank = (date: string): Entry => ({ date, scales: {}, icons: [], note: '', photos: [], updatedAt: 0 });
 
 const isBlank = (e: Entry) =>
-	!e.mood && !e.sleep && !e.meds && !e.exercise && e.steps === undefined && !e.title?.trim() && !e.note.trim() && !e.tags && !e.icons.length && !e.photos.length && !Object.keys(e.scales).length;
+	!e.dailyGoals?.length && !e.mood && !e.sleep && !e.meds && !e.exercise && e.steps === undefined && !e.title?.trim() && !e.note.trim() && !e.tags && !e.icons.length && !e.photos.length && !Object.keys(e.scales).length;
 
 /** The only way to change a day. Memory changes at once, so the screen is instant and fast taps add up; the database write follows.
  * A photo that comes or goes with the change is written or deleted in the same transaction. */

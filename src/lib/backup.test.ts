@@ -160,7 +160,7 @@ test('a file with anything wrong in it is refused', async () => {
 		'sleep of a whole day, which has no bedtime': good.replace('{"minutes":450}', '{"minutes":1440}'),
 		'sleep that is hours and times at once': good.replace('{"minutes":450}', '{"minutes":450,"start":null}'),
 		'sleep with hours next to times': good.replace('{"minutes":450}', '{"minutes":450},{"start":"23:00","end":"07:00"}'),
-		'a newer version': good.replace('"version":4', '"version":5'),
+		'a newer version': good.replace('"version":5', '"version":6'),
 		'a plan with a non-text value': good.replace('"value":"Walk outside 🪴"', '"value":10'),
 		'a format-4 file without its plan': good.replace(/,"plan":\[[^\n]*?\],"photos"/, ',"photos"'),
 		'another file': '{"app":"other"}'
@@ -170,7 +170,7 @@ test('a file with anything wrong in it is refused', async () => {
 		await expect(readBackup(new Blob([text])), what).rejects.toThrow(what === 'another file' ? "isn't a Moodtracker" : what === 'a newer version' ? 'newer version' : 'damaged');
 	}
 	expect((await readBackup(new Blob([good]))).entries.length).toBe(2);
-	for (const old of [1, 2, 3]) expect((await readBackup(new Blob([good.replace('"version":4', `"version":${old}`)]))).entries.length).toBe(2); // files from before stay good
+	for (const old of [1, 2, 3, 4]) expect((await readBackup(new Blob([good.replace('"version":5', `"version":${old}`)]))).entries.length).toBe(2); // files from before stay good
 	const withPin = good.replace('"settings":{', '"settings":{"pin":"",');
 	expect(withPin).not.toBe(good);
 	expect((await readBackup(new Blob([withPin]))).settings).toEqual(settings);
@@ -210,7 +210,7 @@ test('merging keeps local safety-plan fields, and replacing with an old backup c
 	expect(plan.get('grounding')).toBe('Walk outside 🪴');
 	// Use the original streaming format, without the plan field, just as old files were written.
 	const text = await (await makeBackup(settings)).text();
-	const legacy = text.replace(/,"plan":\[[^\n]*?\],"photos"/, ',"photos"').replace('"version":4', '"version":3');
+	const legacy = text.replace(/,"plan":\[[^\n]*?\],"photos"/, ',"photos"').replace('"version":5', '"version":3');
 	await restore(await readBackup(new Blob([legacy])), 'replace');
 	expect(plan.size).toBe(0);
 	expect(await db.plan.count()).toBe(0);

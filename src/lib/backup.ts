@@ -10,7 +10,7 @@ import { THEMES, type Theme } from './themes.ts';
 import { keyOf, trackedRestore } from './sync-db.ts';
 export { validCloudData } from './cloud-contract.ts';
 
-const VERSION = 4; // 4 adds the safety plan; older apps would silently drop it. 3 added note titles/tags; 2 added custom scales and sleep hours.
+const VERSION = 5; // 5 adds Daily Goals. 4 adds the safety plan; older apps would silently drop it. 3 added note titles/tags; 2 added custom scales and sleep hours.
 const START = '{"app":"moodtracker",';
 
 /** The settings that belong to the person. The PIN and what this device was told or asked stay out. */
@@ -96,6 +96,7 @@ const checks = {
 		scales: record(text, whole(0, 3)),
 		mixed: maybe(oneOf([true])),
 		sleep: maybe((v) => list(period)(v) || list(hours, 1, 1)(v)), // the day page shows either the times or the hours
+		dailyGoals: maybe(list(text)),
 		meds: maybe(record(text, shape({ dose: text, taken: whole(0, 1000), of: whole(0, 1000) }))),
 		exercise: maybe(list(shape({ name: text, minutes: whole(1, 1440) }), 1)),
 		steps: maybe(whole(0, 999_999)),
@@ -109,10 +110,11 @@ const checks = {
 	blocks: list(shape({
 		id: text,
 		name: text,
-		kind: oneOf(['goals', 'scales', 'sleep', 'exercise', 'steps', 'meds', 'icons', 'note', 'photos']),
+		kind: oneOf(['dailyGoals', 'goals', 'scales', 'sleep', 'exercise', 'steps', 'meds', 'icons', 'note', 'photos']),
 		hidden: yesNo,
 		always: yesNo,
 		collapsed: yesNo,
+		tasks: maybe(list(shape({ id: text, name: text, emoji: text, from: date, until: maybe(date), reminder: maybe(time) }))),
 		rows: maybe(list(shape({ id: text, name: text, colour: maybe(oneOf(COLOURS)), hidden: yesNo }))),
 		icons: list(shape({ id: text, label: text, image, hidden: yesNo }))
 	}), 1),
@@ -171,6 +173,7 @@ function bothBlocks(mine: Block[], theirs: Block[]) {
 	return both(mine, fresh).map((block) => {
 		const other = mine.includes(block) && fresh.find(({ id }) => id === block.id);
 		if (!other) return block;
+		if (other.tasks) block = { ...block, tasks: both(block.tasks ?? [], other.tasks) };
 		return { ...block, icons: [...block.icons, ...other.icons], ...(other.rows?.length && { rows: both(block.rows ?? [], other.rows) }) };
 	});
 }

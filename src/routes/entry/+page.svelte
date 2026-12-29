@@ -6,6 +6,7 @@
 	import { page } from '$app/state';
 	import { goBack } from '#lib/back.ts';
 	import Bean from '#lib/Bean.svelte';
+	import DailyGoals from '#lib/blocks/DailyGoals.svelte';
 	import Exercise from '#lib/blocks/Exercise.svelte';
 	import Goals from '#lib/blocks/Goals.svelte';
 	import Icons from '#lib/blocks/Icons.svelte';
@@ -89,6 +90,7 @@
 			{:else if block.kind === 'exercise'}<Exercise {block} {date} />
 			{:else if block.kind === 'steps'}<Steps {block} {date} />
 			{:else if block.kind === 'meds'}<Meds {block} {date} />
+			{:else if block.kind === 'dailyGoals'}<DailyGoals {block} {date} />
 			{:else if block.kind === 'icons'}<Icons {block} {date} />
 			{:else if block.kind === 'note'}<Note {block} {date} />
 			{:else}<Photos {block} {date} />{/if}
