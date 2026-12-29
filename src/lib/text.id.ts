@@ -274,6 +274,7 @@ export const ID = {
 	'Previous days will stay the same.': 'Hari sebelumnya tidak akan berubah.',
 	'{n} of {total} completed': '{n} dari {total} selesai',
 	'What would feel good today?': 'Apa yang ingin kamu lakukan hari ini?',
+	'This day is over, so its goals can no longer change. Copy what you need and open today.': 'Hari ini sudah berganti, jadi targetnya tidak bisa diubah lagi. Salin yang kamu perlukan, lalu buka hari ini.',
 	'No goals for this day.': 'Tidak ada target untuk hari ini.',
 	'Pick an icon and how often you want to log it. A small goal is a good one.': 'Pilih ikon dan seberapa sering kamu ingin mencatatnya. Target kecil sudah bagus.',
 	'+ Add goal': '+ Tambah target',

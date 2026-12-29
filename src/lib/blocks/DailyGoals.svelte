@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { changeGoal, scheduled, toggleGoal } from '#lib/daily-goals.ts';
-	import { addDays, clock } from '#lib/dates.ts';
+	import { clock } from '#lib/dates.ts';
 	import { newId, type Block, type DailyGoal } from '#lib/db.ts';
 	import Glyph from '#lib/Glyph.svelte';
 	import Sheet from '#lib/Sheet.svelte';
@@ -25,7 +25,7 @@
 		editing = goal?.id;
 		name = goal?.name ?? '';
 		emoji = goal?.emoji ?? '🌱';
-		daily = !goal?.until;
+		daily = !goal?.once;
 		remind = !!goal?.reminder;
 		time = goal?.reminder ?? '09:00';
 		removing = false;
@@ -33,12 +33,13 @@
 	}
 
 	function save() {
-		if (!name.trim()) return;
+		if (!today || !name.trim()) return; // midnight passed: the draft stays, to copy
 		changeGoal(date, editing ?? newId(), { name: name.trim(), emoji: emoji.trim() || '🌱', daily, reminder: remind ? time : undefined });
 		open = false;
 	}
 
 	function remove(id: string) {
+		if (!today) return;
 		if (done.includes(id)) toggleGoal(date, id);
 		changeGoal(date, id);
 		open = false;
@@ -56,7 +57,7 @@
 			<div>
 				{#if today}<button class="name" aria-label={t('Edit goal {name}', { name: goal.name })} onclick={() => edit(goal)}><b>{goal.name}</b> <Glyph name="pencil" size={13} /></button>
 				{:else}<b>{goal.name}</b>{/if}
-				<small>{goal.until === addDays(goal.from, 1) ? t('Today only') : t('Every day')}{goal.reminder ? ' · ' + clock(goal.reminder) : ''}</small>
+				<small>{goal.once ? t('Today only') : t('Every day')}{goal.reminder ? ' · ' + clock(goal.reminder) : ''}</small>
 			</div>
 			<button class="check" aria-label={goal.name} aria-pressed={done.includes(goal.id)} onclick={() => toggleGoal(date, goal.id)}>
 				<i><Glyph name="tick" /></i>
@@ -69,9 +70,10 @@
 </section>
 
 <Sheet bind:open title={t(editing ? 'Edit goal' : 'New goal')}>
+	{#if !today}<p role="alert">{t('This day is over, so its goals can no longer change. Copy what you need and open today.')}</p>{/if}
 	{#if removing && editing}
 		<p>{t('Remove this goal from today onward?')} {t('Previous days will stay the same.')}</p>
-		<button class="primary" onclick={() => editing && remove(editing)}>{t('Remove')}</button>
+		<button class="primary" disabled={!today} onclick={() => editing && remove(editing)}>{t('Remove')}</button>
 		<button class="soft" onclick={() => removing = false}>{t('Cancel')}</button>
 	{:else}
 		<form onsubmit={(event) => { event.preventDefault(); save(); }}>
@@ -91,7 +93,7 @@
 				<label class="field"><input type="time" required aria-label={t('Reminder time')} bind:value={time} /></label>
 				<small>{t('Reminders appear while the app is open.')}</small>
 			{/if}
-			<button class="primary" disabled={!name.trim()}>{t('Save')}</button>
+			<button class="primary" disabled={!today || !name.trim()}>{t('Save')}</button>
 			{#if editing}<button type="button" class="text" onclick={() => removing = true}>{t('Remove')}</button>{/if}
 		</form>
 	{/if}

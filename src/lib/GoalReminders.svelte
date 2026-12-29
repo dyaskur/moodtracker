@@ -9,7 +9,7 @@
 	let visible = $state(!document.hidden);
 	const shown = new Map<string, string>();
 	const block = $derived(store.blocks.find((b) => b.kind === 'dailyGoals'));
-	const pending = $derived(block && toKey(now) === store.today && visible && !lock.on && !store.restoring
+	const pending = $derived(block && toKey(now) === store.today && visible && !lock.on && !store.restoring && !store.reloadRequired
 		? due(block, store.today, now.toTimeString().slice(0, 5), entries.get(store.today)?.dailyGoals ?? []) : []);
 	let reminders = $state<string[]>([]);
 
@@ -40,8 +40,12 @@
 
 	$effect(() => {
 		if (!reminders.length) return;
-		const timer = setTimeout(() => reminders = [], 15000);
-		return () => clearTimeout(timer);
+		let left = 15;
+		const timer = setInterval(() => {
+			if (document.querySelector('dialog[open]')) return; // an open sheet covers the reminder, so it waits
+			if (!--left) reminders = [];
+		}, 1000);
+		return () => clearInterval(timer);
 	});
 	const names = $derived(pending.filter((goal) => reminders.includes(goal.id)).map((goal) => goal.emoji + ' ' + goal.name));
 </script>

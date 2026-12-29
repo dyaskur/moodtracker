@@ -75,6 +75,7 @@ export interface DailyGoal {
 	emoji: string;
 	from: string;
 	until?: string; // first day without this version
+	once?: true; // for one day only; an ended daily goal has `until` as well
 	reminder?: string; // local HH:MM
 }
 

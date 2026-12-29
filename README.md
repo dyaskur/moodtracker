@@ -50,7 +50,7 @@ Everything you log stays in the browser of the device you use. Another browser, 
 
 The PIN keeps curious people out of the app, but it doesn't encrypt the days or the backup file.
 
-There are no reminders and no sync between devices yet. Both need a server and come later.
+Goal reminders appear only while the app is open. There are no background reminders and no sync between devices yet. Both need a server and come later.
 
 ## Development
 
