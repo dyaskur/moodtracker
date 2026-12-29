@@ -1,4 +1,4 @@
-import { auth, session } from './auth';
+import { auth, fromApp, session } from './auth';
 import { MAX_RECORD, validCloudData } from '../../src/lib/cloud-contract';
 
 export interface Env {
@@ -16,7 +16,7 @@ const error = (code: string, status = 400) => Response.json({ error: code }, { s
 const MAX_PHOTO = 5 * 1024 * 1024;
 
 /** Read a bounded body even when Content-Length is missing or false. */
-async function body(request: Request, maximum: number) {
+export async function body(request: Request, maximum: number) {
 	const reader = request.body?.getReader();
 	if (!reader) return new Uint8Array();
 	const chunks: Uint8Array[] = [];
@@ -40,8 +40,11 @@ async function body(request: Request, maximum: number) {
 async function route(request: Request, env: Env): Promise<Response> {
 	const url = new URL(request.url);
 	if (url.origin !== env.APP_ORIGIN) return error('wrong_origin', 403);
-	// Same-origin API contract: no CORS, and no ambient-cookie writes from other sites.
-	if (!['GET', 'HEAD'].includes(request.method) && request.headers.get('Origin') !== env.APP_ORIGIN) return error('wrong_origin', 403);
+	if (request.method === 'OPTIONS' && fromApp(request)) return new Response(null, { status: 204, headers: {
+		'Access-Control-Allow-Methods': 'GET, POST, PUT', 'Access-Control-Allow-Headers': 'Authorization, Content-Type, X-Moodtracker-Account', 'Access-Control-Max-Age': '86400'
+	} });
+	// No ambient-cookie writes from other sites. The phone app is another origin, but its cookies are never read.
+	if (!['GET', 'HEAD'].includes(request.method) && !fromApp(request) && request.headers.get('Origin') !== env.APP_ORIGIN) return error('wrong_origin', 403);
 	const login = await auth(request, env, url.pathname);
 	if (login) return login;
 	const account = await session(request, env);
@@ -157,6 +160,8 @@ export default {
 		let response: Response;
 		try { response = await route(request, env); }
 		catch (e) { response = error(e instanceof RangeError ? 'body_too_large' : 'temporarily_unavailable', e instanceof RangeError ? 413 : 503); }
+		if (fromApp(request)) response.headers.set('Access-Control-Allow-Origin', request.headers.get('Origin')!);
+		response.headers.append('Vary', 'Origin');
 		response.headers.set('Cache-Control', 'no-store');
 		response.headers.set('X-Content-Type-Options', 'nosniff');
 		response.headers.set('Referrer-Policy', 'no-referrer');
