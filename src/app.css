@@ -199,3 +199,9 @@ button.clear svg { padding: 3px; border-radius: 50%; background: var(--faint); c
 @media (prefers-reduced-motion: reduce) {
 	*, ::before, ::after, ::backdrop { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }
+
+[role='switch'] { flex: none; width: 46px; height: 28px; margin: 0 0 0 auto; border-radius: 14px; background: var(--faint); appearance: none; cursor: pointer; transition: background 0.15s; }
+[role='switch']::before { content: ''; display: block; width: 22px; height: 22px; margin: 3px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px #0003; transition: translate 0.15s; }
+[role='switch']:checked { background: var(--accent-strong); }
+[role='switch']:checked::before { translate: 18px; }
+[role='switch']:disabled { opacity: 0.5; cursor: default; }

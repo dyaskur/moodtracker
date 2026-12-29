@@ -2,7 +2,7 @@
 
 Install the native app and open it once. On Android, open Settings in the app, then Home Screen widget, then Add widget. Or hold an empty area of the Home screen, choose Widgets, then MoodTracker. On iPhone, edit the Home Screen and add the medium MoodTracker widget.
 
-Tap a bean to review today's mood. Unlock the app if prompted. Save opens today's entry and keeps the rest of the day intact. Cancel makes no changes. The widget has no access to journal data. It uses the classic beans and the device language (English or Indonesian). The confirmation uses the app language.
+Tap a bean to review today's mood. Unlock the app if prompted. Save opens today's entry and keeps the rest of the day intact. Cancel makes no changes. On Android, the widget shows when today is logged. Settings → Home Screen widget → Show today's mood chooses whether it also shows which mood; until someone chooses, it does so only without a PIN. The app gives the widget today's date and that mood, nothing else, and the choice stays on the phone. On iPhone the widget always asks. It uses the classic beans and the device language (English or Indonesian). The confirmation uses the app language.
 
 ## Build
 

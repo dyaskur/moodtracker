@@ -27,6 +27,12 @@ public final class HomeWidgetPlugin extends Plugin {
         call.resolve(new JSObject().put("asked", asked));
     }
 
+    @PluginMethod
+    public void show(PluginCall call) {
+        MoodWidget.show(getContext(), call.getString("date", ""), call.getInt("mood", 0));
+        call.resolve();
+    }
+
     /** The phone's own page for this app, where Xiaomi keeps its "Home screen shortcuts" permission. */
     @PluginMethod
     public void openSettings(PluginCall call) {

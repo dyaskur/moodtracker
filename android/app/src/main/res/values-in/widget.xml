@@ -5,4 +5,10 @@
     <string name="widget_3">biasa saja</string>
     <string name="widget_4">baik</string>
     <string name="widget_5">sangat baik</string>
+    <string name="widget_logged">Sudah dicatat hari ini ✓</string>
+    <string name="widget_today_1">Hari ini: sangat buruk</string>
+    <string name="widget_today_2">Hari ini: buruk</string>
+    <string name="widget_today_3">Hari ini: biasa saja</string>
+    <string name="widget_today_4">Hari ini: baik</string>
+    <string name="widget_today_5">Hari ini: sangat baik</string>
 </resources>

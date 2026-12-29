@@ -10,11 +10,16 @@
 	import { settings } from './settings.svelte.ts';
 	import { entries, refreshToday, saveEntry, store } from './store.svelte.ts';
 	import { t } from './text.ts';
-	import { widgetMood } from './widget.ts';
+	import { hasHomeWidget, HomeWidget } from './home-widget.ts';
+	import { showsMood, widgetMood, widgetState } from './widget.ts';
 
 	let pending = $state<Mood>();
 	const current = $derived(entries.get(store.today)?.mood);
 	const ready = $derived(settings.welcomed && !lock.on && !store.restoring && !store.reloadRequired);
+
+	// Runs again when today's mood, the day or the choice changes, also after a sync or a restore.
+	const shown = $derived(widgetState(store.today, current, showsMood(settings)));
+	$effect(() => { if (hasHomeWidget) HomeWidget.show(shown).catch(console.error); });
 
 	onMount(() => {
 		let closed = false;

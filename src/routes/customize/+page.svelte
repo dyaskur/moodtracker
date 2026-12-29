@@ -280,11 +280,6 @@
 	.row span { min-width: 0; overflow-wrap: anywhere; }
 	.row .pencil { display: grid; flex: none; place-items: center; width: 44px; height: 44px; margin-left: -8px; padding: 0; border: 0; background: none; color: var(--muted); }
 	.main { margin-top: 4px; cursor: pointer; }
-	[role='switch'] { flex: none; width: 46px; height: 28px; margin: 0 0 0 auto; border-radius: 14px; background: var(--faint); appearance: none; cursor: pointer; transition: background 0.15s; }
-	[role='switch']::before { content: ''; display: block; width: 22px; height: 22px; margin: 3px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px #0003; transition: translate 0.15s; }
-	[role='switch']:checked { background: var(--accent-strong); }
-	[role='switch']:checked::before { translate: 18px; }
-	[role='switch']:disabled { opacity: 0.5; cursor: default; }
 	.note { margin: 12px 0 0; color: var(--muted); font-size: 0.81rem; }
 
 	form label:not(.pictures *) { display: grid; gap: 6px; margin-bottom: 14px; color: var(--muted); font-size: 0.81rem; }

@@ -1,10 +1,11 @@
 <script lang="ts">
-	import { registerPlugin } from '@capacitor/core';
 	import Glyph from './Glyph.svelte';
+	import { HomeWidget } from './home-widget.ts';
 	import Sheet from './Sheet.svelte';
+	import { settings } from './settings.svelte.ts';
+	import { showsMood } from './widget.ts';
 	import { t } from './text.ts';
 
-	const HomeWidget = registerPlugin<{ add(): Promise<{ asked: boolean }>; openSettings(): Promise<void> }>('HomeWidget');
 	let open = $state(false);
 	let result = $state<'asked' | 'refused'>();
 
@@ -20,6 +21,8 @@
 
 <Sheet bind:open title={t('Home Screen widget')}>
 	<p>{t('Check in from your Home Screen by tapping a bean.')}</p>
+	<label>{t("Show today's mood")} <input type="checkbox" role="switch" checked={showsMood(settings)} onchange={(e) => { settings.widgetMood = e.currentTarget.checked; }} /></label>
+	<p class="note">{t(showsMood(settings) ? 'Anyone who sees your Home Screen can see it, even with a PIN lock.' : 'The widget only says that you logged today.')}</p>
 	<button class="primary" onclick={add}>{t('Add widget')}</button>
 	{#if result}
 		<p role="status">{t(result === 'asked'
@@ -35,5 +38,7 @@
 <style>
 	.card { padding: 4px 16px; }
 	.card button { display: flex; justify-content: space-between; align-items: center; width: 100%; min-height: 52px; padding: 0; border: 0; background: none; color: inherit; font-size: 0.97rem; text-align: start; }
+	label { display: flex; justify-content: space-between; align-items: center; min-height: 48px; }
+	.note { margin: 0 0 16px; color: var(--muted); font-size: 0.81rem; }
 	span { color: var(--muted); }
 </style>
