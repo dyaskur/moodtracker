@@ -1,0 +1,51 @@
+android/app/build.gradle
+  s_bfaa015b39861a::t_af2598a15e961b 10
+android/app/src/main/AndroidManifest.xml
+  s_bfaa015b39861a::t_69a7a1dbfb8a02 38-39
+android/app/src/main/java/lc/gj/moodtracker/HomeWidgetPlugin.java
+  s_bfaa015b39861a::t_46c8804097ea29 30-35
+android/app/src/main/java/lc/gj/moodtracker/MoodWidget.java
+  s_bfaa015b39861a::t_1f922c6aa2f0f5 3,7,10,13-16,20-38,42-58,60,63,70-84
+android/app/src/main/res/layout/mood_widget.xml
+  s_bfaa015b39861a::t_aa60b617c26e8b 5
+android/app/src/main/res/values-in/widget.xml
+  s_bfaa015b39861a::t_baf2b773c771a7 8-13
+android/app/src/main/res/values/widget.xml
+  s_bfaa015b39861a::t_aaf39f2cc8b956 8-13
+android/app/src/main/res/xml/mood_widget.xml
+  s_bfaa015b39861a::t_2c50f628b852bb 7
+docs/home-widgets.md
+  s_bfaa015b39861a::t_fbb1099e0ad8df 5
+src/app.css
+  s_bfaa015b39861a::t_9463cd8838e220 202-207
+src/lib/WidgetCheckin.svelte
+  s_bfaa015b39861a::t_75899d617532b3 13-14,20-23
+src/lib/WidgetSetup.svelte
+  s_bfaa015b39861a::t_145a127c215847 3,5-6,24-25,41-42
+src/lib/home-widget.ts
+  s_bfaa015b39861a::t_49e7c8e48e6a3e 1-9
+src/lib/settings.svelte.ts
+  s_bfaa015b39861a::t_75d3c098c0abef 19
+src/lib/text.id.ts
+  s_bfaa015b39861a::t_04a54bb6088da4 63-65
+src/lib/widget.test.ts
+  s_bfaa015b39861a::t_dcc4d0161b51f6 2,13-22
+src/lib/widget.ts
+  s_bfaa015b39861a::t_cf3b9f9c06efa1 3-6
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "ebc093bcb62b24cbb079b810b332e95772d0b313f3d88e1ad6cdfd8df2461b7e",
+  "prompts": {},
+  "sessions": {
+    "s_bfaa015b39861a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4ab34325-7b54-485f-84e3-8ac176f4affb",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "unknown"
+    }
+  }
+}
