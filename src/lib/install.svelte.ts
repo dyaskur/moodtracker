@@ -1,3 +1,4 @@
+import { Capacitor } from '@capacitor/core';
 import { MediaQuery } from 'svelte/reactivity';
 
 /** Chrome's offer to install the app. TypeScript doesn't know it, and Safari and Firefox don't send it. */
@@ -6,7 +7,7 @@ interface InstallPrompt extends Event {
 }
 
 let offer = $state.raw<InstallPrompt>();
-let installed = $state(false);
+let installed = $state(Capacitor.isNativePlatform());
 let explaining = $state(false);
 const standalone = new MediaQuery('display-mode: standalone');
 

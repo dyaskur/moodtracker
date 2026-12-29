@@ -1,4 +1,5 @@
 import { liveQuery } from 'dexie';
+import { callApi, forgetToken } from './cloud-api.ts';
 import { MAX_RECORD, validCloudData } from './cloud-contract.ts';
 import { db, newId, type Entry } from './db.ts';
 import { applyCloudPreferences, preferenceSave, savePreferences, settings } from './settings.svelte.ts';
@@ -11,7 +12,7 @@ export { sync } from './sync-state.svelte.ts';
 export const cloudAvailable = import.meta.env.DEV || import.meta.env.VITE_CLOUD_SYNC === 'true';
 
 async function request(path: string, options?: RequestInit, accountId?: string) {
-	const response = await fetch(`/api/${path}`, { ...options, headers: { ...options?.headers, ...(accountId ? { 'X-Moodtracker-Account': accountId } : {}) }, cache: 'no-store', signal: AbortSignal.timeout(30_000) });
+	const response = await callApi(path, { ...options, headers: { ...options?.headers, ...(accountId ? { 'X-Moodtracker-Account': accountId } : {}) }, signal: AbortSignal.timeout(30_000) });
 	if (response.status === 401) { sync.session = undefined; throw new Error('login_required'); }
 	if (response.status === 403 && (await response.clone().json()).error === 'account_mismatch') throw new Error('account_mismatch');
 	if (!response.ok && ![409, 413, 415].includes(response.status)) throw new Error('connection_failed');
@@ -19,7 +20,7 @@ async function request(path: string, options?: RequestInit, accountId?: string) 
 }
 
 export async function checkSession() {
-	const response = await fetch('/api/session', { cache: 'no-store', signal: AbortSignal.timeout(15_000) });
+	const response = await callApi('session', { signal: AbortSignal.timeout(15_000) });
 	if (!response.ok) throw new Error('connection_failed');
 	const { account } = await response.json();
 	if (account === null) { sync.session = undefined; return; }
@@ -198,6 +199,7 @@ export async function disconnectCloud() {
 		await db.cloud.update('account', { enabled: false });
 		// Local pause must work offline; an expired server session is harmless until explicitly reconnected.
 		try { await request('auth/logout', { method: 'POST' }); } catch { /* paused locally */ }
+		forgetToken();
 		sync.session = undefined;
 		sync.error = '';
 	});

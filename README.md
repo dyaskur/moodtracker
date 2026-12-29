@@ -82,3 +82,7 @@ npx wrangler login
 npm run build
 scripts/deploy.sh build moodtracker main
 ```
+
+## Mobile apps
+
+See [Home Screen check-in](docs/home-widgets.md) for the Android and iOS builds and widget tests.

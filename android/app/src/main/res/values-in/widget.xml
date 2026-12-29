@@ -1,0 +1,8 @@
+<resources>
+    <string name="widget_0">Bagaimana harimu?</string>
+    <string name="widget_1">sangat buruk</string>
+    <string name="widget_2">buruk</string>
+    <string name="widget_3">biasa saja</string>
+    <string name="widget_4">baik</string>
+    <string name="widget_5">sangat baik</string>
+</resources>

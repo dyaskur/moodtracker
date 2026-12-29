@@ -1,0 +1,8 @@
+<resources>
+    <string name="widget_0">How was your day?</string>
+    <string name="widget_1">awful</string>
+    <string name="widget_2">bad</string>
+    <string name="widget_3">okay</string>
+    <string name="widget_4">good</string>
+    <string name="widget_5">great</string>
+</resources>

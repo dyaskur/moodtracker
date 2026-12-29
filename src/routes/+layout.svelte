@@ -5,6 +5,9 @@
 	import { page } from '$app/state';
 	import '../app.css';
 	import InstallSheet from '#lib/InstallSheet.svelte';
+	import { Capacitor } from '@capacitor/core';
+	import AppLogin from '#lib/AppLogin.svelte';
+	import WidgetCheckin from '#lib/WidgetCheckin.svelte';
 	import Lock from '#lib/Lock.svelte';
 	import { checkLock } from '#lib/lock.svelte.ts';
 	import Restoring from '#lib/Restoring.svelte';
@@ -76,7 +79,7 @@
 	<fieldset class="editing" disabled={store.restoring || store.reloadRequired} aria-busy={store.restoring}>
 		{@render children()}
 	</fieldset>
-	<InstallSheet />
+	{#if Capacitor.isNativePlatform()}<WidgetCheckin />{#if cloudAvailable}<AppLogin />{/if}{:else}<InstallSheet />{/if}
 	<Lock />
 	<Restoring />
 {:catch}

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { Capacitor } from '@capacitor/core';
 	import { dev } from '$app/env';
 	import Bean from '#lib/Bean.svelte';
 	import Conditions from '#lib/Conditions.svelte';
@@ -13,6 +14,7 @@
 	import { fillSample } from '#lib/sample.ts';
 	import { settings } from '#lib/settings.svelte.ts';
 	import Sheet from '#lib/Sheet.svelte';
+	import WidgetSetup from '#lib/WidgetSetup.svelte';
 	import { THEMES, type Theme } from '#lib/themes.ts';
 	import { store } from '#lib/store.svelte.ts';
 	import { named, t } from '#lib/text.ts';
@@ -84,6 +86,8 @@
 	<a href="/backup">{t('Backup & export')} <span><Glyph name="right" size={18} /></span></a>
 	<button onclick={openLock}>{t('PIN lock')} <span>{t(settings.pin ? 'On' : 'Off')}<Glyph name="right" size={18} /></span></button>
 </section>
+
+{#if Capacitor.getPlatform() === 'android'}<WidgetSetup />{/if}
 
 {#if cloudAvailable}<CloudSync />{/if}
 
