@@ -40,7 +40,31 @@ keytool -genkeypair -keystore upload.p12 -storetype PKCS12 -alias upload -keyalg
 
 ## Before the public release
 
-- A privacy policy, account deletion, and the Data safety and Health apps forms
+- The Data safety and Health apps forms, described below
+- The developer name in Play Console added to `static/privacy.html`, in both languages
 - Google login through verified App Links instead of `lc.gj.moodtracker://`. They need the SHA-256 of Google's app signing key, shown in Play Console after the first upload
 - The login token kept out of Android backups
 - The checks on real devices in [Home Screen check-in](home-widgets.md), [Wear OS](wear-os.md) and [Android notifications](android-notifications.md)
+
+## Privacy policy and account deletion
+
+Both pages are plain files in `static/`, in English and Indonesian, and go live when the website does. Change them together with the app: what they say has to stay true, and so does the date on the policy.
+
+| Play Console asks for | Address |
+| --- | --- |
+| Privacy policy | `https://moodtracker.gj.lc/privacy` |
+| Account deletion | `https://moodtracker.gj.lc/delete-account` |
+
+For the Data safety form, everything below is collected only with cloud sync, so it is optional, and it is used for app functionality and account management. Nothing is used for ads or analytics.
+
+| Data | Collected |
+| --- | --- |
+| Email address, user IDs | Yes |
+| Health info, fitness info | Yes |
+| Photos | Yes |
+| Other user-generated content (notes, goals, safety plan) | Yes |
+| Purchase history | Yes, with paid plans |
+| Encrypted in transit | Yes |
+| People can ask for deletion | Yes |
+
+Check the answers against the form's own definitions before sending it. Cloudflare works for us as a service provider, which the form doesn't count as sharing.
