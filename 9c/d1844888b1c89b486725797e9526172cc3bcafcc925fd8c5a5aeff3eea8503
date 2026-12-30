@@ -1,0 +1,19 @@
+android/app/src/main/java/lc/gj/moodtracker/ReminderReceiver.java
+  s_bfaa015b39861a::t_a49e5f52a1b3da 173-174
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "9cd1844888b1c89b486725797e9526172cc3bcafcc925fd8c5a5aeff3eea8503",
+  "prompts": {},
+  "sessions": {
+    "s_bfaa015b39861a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4ab34325-7b54-485f-84e3-8ac176f4affb",
+        "model": "unknown"
+      },
+      "human_author": "unknown"
+    }
+  }
+}
