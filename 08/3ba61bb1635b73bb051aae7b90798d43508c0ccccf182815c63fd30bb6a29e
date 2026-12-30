@@ -1,0 +1,23 @@
+docs/play-release.md
+  s_bfaa015b39861a::t_c0376b251797e2 43-44,48-70
+static/delete-account.html
+  s_bfaa015b39861a::t_ae200bf249a27b 1-77
+static/privacy.html
+  s_bfaa015b39861a::t_8d6fa3711d6d2d 1-127
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "083ba61bb1635b73bb051aae7b90798d43508c0ccccf182815c63fd30bb6a29e",
+  "prompts": {},
+  "sessions": {
+    "s_bfaa015b39861a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4ab34325-7b54-485f-84e3-8ac176f4affb",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "unknown"
+    }
+  }
+}
