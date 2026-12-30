@@ -1,0 +1,49 @@
+android/app/build.gradle
+  s_bfaa015b39861a::t_6def95917abb07 41-43
+android/app/src/main/java/lc/gj/moodtracker/GoogleLoginPlugin.java
+  s_bfaa015b39861a::t_7c9cabcda41d45 1-52
+android/app/src/main/java/lc/gj/moodtracker/MainActivity.java
+  s_bfaa015b39861a::t_26982ec3d7de77 13
+android/app/src/test/java/lc/gj/moodtracker/GoogleLoginPluginTest.java
+  s_bfaa015b39861a::t_c64811133e45be 1-19
+android/variables.gradle
+  s_bfaa015b39861a::t_110adb036527db 3
+cloud/README.md
+  s_bfaa015b39861a::t_1c8c58d34a69f0 94-110
+cloud/src/auth.ts
+  s_bfaa015b39861a::t_4d59358feca785 1,6,41-84,97,117,125,137,169,172,179
+cloud/test/api.test.mjs
+  s_bfaa015b39861a::t_f8b483e038592e 441-488
+docs/home-widgets.md
+  s_bfaa015b39861a::t_09949c91aabdd9 15
+docs/play-release.md
+  s_bfaa015b39861a::t_f56e08fe4e941b 38-39,46
+scripts/preview.mjs
+  s_bfaa015b39861a::t_3313035cb19efe 99-100
+src/lib/AppLogin.svelte
+  s_bfaa015b39861a::t_ee8b158daf4212 6,14
+src/lib/GoogleButton.svelte
+  s_bfaa015b39861a::t_0d3ea27189d38d 5-6,10,12-18,23
+src/lib/google-login.test.ts
+  s_bfaa015b39861a::t_fa835c4b4adeb2 1-49
+src/lib/google-login.ts
+  s_bfaa015b39861a::t_42b92cb44d344c 1-25
+src/lib/signed-in.ts
+  s_bfaa015b39861a::t_6c5c094eee3f4f 1-9
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "6aa222d04fc4d4bec1c11f6ae11ce326856b9ab08b9a367979ceaa4364887c6a",
+  "prompts": {},
+  "sessions": {
+    "s_bfaa015b39861a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4ab34325-7b54-485f-84e3-8ac176f4affb",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "unknown"
+    }
+  }
+}
