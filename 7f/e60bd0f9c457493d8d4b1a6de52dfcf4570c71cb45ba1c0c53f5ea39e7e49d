@@ -1,0 +1,39 @@
+docs/tasks/19-dailybean-extras.md
+  s_bfaa015b39861a::t_2d4a439bd5066d 33-39
+src/app.css
+  s_bfaa015b39861a::t_fb595abefdcaa3 19,79-98
+src/app.html
+  s_bfaa015b39861a::t_66c9bfca89d0aa 14-19
+src/lib/Colours.svelte
+  s_bfaa015b39861a::t_53c822db898984 1-57
+src/lib/Fortune.svelte
+  s_bfaa015b39861a::t_b033cbf40a9d14 39-40
+src/lib/colours.ts
+  s_bfaa015b39861a::t_ba9fbd2581b224 1-34
+src/lib/settings.svelte.ts
+  s_bfaa015b39861a::t_8c3e568bb0b112 2,20-22
+src/lib/text.id.ts
+  s_bfaa015b39861a::t_de6d2527de9cff 426-437
+src/routes/(tabs)/settings/+page.svelte
+  s_bfaa015b39861a::t_9197cf9075222a 6-7,50,79,121-122
+src/routes/+layout.svelte
+  s_bfaa015b39861a::t_6c9c0816e350e8 15,52,54
+tests/offline.e2e.ts
+  s_bfaa015b39861a::t_2821925fa53cb2 394-444
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "7fe60bd0f9c457493d8d4b1a6de52dfcf4570c71cb45ba1c0c53f5ea39e7e49d",
+  "prompts": {},
+  "sessions": {
+    "s_bfaa015b39861a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4ab34325-7b54-485f-84e3-8ac176f4affb",
+        "model": "unknown"
+      },
+      "human_author": "unknown"
+    }
+  }
+}
