@@ -41,7 +41,6 @@ keytool -genkeypair -keystore upload.p12 -storetype PKCS12 -alias upload -keyalg
 ## Before the public release
 
 - The Data safety and Health apps forms, described below
-- The developer name in Play Console added to `static/privacy.html`, in both languages
 - Google login through verified App Links instead of `lc.gj.moodtracker://`. They need the SHA-256 of Google's app signing key, shown in Play Console after the first upload
 - The login token kept out of Android backups
 - The checks on real devices in [Home Screen check-in](home-widgets.md), [Wear OS](wear-os.md) and [Android notifications](android-notifications.md)
