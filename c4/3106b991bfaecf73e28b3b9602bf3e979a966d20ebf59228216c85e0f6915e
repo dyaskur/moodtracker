@@ -1,0 +1,21 @@
+android/variables.gradle
+  s_bfaa015b39861a::t_ec2401257108ab 3
+static/privacy.html
+  s_bfaa015b39861a::t_d6b94e38709f35 55,106
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "c43106b991bfaecf73e28b3b9602bf3e979a966d20ebf59228216c85e0f6915e",
+  "prompts": {},
+  "sessions": {
+    "s_bfaa015b39861a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4ab34325-7b54-485f-84e3-8ac176f4affb",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "unknown"
+    }
+  }
+}
