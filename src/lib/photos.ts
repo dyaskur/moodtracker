@@ -8,20 +8,14 @@ export const FULL: Text = 'A day holds up to three photos.';
 const CHANGED: Text = 'The journal is changing or needs reloading. Wait for it to finish or reload, then choose the photo again.';
 let adding = Promise.resolve<Text | undefined>(undefined);
 
-/** Makes a photo small enough to keep on the device: longest side 1600 px, aiming for 200 KB. Fails if the browser can't open it. */
+/** Makes a photo small enough to keep on the device: longest side 1600 px. JPEG and not WebP: app versions from before paid sync can't read that, and one such photo stops their whole sync. Fails if the browser can't open it. */
 export async function shrink(file: Blob) {
 	const image = await createImageBitmap(file);
-	try {
-		const scale = Math.min(1, 1600 / Math.max(image.width, image.height));
-		const canvas = new OffscreenCanvas(Math.max(1, Math.round(image.width * scale)), Math.max(1, Math.round(image.height * scale)));
-		canvas.getContext('2d')!.drawImage(image, 0, 0, canvas.width, canvas.height);
-		for (const quality of [0.82, 0.7, 0.55]) {
-			const blob = await canvas.convertToBlob({ type: 'image/webp', quality });
-			if (blob.type !== 'image/webp') break;
-			if (blob.size <= 200_000 || quality === 0.55) return blob.arrayBuffer();
-		}
-		return (await canvas.convertToBlob({ type: 'image/jpeg', quality: 0.75 })).arrayBuffer();
-	} finally { image.close(); }
+	const scale = Math.min(1, 1600 / Math.max(image.width, image.height));
+	const canvas = new OffscreenCanvas(Math.round(image.width * scale), Math.round(image.height * scale));
+	canvas.getContext('2d')!.drawImage(image, 0, 0, canvas.width, canvas.height);
+	image.close(); // about 50 MB for a photo from a phone
+	return (await canvas.convertToBlob({ type: 'image/jpeg', quality: 0.8 })).arrayBuffer();
 }
 
 /** Adds a photo to the day, unless the day was deleted after it was picked. If that doesn't work, returns what to tell the person. */
