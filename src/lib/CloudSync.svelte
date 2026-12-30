@@ -9,7 +9,7 @@
 	import { checkSession, connectCloud, disconnectCloud, resolveCloud, sync, synchronize } from './sync.ts';
 	import { settings } from './settings.svelte.ts';
 	import { t } from './text.ts';
-	import type { Data } from './sync-db.ts';
+	import { mismatched, type Data } from './sync-db.ts';
 	let confirming = $state(false);
 	let confirmedAccount = $state<{ id: string; email: string }>();
 	let working = $state(false);
@@ -22,6 +22,7 @@
 		finally { working = false; }
 	}
 	onMount(() => { void act(checkSession); });
+	const problem = $derived(sync.account && sync.session && mismatched(sync.account, sync.session) ? 'account_mismatch' : error || sync.error);
 	const message = (code: string) => t(code === 'account_mismatch'
 		? 'This journal belongs to another account. Sign in with the original account, or use a separate browser profile.'
 		: code === 'account_replaced' ? 'Your earlier account was deleted. Connect this journal again to sync it with your new one.'
@@ -45,7 +46,7 @@
 		{#if sync.account.synced}<p class="muted">{t('Last synced')}: {new Date(sync.account.synced).toLocaleString(settings.language)}</p>{/if}
 	{/if}
 	{#if deleted && !sync.session}<p role="status">{t('Your account was deleted.')}</p>{/if}
-	{#if error || sync.error}<p class="problem" role="alert">{message(error || sync.error)}</p>{/if}
+	{#if problem}<p class="problem" role="alert">{message(problem)}</p>{/if}
 	{#if page.url.searchParams.get('sync') === 'login_failed'}<p class="problem" role="alert">{t('Google sign-in was cancelled or could not finish. Try again.')}</p>{/if}
 	{#if sync.session?.billing}<CloudPlan />{/if}
 	<div class="actions">

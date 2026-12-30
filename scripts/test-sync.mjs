@@ -886,11 +886,31 @@ test('two local devices sync through Workers, D1 and R2 without losing offline e
 		await expect(b.page.locator('.cloud')).toContainText('syncs when there is room');
 		await expect(b.page.locator('.cloud')).toContainText('500 MB of 500 MB used');
 		assert.deepEqual((await stored()).photos, ['webp-photo']);
-		billing = { ...billing, plan: 'premium', limit: 5_000_000_000 };
+		const { needs } = await b.page.evaluate(async () => (await import('/src/lib/db.ts')).db.outbox.toCollection().first());
+		assert.ok(needs > 0 && needs < 1000);
 		await b.context.unroute('**/api/photos/**');
+		billing = { ...billing, used: billing.limit - needs + 1 };
+		await run(b.page, 'synchronize');
+		assert.deepEqual((await stored()).photos, ['webp-photo']);
+		billing = { ...billing, used: billing.limit - needs }; // just enough for this one
 		await run(b.page, 'synchronize');
 		await idle(b.page);
 		assert.deepEqual((await stored()).photos, ['webp-photo', 'second-photo']);
+
+		// Saved, but the answer got lost. Then another device removed the photo and its space filled up.
+		await b.context.route('**/api/operations', async (route) => { await route.fetch(); await route.abort(); });
+		await save('Its answer got lost', 'third-photo');
+		await assert.rejects(run(b.page, 'synchronize'));
+		const { revision } = await db.prepare("SELECT revision FROM records WHERE user_id = 'alice' AND id = ?").bind(day).first();
+		await b.context.unroute('**/api/operations');
+		await b.context.route('**/api/changes**', (route) => route.fulfill({ json: { changes: [], cursor: Number(new URL(route.request().url()).searchParams.get('cursor')), hasMore: false } }));
+		await b.context.route('**/api/photos/**', (route) => route.request().method() === 'PUT' ? route.fulfill({ status: 413, json: { error: 'photo_storage_limit' } }) : route.fallback());
+		await run(b.page, 'synchronize');
+		await idle(b.page);
+		assert.equal(await b.page.evaluate(async () => (await import('/src/lib/db.ts')).db.outbox.count()), 0);
+		assert.equal((await db.prepare("SELECT revision FROM records WHERE user_id = 'alice' AND id = ?").bind(day).first()).revision, revision);
+		await b.context.unroute('**/api/photos/**');
+		await b.context.unroute('**/api/changes**');
 		await b.context.unroute('**/api/session');
 	});
 	await t.test('deleting the account empties the cloud, keeps every journal, and a new account can take over', async () => {

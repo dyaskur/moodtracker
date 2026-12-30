@@ -2,6 +2,7 @@
 	import { Capacitor } from '@capacitor/core';
 	import { buy, findOffer, hasPlay, manageSubscription, restorePurchases, type Offer, type Product } from './play-store.ts';
 	import { checkSession, sync, synchronize } from './sync.ts';
+	import { mismatched } from './sync-db.ts';
 	import { locale, number, t, type Text } from './text.ts';
 
 	const billing = $derived(sync.session!.billing!);
@@ -11,7 +12,9 @@
 		{ id: 'cloud_lifetime', name: 'Lifetime', about: 'Pay once. 500 MB for photos.' },
 		{ id: 'cloud_premium', name: 'Premium', about: '5 GB for photos. Renews every year until you cancel in Google Play.' }
 	];
-	const choices = $derived(PRODUCTS.filter(({ id }) => billing.plan === 'free' || (billing.plan === 'lifetime' && id === 'cloud_premium')));
+	// A plan for an account that this journal can't sync with would be money for nothing. CloudSync tells why.
+	const mismatch = $derived(!!sync.account && mismatched(sync.account, sync.session!));
+	const choices = $derived(PRODUCTS.filter(({ id }) => !mismatch && (billing.plan === 'free' || (billing.plan === 'lifetime' && id === 'cloud_premium'))));
 	let offers = $state<Partial<Record<Product, Offer>>>({});
 	let loading = $state(hasPlay);
 	let working = $state(false);

@@ -11,7 +11,7 @@ export const preferencesOf = (value: Preferences): Preferences => Object.fromEnt
 export type Data = Entry | Block | Med | Goal | PlanStep | Preferences | null;
 export interface CloudAccount { id: 'account'; accountId: string; email: string; enabled: boolean; cursor: number; synced?: number }
 export interface CloudRecord { key: string; kind: Kind; id: string; revision: number; data: Data }
-export interface Pending extends CloudRecord { operationId: string; next?: Data; conflict?: CloudRecord; rejected?: 'too_large' | 'invalid_record' | 'storage_full' }
+export interface Pending extends CloudRecord { operationId: string; next?: Data; conflict?: CloudRecord; rejected?: 'too_large' | 'invalid_record' | 'storage_full'; /** Bytes of the photo that didn't fit. */ needs?: number }
 export const keyOf = (account: string, kind: Kind, id: string) => JSON.stringify([account, kind, id]);
 export const equal = (a: unknown, b: unknown): boolean => {
 	if (a === b) return true;
@@ -89,6 +89,9 @@ export const releaseAccount = () => db.transaction('rw', db.tables, async () => 
 /** The same person with a new account: the earlier one was deleted, from here or from another device. */
 export const replaced = (previous: { accountId: string; email: string }, account: { id: string; email: string }) =>
 	previous.accountId !== account.id && previous.email.toLowerCase() === account.email.toLowerCase();
+/** Someone else's account, which this journal can't sync with. */
+export const mismatched = (previous: { accountId: string; email: string }, account: { id: string; email: string }) =>
+	previous.accountId !== account.id && !replaced(previous, account);
 
 export async function bindAccount(account: { id: string; email: string }, preferences: Preferences) {
 	await db.transaction('rw', db.tables, async () => {
