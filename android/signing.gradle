@@ -20,7 +20,7 @@ if (store?.isFile() && key.storePassword && key.keyAlias) {
 } else {
     // An unsigned bundle looks finished, and only Play would refuse it.
     gradle.taskGraph.whenReady { graph ->
-        if (graph.hasTask("${project.path}:packageRelease") || graph.hasTask("${project.path}:signReleaseBundle"))
+        if (['packageRelease', 'packageReleaseBundle', 'signReleaseBundle', 'assembleRelease', 'bundleRelease'].any { graph.hasTask("${project.path}:$it") })
             throw new GradleException("No complete upload key at $details. See docs/play-release.md.")
     }
 }

@@ -30,4 +30,5 @@ test-results
 *.jks
 *.keystore
 *.p12
+*.pkcs12
 keystore.properties
