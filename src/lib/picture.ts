@@ -54,7 +54,13 @@ export async function monthPicture(month: string) {
 		context.translate(x - width / 2, y - width / 2);
 		context.scale(width / 100, width / 100);
 		draw(looks[mood]);
-		if (faces) draw(FACES[mood]);
+		const face = faces?.[mood];
+		if (face) {
+			context.translate(face.x, face.y);
+			context.scale(face.scale, face.scale);
+			context.translate(-50, -50);
+			draw(FACES[mood]);
+		}
 		context.restore();
 	};
 

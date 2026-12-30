@@ -5,6 +5,7 @@
 	let { mood, off = false, theme = settings.beans }: { mood: Mood; off?: boolean; theme?: Theme } = $props();
 
 	const { looks, faces } = $derived(themeOf(theme));
+	const face = $derived(faces?.[mood]);
 	const paint = (name?: string) => (!name ? 'none' : name.startsWith('#') ? name : name === 'tear' ? 'var(--tear)' : `var(--${name})`);
 </script>
 
@@ -13,9 +14,9 @@
 {/snippet}
 
 <!-- A bean that wasn't chosen loses its colour. A thing with many colours turns grey and pale, or its parts would run together. -->
-<svg viewBox="0 0 100 100" class={{ off: off && faces, pale: off && !faces }} style:--bean="var(--mood-{mood})" style:--extra="var(--extra-{mood})" aria-hidden="true">
+<svg viewBox="0 0 100 100" class={{ off: off && face, pale: off && !face }} style:--bean="var(--mood-{mood})" style:--extra="var(--extra-{mood})" aria-hidden="true">
 	{@render shapes(looks[mood])}
-	{#if faces}{@render shapes(FACES[mood])}{/if}
+	{#if face}<g transform="translate({face.x} {face.y}) scale({face.scale}) translate(-50 -50)">{@render shapes(FACES[mood])}</g>{/if}
 </svg>
 
 <style>

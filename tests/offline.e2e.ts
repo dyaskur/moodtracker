@@ -447,7 +447,7 @@ test('a mood theme without faces names the moods, also in the picture of the mon
 	await page.goto('/settings');
 	await page.getByRole('button', { name: /Mood theme/ }).click();
 	const themes = page.getByRole('dialog');
-	for (const name of ['Beans', 'Weather', 'Garden', 'Growing plant', 'Lantern', 'Cup of tea']) await expect(themes.getByText(name, { exact: true })).toBeAttached();
+	for (const name of ['Beans', 'Sky', 'Garden', 'Growing plant', 'Lantern', 'Cup of tea']) await expect(themes.getByText(name, { exact: true })).toBeAttached();
 	await themes.getByText('Cup of tea', { exact: true }).click();
 	await page.goto('/entry');
 	await expect(page.locator('.beans')).toContainText('awful');

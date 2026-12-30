@@ -11,6 +11,7 @@ export interface Shape {
 }
 type Paint = 'bean' | 'extra' | 'ink' | 'tear' | `#${string}`;
 type Look = Shape[];
+type Place = { x: number; y: number; scale: number }; // of the middle of a face
 
 const dot = (x: number, y: number, r: number) => `M${x - r} ${y}a${r} ${r} 0 1 0 ${2 * r} 0 ${r} ${r} 0 1 0-${2 * r} 0z`;
 /** Petals or rays around the middle: `inner` and `outer` are distances from it, `wide` is half their width in degrees. */
@@ -31,6 +32,7 @@ export const FACES: Record<Mood, Shape[]> = {
 };
 
 const round: Look = [{ d: 'M51 3c27 0 46 20 46 47 0 28-20 47-47 47C22 97 3 77 3 50 3 23 24 3 51 3z', fill: 'bean' }];
+const middle: Place = { x: 50, y: 50, scale: 1 };
 const cloud = (top: number) => `M27 ${top + 70}C13 ${top + 70} 3 ${top + 60} 3 ${top + 47}C3 ${top + 35} 11 ${top + 26} 22 ${top + 25}C25 ${top + 10} 37 ${top} 51 ${top}C66 ${top} 77 ${top + 10} 80 ${top + 25}C90 ${top + 27} 97 ${top + 36} 97 ${top + 47}C97 ${top + 60} 87 ${top + 70} 74 ${top + 70}z`;
 
 function balloon(x: number, y: number, r: number, side: string, middle: string) {
@@ -89,11 +91,11 @@ function tea(top: number, steam: number[], fill: Paint = 'bean'): Look {
 }
 
 /** A theme is five looks and what is behind the calendar. Its colours are in app.css, under [data-beans].
- * Only the beans have faces. The others say the mood with a thing, so where one is picked its name stands below it. */
-export const THEMES: Record<'classic' | 'sky' | 'garden' | 'plant' | 'lantern' | 'tea', { name: Text; faces?: true; looks: Record<Mood, Look>; scenery?: Scenery }> = {
-	classic: { name: 'Beans', faces: true, looks: { 5: round, 4: round, 3: round, 2: round, 1: round } },
+ * One without `faces` says the mood with a thing, so where one is picked its name stands below it. */
+export const THEMES: Record<'classic' | 'sky' | 'garden' | 'plant' | 'lantern' | 'tea', { name: Text; faces?: Record<Mood, Place>; looks: Record<Mood, Look>; scenery?: Scenery }> = {
+	classic: { name: 'Beans', faces: { 5: middle, 4: middle, 3: middle, 2: middle, 1: middle }, looks: { 5: round, 4: round, 3: round, 2: round, 1: round } },
 	sky: {
-		name: 'Weather',
+		name: 'Sky',
 		looks: {
 			5: [{ d: around(12, 30, 50, 10), fill: 'extra' }, { d: dot(50, 50, 35), fill: 'bean' }],
 			4: [{ d: dot(72, 27, 21), fill: 'extra' }, { d: cloud(18), fill: 'bean' }],
@@ -101,6 +103,7 @@ export const THEMES: Record<'classic' | 'sky' | 'garden' | 'plant' | 'lantern' |
 			2: [{ d: 'M26 76q8 10 0 16q-8-6 0-16zM50 80q8 10 0 16q-8-6 0-16zM74 76q8 10 0 16q-8-6 0-16z', fill: 'extra' }, { d: cloud(4), fill: 'bean' }],
 			1: [{ d: 'M52 66L34 86h12l-6 14 22-21H50l9-13z', fill: 'extra' }, { d: cloud(2), fill: 'bean' }]
 		},
+		faces: { 5: { x: 50, y: 50, scale: 0.86 }, 4: { x: 50, y: 56, scale: 0.94 }, 3: { x: 50, y: 53, scale: 0.94 }, 2: { x: 50, y: 41, scale: 0.94 }, 1: { x: 50, y: 40, scale: 0.94 } },
 		scenery: {
 			sky: 'light-dark(#d3e8f6, #1b2838)',
 			shapes: [
@@ -117,12 +120,13 @@ export const THEMES: Record<'classic' | 'sky' | 'garden' | 'plant' | 'lantern' |
 	garden: {
 		name: 'Garden',
 		looks: {
-			5: [{ d: around(14, 24, 50, 15), fill: 'bean' }, { d: dot(50, 50, 28), fill: 'extra' }, { d: [[50, 50], [39, 44], [61, 44], [39, 57], [61, 57], [50, 36], [50, 64]].map(([x, y]) => dot(x, y, 3.2)).join(''), fill: '#7d4a24' }],
-			4: [{ d: [0, 72, 144, 216, 288].map((a) => dot(Math.round(50 + 26 * Math.sin((a * Math.PI) / 180)), Math.round(51 - 26 * Math.cos((a * Math.PI) / 180)), 21)).join(''), fill: 'bean' }, { d: dot(50, 51, 19), fill: 'extra' }, { d: dot(50, 46, 3) + dot(44, 55, 3) + dot(56, 55, 3), fill: '#e0a83c' }],
-			3: [{ d: 'M50 2C78 16 94 36 90 62 87 84 70 95 50 95S13 84 10 62C6 36 22 16 50 2z', fill: 'bean' }, { d: 'M50 24V97M50 48L68 34M50 48L32 34M50 70L72 55M50 70L28 55', line: 'extra', width: 4 }],
-			2: [{ d: 'M47 1h6v14h-6z', fill: 'extra' }, { d: 'M50 9c22 0 33 16 34 38 1 16 5 26 12 34-5 9-16 10-23 3-6 9-17 9-23 0-6 9-17 9-23 0-7 7-18 6-23-3 7-8 11-18 12-34C17 25 28 9 50 9z', fill: 'bean' }, { d: 'M37 28C32 38 31 50 30 64M63 28C68 38 69 50 70 64M50 26V68', line: '#6b7dbb', width: 3.5 }],
-			1: [{ d: 'M14 38c0 36 20 50 36 61 16-11 36-25 36-61z', fill: 'bean' }, { d: 'M46 2h8v12c24 1 40 10 40 22 0 5-4 7-9 7H15c-5 0-9-2-9-7 0-12 16-21 40-22z', fill: 'extra' }, { d: 'M28 52C30 66 36 76 42 82', line: '#d7ae8d', width: 5 }]
+			5: [{ d: around(14, 24, 50, 15), fill: 'bean' }, { d: dot(50, 50, 31), fill: 'extra' }],
+			4: [{ d: [0, 72, 144, 216, 288].map((a) => dot(Math.round(50 + 26 * Math.sin((a * Math.PI) / 180)), Math.round(51 - 26 * Math.cos((a * Math.PI) / 180)), 21)).join(''), fill: 'bean' }, { d: dot(50, 51, 27), fill: 'extra' }],
+			3: [{ d: 'M50 2C78 16 94 36 90 62 87 84 70 95 50 95S13 84 10 62C6 36 22 16 50 2z', fill: 'bean' }, { d: 'M48 93h4v7h-4zM49 8h2v24h-2z', fill: 'extra' }],
+			2: [{ d: 'M47 1h6v14h-6z', fill: 'extra' }, { d: 'M50 9c22 0 33 16 34 38 1 16 5 26 12 34-5 9-16 10-23 3-6 9-17 9-23 0-6 9-17 9-23 0-7 7-18 6-23-3 7-8 11-18 12-34C17 25 28 9 50 9z', fill: 'bean' }],
+			1: [{ d: 'M14 38c0 36 20 50 36 61 16-11 36-25 36-61z', fill: 'bean' }, { d: 'M46 2h8v12c24 1 40 10 40 22 0 5-4 7-9 7H15c-5 0-9-2-9-7 0-12 16-21 40-22z', fill: 'extra' }]
 		},
+		faces: { 5: { x: 50, y: 50, scale: 0.76 }, 4: { x: 50, y: 51, scale: 0.72 }, 3: { x: 50, y: 60, scale: 0.9 }, 2: { x: 50, y: 50, scale: 0.86 }, 1: { x: 50, y: 65, scale: 0.72 } },
 		scenery: {
 			sky: 'light-dark(#eaf2d8, #1f2a20)',
 			shapes: [

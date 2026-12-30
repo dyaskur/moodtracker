@@ -17,11 +17,11 @@ New blocks on the entry page are only added to the list in `src/lib/seed.ts`. `l
 
 ## 2 Themes
 
-A theme is five looks and maybe something behind the calendar, as in [dailybean-themes.jpg](../ref/dailybean-themes.jpg). Besides the beans there are five, all our own drawings and none with a face:
+A theme is five looks and maybe something behind the calendar, as in [dailybean-themes.jpg](../ref/dailybean-themes.jpg). Besides the beans there are five, all our own drawings. Beans, Sky and Garden have faces, the other three don't:
 
 | Theme | Great to awful | Behind the calendar |
 | --- | --- | --- |
-| Weather (`sky`) | sun, sun behind a cloud, cloud, rain, thunder | hills and two balloons, with stars in the dark |
+| Sky | sun, sun behind a cloud, cloud, rain, thunder | hills and two balloons, with stars in the dark |
 | Garden | sunflower, blossom, leaf, bellflower, acorn | a meadow with flowers |
 | Growing plant | in bloom, bud, leaves, drooping, dry | |
 | Lantern | bright to unlit | |
@@ -29,7 +29,7 @@ A theme is five looks and maybe something behind the calendar, as in [dailybean-
 
 - "Mood theme" in Settings opens a sheet that shows all of them. The choice is `settings.beans`.
 - `src/lib/themes.ts` has every shape as a path, because the month's picture (part 5) draws the same ones on a canvas. `Bean.svelte` is still the only place in the app that draws a bean.
-- Only the beans have faces. Without them a thing can be read in more ways, so where a mood is picked its name stands below the picture.
+- The faces are the same in every theme that has them. Without one a thing can be read in more ways, so where a mood is picked its name stands below the picture.
 - The theme syncs as a plain name. A version that doesn't have that theme shows the beans. Versions from before that only accept `classic`, `sky` and `garden`, and stop syncing until they are updated.
 - The icons of the blocks have no faces or people either. `FACELESS` in `seed.ts` has the pictures from before and what the store shows instead.
 - The colours are in `app.css` under `[data-beans]`, and the root element carries the chosen name. The charts use the same `--mood` variables, so they follow the theme. The dots for medications are now `--accent`, because "taken" has nothing to do with a mood.

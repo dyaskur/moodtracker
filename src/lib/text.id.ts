@@ -437,6 +437,7 @@ export const ID = {
 	'Moods keep their colors, which you choose under "Mood theme". This color is for this device only.': 'Warna mood tidak berubah. Kamu bisa memilihnya di "Tema mood". Warna ini hanya untuk perangkat ini.',
 	'Mood theme': 'Tema mood',
 	Beans: 'Kacang',
+	Sky: 'Langit',
 	Garden: 'Kebun',
 	'Growing plant': 'Tanaman',
 	Lantern: 'Lentera',

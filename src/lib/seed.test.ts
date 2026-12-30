@@ -24,5 +24,5 @@ test('an icon saved with an earlier picture shows the new one, and one picked by
 
 test('a theme from a newer version shows the beans', () => {
 	expect(themeOf('rockets')).toBe(THEMES.classic);
-	expect(Object.values(THEMES).filter(({ faces }) => faces)).toEqual([THEMES.classic]);
+	expect(Object.values(THEMES).filter(({ faces }) => faces)).toEqual([THEMES.classic, THEMES.sky, THEMES.garden]);
 });
