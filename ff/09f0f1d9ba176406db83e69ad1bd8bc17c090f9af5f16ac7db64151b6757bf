@@ -1,0 +1,35 @@
+cloud/src/index.ts
+  s_bfaa015b39861a::t_c88a2a16a7deb3 104-107
+cloud/src/play.ts
+  s_bfaa015b39861a::t_1392b26505e4c3 85,109-111
+cloud/test/api.test.mjs
+  s_bfaa015b39861a::t_7f73128e2039a5 610-613,641-643
+docs/paid-sync.md
+  s_bfaa015b39861a::t_d6c6cc1fa36310 10,14
+scripts/test-sync.mjs
+  s_bfaa015b39861a::t_31df986d88793e 889-890,892-895,899-913
+src/lib/CloudPlan.svelte
+  s_bfaa015b39861a::t_e75152a91f0fea 14-16
+src/lib/CloudSync.svelte
+  s_bfaa015b39861a::t_a97201532876c3 22,44
+src/lib/sync-db.ts
+  s_bfaa015b39861a::t_0a5d307e69d3d6 14
+src/lib/sync.ts
+  s_bfaa015b39861a::t_d0ef664067e135 111,117,122,132,139,185-186
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "ff09f0f1d9ba176406db83e69ad1bd8bc17c090f9af5f16ac7db64151b6757bf",
+  "prompts": {},
+  "sessions": {
+    "s_bfaa015b39861a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4ab34325-7b54-485f-84e3-8ac176f4affb",
+        "model": "unknown"
+      },
+      "human_author": "unknown"
+    }
+  }
+}
