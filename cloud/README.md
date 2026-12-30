@@ -49,8 +49,10 @@ This needs no migration and no change to the Google client.
 | `POST /api/auth/logout` | Revoke this session without deleting local or cloud records |
 | `POST /api/operations` | Apply one record change or return its conflict |
 | `GET /api/changes?cursor=0` | Up to 100 current record revisions after the cursor, next cursor and `hasMore` |
-| `PUT /api/photos/:id` | Upload a JPEG of at most 5 MiB under this account's immutable photo ID |
-| `GET /api/photos/:id` | Download this account's JPEG; never cache it in a shared cache |
+| `POST /api/billing/reserve` | Hold a launch-price place for 30 minutes, or `{ "launch": false }`. Only while billing is on |
+| `POST /api/billing/verify` | Check `{ product, token }` with Google Play and unlock this account. Only while billing is on |
+| `PUT /api/photos/:id` | Upload a JPEG or WebP of at most 5 MiB under this account's immutable photo ID |
+| `GET /api/photos/:id` | Download this account's photo; never cache it in a shared cache |
 
 An operation is a JSON object of at most 256 KiB:
 
@@ -80,11 +82,13 @@ Operation IDs are unique per account. The identical retry returns the original r
 
 The shared schema gate intentionally rejects malformed payloads accepted only by the never-deployed prototype, including retries of those payloads. This is a pre-release contract tightening, not a migration of a live API. Valid PWA operations retain the identical-retry guarantee above.
 
-Deleted records, change history and operation responses are retained indefinitely in this foundation. A long-offline device therefore still sees tombstones. Photos cannot be overwritten or deleted through this API, so a pending/conflicting revision keeps its files. A different photo needs a new ID. Interrupted/repeated identical uploads are safe, and entry changes are refused until their photos exist. Reference-aware cleanup and history compaction must be designed before retention is shortened.
+Deleted records are retained indefinitely, and so are operation responses. With migration 0002 only the newest change of each record is kept, and with billing on, an applied operation keeps a hash of its request instead of a copy. A long-offline device therefore still sees tombstones. Photos cannot be overwritten or deleted through this API. With billing on, a photo that no current day uses is removed after a week, the next time the account syncs; a device that still needs it uploads it again. A different photo needs a new ID. Interrupted/repeated identical uploads are safe, and entry changes are refused until their photos exist.
 
 The Worker and PWA share record admission checks in `src/lib/cloud-contract.ts`. Pulls omit superseded revisions, so correcting a legacy malformed record with a valid revision repairs fresh-device sync without deleting history. An oversized or unsupported operation stays on its device with a warning and does not block unrelated uploads. Editing or deleting that record retries with a new operation only after a definitive rejection; uncertain requests retain their original IDs and payloads.
 
 Restoring a bound journal also queues its replacements and deletions for the account, even while sync is paused. The restore sheet warns about this before confirmation. A backup containing different photo bytes under an existing ID gets a new photo ID; archived bytes needed by pending requests never change.
+
+Paid sync is off unless `PLAY_BILLING` is `on`. See [Paid cloud sync](../docs/paid-sync.md).
 
 ## Before production activation
 

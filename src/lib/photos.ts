@@ -8,7 +8,7 @@ export const FULL: Text = 'A day holds up to three photos.';
 const CHANGED: Text = 'The journal is changing or needs reloading. Wait for it to finish or reload, then choose the photo again.';
 let adding = Promise.resolve<Text | undefined>(undefined);
 
-/** Makes a photo small enough to keep on the device: longest side 1600 px, JPEG. Fails if the browser can't open it. */
+/** Makes a photo small enough to keep on the device: longest side 1600 px. JPEG and not WebP: app versions from before paid sync can't read that, and one such photo stops their whole sync. Fails if the browser can't open it. */
 export async function shrink(file: Blob) {
 	const image = await createImageBitmap(file);
 	const scale = Math.min(1, 1600 / Math.max(image.width, image.height));

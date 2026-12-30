@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
+	import CloudPlan from './CloudPlan.svelte';
 	import GoogleButton from './GoogleButton.svelte';
 	import Sheet from './Sheet.svelte';
 	import { checkSession, connectCloud, disconnectCloud, resolveCloud, sync, synchronize } from './sync.ts';
@@ -18,11 +19,13 @@
 		finally { working = false; }
 	}
 	onMount(() => { void act(checkSession); });
+	const problem = $derived(sync.account && sync.session && sync.session.id !== sync.account.accountId ? 'account_mismatch' : error || sync.error);
 	const message = (code: string) => t(code === 'account_mismatch'
 		? 'This journal belongs to another account. Sign in with the original account, or use a separate browser profile.'
 		: code === 'account_changed' ? 'The signed-in account changed. Close this sheet and confirm the account again.'
 		: code === 'conflict_changed' ? 'These versions changed in another window. Review them again before choosing.'
 		: code === 'login_required' ? 'Sign in again to continue syncing. Your local journal is safe.'
+		: code === 'payment_required' ? 'This account no longer has cloud sync. Your journal stays on this device, and changes wait here.'
 		: code === 'reload_required' ? 'Changes were saved. Reload the app to show them.'
 		: 'Sync could not finish. You can keep logging offline and try again later.');
 	const describe = (data: Data) => data === null ? t('Deleted record') : 'date' in data
@@ -38,20 +41,23 @@
 		<p role="status">{sync.busy ? t('Syncing…') : !sync.account.enabled ? t('Sync paused') : sync.pending ? t('{count} changes waiting', { count: sync.pending }) : sync.account.synced ? t('Up to date') : t('Ready to sync')}</p>
 		{#if sync.account.synced}<p class="muted">{t('Last synced')}: {new Date(sync.account.synced).toLocaleString(settings.language)}</p>{/if}
 	{/if}
-	{#if error || sync.error}<p class="problem" role="alert">{message(error || sync.error)}</p>{/if}
+	{#if problem}<p class="problem" role="alert">{message(problem)}</p>{/if}
 	{#if page.url.searchParams.get('sync') === 'login_failed'}<p class="problem" role="alert">{t('Google sign-in was cancelled or could not finish. Try again.')}</p>{/if}
+	{#if sync.session?.billing}<CloudPlan />{/if}
 	<div class="actions">
 		{#if !sync.session}
 			<GoogleButton look="soft" />
+		{:else if sync.session.billing?.plan === 'free'}<!-- the plans are above -->
 		{:else if !sync.account?.enabled || sync.session.id !== sync.account.accountId}
-			<button class="soft" disabled={working || sync.busy} onclick={() => { confirmedAccount = { ...sync.session! }; confirming = true; }}>{t('Connect this journal')}</button>
+			<button class="soft" disabled={working || sync.busy} onclick={() => { confirmedAccount = { id: sync.session!.id, email: sync.session!.email }; confirming = true; }}>{t('Connect this journal')}</button>
 		{:else}
 			<button class="soft" disabled={working || sync.busy} onclick={() => act(synchronize)}>{t('Sync now')}</button>
 		{/if}
 		{#if sync.session || sync.account?.enabled}<button class="quiet" disabled={working || sync.busy} onclick={() => act(disconnectCloud)}>{t('Disconnect')}</button>{/if}
 	</div>
 	{#each sync.rejected as item (item.key)}
-		<p class="problem" role="alert">{item.kind} · {item.id}: {t(item.rejected === 'too_large' ? 'This record is too large to sync. It is safe on this device. Shorten it or delete it to retry; other records can still sync.' : 'This record is not supported by cloud sync. It is safe on this device. Edit or remove it to retry; other records can still sync.')}</p>
+		<p class="problem" role="alert">{item.kind} · {item.id}: {t(item.rejected === 'too_large' ? 'This record is too large to sync. It is safe on this device. Shorten it or delete it to retry; other records can still sync.'
+			: item.rejected === 'storage_full' ? 'Your photo storage is full. This day stays on this device and syncs when there is room.' : 'This record is not supported by cloud sync. It is safe on this device. Edit or remove it to retry; other records can still sync.')}</p>
 	{/each}
 	{#if sync.conflicts.length}
 		<h3>{t('Choose which version to keep')}</h3>

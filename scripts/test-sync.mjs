@@ -844,6 +844,75 @@ test('two local devices sync through Workers, D1 and R2 without losing offline e
 		assert.equal(after.cursor, before);
 		assert.equal(after.entry, undefined);
 	});
+	await t.test('an ended plan or full photo storage keeps changes on the device until sync is possible again', async () => {
+		const day = '2026-12-25';
+		const uploads = [];
+		b.page.on('request', (request) => { if (request.method() === 'PUT') uploads.push(request.url().split('/').at(-1)); });
+		const save = (note, photo) => b.page.evaluate(async ({ day, note, photo }) => {
+			const { saveEntry } = await import('/src/lib/store.svelte.ts');
+			const { db } = await import('/src/lib/db.ts');
+			const canvas = document.createElement('canvas'); canvas.width = canvas.height = 4;
+			const jpeg = await (await fetch(canvas.toDataURL('image/webp'))).arrayBuffer();
+			await saveEntry(day, (entry) => { entry.note = note; if (photo) entry.photos = [...entry.photos, photo]; }, photo && { id: photo, save: () => db.photos.put({ id: photo, jpeg }) });
+		}, { day, note, photo });
+		const stored = async () => JSON.parse((await db.prepare("SELECT data FROM records WHERE user_id = 'alice' AND id = ?").bind(day).first()).data);
+		await b.context.route('**/api/**', (route) => route.abort()); // so only the requests below decide when it syncs
+		await save('With a WebP photo', 'webp-photo');
+		await b.context.unroute('**/api/**');
+		await run(b.page, 'synchronize');
+		await idle(b.page);
+		await b.context.route('**/api/**', (route) => route.abort());
+		await save('Only the note changed');
+		await b.context.unroute('**/api/**');
+		await run(b.page, 'synchronize');
+		assert.equal((await stored()).note, 'Only the note changed');
+		assert.deepEqual(uploads, ['webp-photo']); // not sent again with the note
+
+		let billing = { plan: 'free', limit: 0, used: 0, expires: null, launch: true };
+		const session = async (route) => { const response = await route.fetch(); await route.fulfill({ response, json: { ...await response.json(), billing } }); };
+		await b.context.route('**/api/session', session);
+		await save('Written after the plan ended');
+		await assert.rejects(run(b.page, 'synchronize'), /payment_required/);
+		assert.equal((await stored()).note, 'Only the note changed');
+		await b.page.goto(`${origin}/settings`);
+		await expect(b.page.locator('.cloud')).toContainText('This account no longer has cloud sync');
+		await expect(b.page.locator('.cloud')).toContainText('MoodTracker app for Android');
+
+		billing = { plan: 'lifetime', limit: 500_000_000, used: 499_900_000, expires: null, launch: false };
+		await b.context.route('**/api/photos/**', (route) => route.request().method() === 'PUT' ? route.fulfill({ status: 413, json: { error: 'photo_storage_limit' } }) : route.fallback());
+		await run(b.page, 'synchronize');
+		assert.equal((await stored()).note, 'Written after the plan ended');
+		await save('A photo that does not fit', 'second-photo');
+		await expect(b.page.locator('.cloud')).toContainText('syncs when there is room');
+		await expect(b.page.locator('.cloud')).toContainText('500 MB of 500 MB used');
+		assert.deepEqual((await stored()).photos, ['webp-photo']);
+		const { needs } = await b.page.evaluate(async () => (await import('/src/lib/db.ts')).db.outbox.toCollection().first());
+		assert.ok(needs > 0 && needs < 1000);
+		await b.context.unroute('**/api/photos/**');
+		billing = { ...billing, used: billing.limit - needs + 1 };
+		await run(b.page, 'synchronize');
+		assert.deepEqual((await stored()).photos, ['webp-photo']);
+		billing = { ...billing, used: billing.limit - needs }; // just enough for this one
+		await run(b.page, 'synchronize');
+		await idle(b.page);
+		assert.deepEqual((await stored()).photos, ['webp-photo', 'second-photo']);
+
+		// Saved, but the answer got lost. Then another device removed the photo and its space filled up.
+		await b.context.route('**/api/operations', async (route) => { await route.fetch(); await route.abort(); });
+		await save('Its answer got lost', 'third-photo');
+		await assert.rejects(run(b.page, 'synchronize'));
+		const { revision } = await db.prepare("SELECT revision FROM records WHERE user_id = 'alice' AND id = ?").bind(day).first();
+		await b.context.unroute('**/api/operations');
+		await b.context.route('**/api/changes**', (route) => route.fulfill({ json: { changes: [], cursor: Number(new URL(route.request().url()).searchParams.get('cursor')), hasMore: false } }));
+		await b.context.route('**/api/photos/**', (route) => route.request().method() === 'PUT' ? route.fulfill({ status: 413, json: { error: 'photo_storage_limit' } }) : route.fallback());
+		await run(b.page, 'synchronize');
+		await idle(b.page);
+		assert.equal(await b.page.evaluate(async () => (await import('/src/lib/db.ts')).db.outbox.count()), 0);
+		assert.equal((await db.prepare("SELECT revision FROM records WHERE user_id = 'alice' AND id = ?").bind(day).first()).revision, revision);
+		await b.context.unroute('**/api/photos/**');
+		await b.context.unroute('**/api/changes**');
+		await b.context.unroute('**/api/session');
+	});
 	if (process.env.SYNC_SHOTS) {
 		const local = await device();
 		await local.page.goto(`${origin}/settings`);

@@ -1,6 +1,8 @@
 import { liveQuery } from 'dexie';
 import { callApi, forgetToken } from './cloud-api.ts';
 import { MAX_RECORD, validCloudData } from './cloud-contract.ts';
+import { imageType } from './image-type.ts';
+import { findPurchases, restorePurchases, unfinished } from './play-store.ts';
 import { db, newId, type Entry } from './db.ts';
 import { applyCloudPreferences, preferenceSave, savePreferences, settings } from './settings.svelte.ts';
 import { changeEverything, store } from './store.svelte.ts';
@@ -14,6 +16,7 @@ export const cloudAvailable = import.meta.env.DEV || import.meta.env.VITE_CLOUD_
 async function request(path: string, options?: RequestInit, accountId?: string) {
 	const response = await callApi(path, { ...options, headers: { ...options?.headers, ...(accountId ? { 'X-Moodtracker-Account': accountId } : {}) }, signal: AbortSignal.timeout(30_000) });
 	if (response.status === 401) { sync.session = undefined; throw new Error('login_required'); }
+	if (response.status === 402) throw new Error('payment_required');
 	if (response.status === 403 && (await response.clone().json()).error === 'account_mismatch') throw new Error('account_mismatch');
 	if (!response.ok && ![409, 413, 415].includes(response.status)) throw new Error('connection_failed');
 	return response;
@@ -22,10 +25,10 @@ async function request(path: string, options?: RequestInit, accountId?: string) 
 export async function checkSession() {
 	const response = await callApi('session', { signal: AbortSignal.timeout(15_000) });
 	if (!response.ok) throw new Error('connection_failed');
-	const { account } = await response.json();
+	const { account, billing } = await response.json();
 	if (account === null) { sync.session = undefined; return; }
 	if (!account || typeof account.id !== 'string' || typeof account.email !== 'string') throw new Error('invalid_response');
-	sync.session = account;
+	sync.session = { id: account.id, email: account.email, ...(billing && { billing }) };
 }
 
 function checked(account: CloudAccount, value: unknown): CloudRecord {
@@ -46,7 +49,7 @@ async function photos(account: CloudAccount, record: CloudRecord, files = new Ma
 		if (!response.ok) throw new Error('photo_unavailable');
 		const jpeg = await response.arrayBuffer();
 		const bytes = new Uint8Array(jpeg);
-		if (jpeg.byteLength > 5 * 1024 * 1024 || bytes[0] !== 255 || bytes[1] !== 216 || bytes[2] !== 255) throw new Error('invalid_response');
+		if (jpeg.byteLength > 5 * 1024 * 1024 || !imageType(bytes)) throw new Error('invalid_response');
 		files.set(id, jpeg);
 	}
 	return files;
@@ -103,30 +106,38 @@ async function pull(account: CloudAccount) {
 	}
 }
 
-async function push(account: CloudAccount, pending: Pending) {
+async function push(account: CloudAccount, pending: Pending, everyPhoto = false): Promise<void> {
 	const body = JSON.stringify({ operationId: pending.operationId, kind: pending.kind, id: pending.id, baseRevision: pending.revision, data: pending.data });
-	const reject = (reason: Pending['rejected']) => db.transaction('rw', db.outbox, async () => {
+	const reject = (reason: Pending['rejected'], needs?: number) => db.transaction('rw', db.outbox, async () => {
 		const latest = await db.outbox.get(pending.key);
 		if (!latest || latest.operationId !== pending.operationId) return;
 		// Only a definitive refusal permits replacing an immutable request.
 		await db.outbox.put('next' in latest
 			? { key: latest.key, kind: latest.kind, id: latest.id, revision: latest.revision, data: latest.next!, operationId: newId() }
-			: { ...latest, rejected: reason });
+			: { ...latest, rejected: reason, ...(needs && { needs }) });
 	});
 	if (!validCloudData(pending.kind, pending.id, pending.data)) { await reject('invalid_record'); return; }
 	if (new TextEncoder().encode(body).byteLength > MAX_RECORD) { await reject('too_large'); return; }
+	// Photos never change, so those of the version in the cloud are already there.
+	let full = 0;
+	const there = everyPhoto ? undefined : (await db.cloudRecords.get(pending.key))?.data as Entry | null | undefined;
 	if (pending.kind === 'entries' && pending.data) for (const id of (pending.data as Entry).photos) {
+		if (there?.photos.includes(id)) continue;
 		const file = await db.cloudPhotos.get(keyOf(account.accountId, 'entries', id));
 		if (!file) throw new Error('photo_unavailable');
 		const bytes = new Uint8Array(file.jpeg);
-		if (bytes.byteLength > 5 * 1024 * 1024 || bytes[0] !== 255 || bytes[1] !== 216 || bytes[2] !== 255) { await reject('invalid_record'); return; }
-		const response = await request(`photos/${encodeURIComponent(id)}`, { method: 'PUT', headers: { 'Content-Type': 'image/jpeg' }, body: file.jpeg }, account.accountId);
-		if ([413, 415].includes(response.status)) { await reject('invalid_record'); return; }
+		const type = imageType(bytes);
+		if (bytes.byteLength > 5 * 1024 * 1024 || !type) { await reject('invalid_record'); return; }
+		const response = await request(`photos/${encodeURIComponent(id)}`, { method: 'PUT', headers: { 'Content-Type': type }, body: file.jpeg }, account.accountId);
+		if (response.status === 413) { full = bytes.byteLength; break; } // an earlier try may have been saved, so still ask
+		if (response.status === 415 && type === 'image/jpeg') { await reject('invalid_record'); return; } // an older server doesn't know WebP yet, so that waits
 		if (!response.ok) throw new Error('photo_unavailable');
 	}
 	const response = await request('operations', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body }, account.accountId);
 	if (response.status === 413) { await reject('too_large'); return; }
 	const result = await response.json();
+	if (result.error === 'photo_not_uploaded' && full) { await reject('storage_full', full); return; }
+	if (result.error === 'photo_not_uploaded' && !everyPhoto) return push(account, pending, true);
 	let record = checked(account, result.record);
 	if (record.key !== pending.key || !['applied', 'conflict'].includes(result.status)) throw new Error('invalid_response');
 	if (result.status === 'applied' && (record.revision !== pending.revision + 1 || !equal(record.data, pending.data))) throw new Error('invalid_response');
@@ -167,7 +178,12 @@ export async function synchronize() {
 			await checkSession();
 			if (!sync.session) throw new Error('login_required');
 			if (sync.session.id !== account.accountId) throw new Error('account_mismatch');
+			const { billing } = sync.session;
+			if (billing?.plan === 'free') throw new Error('payment_required');
 			await pull(account);
+			// Room for more photos again, after an upgrade or a cleanup.
+			const room = billing ? billing.limit - billing.used : Infinity;
+			await db.outbox.filter((item) => item.rejected === 'storage_full' && (item.needs ?? 0) <= room).modify((item) => { delete item.rejected; delete item.needs; });
 			// Each iteration rereads the durable queue: edits during a request become the next operation.
 			for (;;) {
 				const pending = (await db.outbox.toArray()).find((item) => item.key === keyOf(account.accountId, item.kind, item.id) && !item.conflict && !item.rejected);
@@ -189,7 +205,7 @@ export async function connectCloud(expectedAccount: string) {
 	await checkSession();
 	if (!sync.session) throw new Error('login_required');
 	if (sync.session.id !== expectedAccount) throw new Error('account_changed');
-	const account = { ...sync.session };
+	const account = { id: sync.session.id, email: sync.session.email };
 	await navigator.locks.request('moodtracker-sync', () => bindAccount(account, preferencesOf(JSON.parse(JSON.stringify(settings)))));
 	await synchronize();
 }
@@ -234,9 +250,20 @@ export function startSync() {
 			if (account?.enabled && pending.some((item) => !item.conflict && !item.rejected) && !sync.busy) timer = setTimeout(() => void synchronize(), 1000);
 		}, error() { sync.error = 'local_save_failed'; }
 	});
-	const resume = () => { if (document.visibilityState === 'visible') void synchronize(); };
+	const start = async () => {
+		if (unfinished()) try {
+			await checkSession();
+			if (sync.session) { await restorePurchases(sync.session.id); await checkSession(); }
+		} catch { /* tried again next time */ }
+		await synchronize();
+		// Only for people who sync: the others have no session here.
+		if (sync.session?.billing) try {
+			if (await findPurchases(sync.session.id, sync.session.billing.plan === 'free')) await synchronize();
+		} catch { /* not theirs, or tried again later */ }
+	};
+	const resume = () => { if (document.visibilityState === 'visible') void start(); };
 	addEventListener('online', resume);
 	document.addEventListener('visibilitychange', resume);
-	void synchronize();
+	void start();
 	return () => { clearTimeout(timer); subscription.unsubscribe(); removeEventListener('online', resume); document.removeEventListener('visibilitychange', resume); };
 }

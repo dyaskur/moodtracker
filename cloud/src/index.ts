@@ -1,3 +1,6 @@
+import { access, billingRequest, billingStatus } from './play';
+import { cleanPhotos, markUnused } from './photo-cleanup';
+import { imageType } from '../../src/lib/image-type';
 import { auth, fromApp, session } from './auth';
 import { MAX_RECORD, validCloudData } from '../../src/lib/cloud-contract';
 
@@ -5,6 +8,8 @@ export interface Env {
 	DB: D1Database;
 	PHOTOS: R2Bucket;
 	APP_ORIGIN: string;
+	PLAY_BILLING?: string;
+	PLAY_SERVICE_ACCOUNT?: string;
 	GOOGLE_CLIENT_ID?: string;
 	GOOGLE_CLIENT_SECRET?: string;
 }
@@ -54,13 +59,22 @@ async function route(request: Request, env: Env): Promise<Response> {
 	// A session can change in another tab between checking it and sending an operation.
 	const expected = request.headers.get('X-Moodtracker-Account');
 	if (expected && expected !== account.id) return error('account_mismatch', 403);
-	if (url.pathname === '/api/session' && request.method === 'GET') return Response.json({ account });
+	const paid = env.PLAY_BILLING === 'on';
+	if (url.pathname === '/api/session' && request.method === 'GET') {
+		return Response.json({ account, ...(paid && { billing: await billingStatus(env, account.id) }) });
+	}
+	if (paid && url.pathname.startsWith('/api/billing/') && request.method === 'POST') {
+		if (!expected) return error('account_required', 400);
+		return billingRequest(env, account.id, url.pathname, await body(request, 4096));
+	}
+	const entitlement = paid ? await access(env, account.id) : undefined;
+	if (entitlement?.plan === 'free') return error('payment_required', 402);
 
 	if (url.pathname === '/api/changes' && request.method === 'GET') {
 		const cursor = Number(url.searchParams.get('cursor') ?? '0');
 		if (!Number.isSafeInteger(cursor) || cursor < 0) return error('invalid_cursor');
 		// Send only current revisions. A valid correction also repairs unreadable older history.
-		const { results } = await env.DB.prepare(`SELECT c.cursor, c.kind, c.id, c.revision, c.data FROM changes c
+		const { results } = await env.DB.prepare(`SELECT c.cursor, c.kind, c.id, c.revision, r.data FROM changes c
 			JOIN records r ON r.user_id = c.user_id AND r.kind = c.kind AND r.id = c.id AND r.revision = c.revision
 			WHERE c.user_id = ? AND c.cursor > ? ORDER BY c.cursor LIMIT 101`).bind(account.id, cursor).all<{ cursor: number; kind: string; id: string; revision: number; data: string | null }>();
 		const page = results.slice(0, 100);
@@ -87,14 +101,26 @@ async function route(request: Request, env: Env): Promise<Response> {
 			if (data.date !== id || !Array.isArray(data.photos) || data.photos.length > 3 || !data.photos.every(validId)) return error('invalid_entry');
 			// Uploads precede the operation. Never publish dangling photo references.
 			for (const photo of data.photos) {
-				if (!await env.PHOTOS.head(`${account.id}/${photo}`)) return error('photo_not_uploaded', 409);
+				if (await env.PHOTOS.head(`${account.id}/${photo}`)) continue;
+				// A retry still gets its saved result below, also when the photo was removed since.
+				if (!await env.DB.prepare('SELECT 1 FROM operations WHERE user_id = ? AND id = ?').bind(account.id, operationId).first()) return error('photo_not_uploaded', 409);
+				break;
 			}
 		}
 		// Persist the request and result together. Replaying an ID returns the original outcome,
 		// even after subsequent writes; reusing an ID for different input is refused.
 		const serialized = JSON.stringify({ kind, id, baseRevision, data });
+		// A successful result is fully reconstructible from the identical retry. Keep conflict
+		// payloads and legacy operation rows intact, including their original cloud revision.
+		const fingerprint = 'sha256:' + Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(serialized))),
+			(b) => b.toString(16).padStart(2, '0')).join('');
 		const statements = await env.DB.batch([
-			env.DB.prepare('INSERT INTO operations(user_id, id, request) VALUES (?, ?, ?) ON CONFLICT DO NOTHING').bind(account.id, operationId, serialized),
+			// With cleanup, a photo can go between the check above and this. Then nothing is saved.
+			paid ? env.DB.prepare(`INSERT INTO operations(user_id, id, request) SELECT ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM json_each(?) p
+				WHERE NOT EXISTS (SELECT 1 FROM photo_uploads WHERE user_id = ? AND id = p.value)
+				OR EXISTS (SELECT 1 FROM photo_unused WHERE user_id = ? AND id = p.value AND deleting > 0)) ON CONFLICT DO NOTHING`)
+				.bind(account.id, operationId, serialized, JSON.stringify(kind === 'entries' && data !== null ? data.photos : []), account.id, account.id)
+				: env.DB.prepare('INSERT INTO operations(user_id, id, request) VALUES (?, ?, ?) ON CONFLICT DO NOTHING').bind(account.id, operationId, serialized),
 			env.DB.prepare(`INSERT INTO records(user_id, kind, id, revision, data, operation_id)
 				SELECT ?, ?, ?, 1, ?, ? WHERE ? = 0
 				AND EXISTS (SELECT 1 FROM operations WHERE user_id = ? AND id = ? AND result IS NULL AND request = ?)
@@ -110,9 +136,17 @@ async function route(request: Request, env: Env): Promise<Response> {
 					'data', json((SELECT data FROM records WHERE user_id = ? AND kind = ? AND id = ?))))
 				WHERE user_id = ? AND id = ? AND result IS NULL AND request = ?`)
 				.bind(account.id, kind, id, operationId, kind, id, account.id, kind, id, account.id, kind, id, account.id, operationId, serialized),
-			env.DB.prepare('SELECT request, result FROM operations WHERE user_id = ? AND id = ?').bind(account.id, operationId)
+			env.DB.prepare('SELECT request, result FROM operations WHERE user_id = ? AND id = ?').bind(account.id, operationId),
+			...(paid ? [env.DB.prepare(`UPDATE operations SET request=?,result='{"status":"applied"}'
+				WHERE user_id=? AND id=? AND request=? AND json_extract(result,'$.status')='applied'`)
+				.bind(fingerprint, account.id, operationId, serialized)] : [])
 		]);
-		const saved = statements[4].results[0] as { request: string; result: string };
+		const saved = statements[4].results[0] as { request: string; result: string } | undefined;
+		if (!saved) return error('photo_not_uploaded', 409);
+		if (saved.request.startsWith('sha256:')) {
+			if (saved.request !== fingerprint) return error('operation_id_reused', 409);
+			return Response.json({ status: 'applied', record: { kind, id, revision: (baseRevision as number) + 1, data } });
+		}
 		if (saved.request !== serialized) return error('operation_id_reused', 409);
 		const result = JSON.parse(saved.result);
 		return Response.json(result, { status: result.status === 'conflict' ? 409 : 200 });
@@ -123,15 +157,23 @@ async function route(request: Request, env: Env): Promise<Response> {
 		const key = `${account.id}/${photo[1]}`;
 		if (request.method === 'GET') {
 			const file = await env.PHOTOS.get(key);
-			return file ? new Response(file.body, { headers: { 'Content-Type': 'image/jpeg', ETag: file.httpEtag } }) : error('not_found', 404);
+			return file ? new Response(file.body, { headers: { 'Content-Type': file.httpMetadata?.contentType ?? 'image/jpeg', ETag: file.httpEtag } }) : error('not_found', 404);
 		}
 		if (request.method === 'PUT') {
-			if (request.headers.get('Content-Type') !== 'image/jpeg') return error('jpeg_required', 415);
 			const bytes = await body(request, MAX_PHOTO);
-			if (bytes[0] !== 0xff || bytes[1] !== 0xd8 || bytes[2] !== 0xff) return error('jpeg_required', 415);
+			const contentType = imageType(bytes);
+			if (!contentType || request.headers.get('Content-Type') !== contentType) return error('invalid_image', 415);
 			// One atomic reservation bounds published and orphaned uploads, including concurrent requests.
 			// Pre-release limits: 100 MiB/1,000 photos per account, 1 GiB/10,000 for the deployment.
-			await env.DB.prepare(`INSERT INTO photo_uploads (user_id, id, bytes)
+			if (entitlement) {
+				await cleanPhotos(env, account.id).catch(() => {}); // the next one finishes it
+				if (!await markUnused(env, account.id, photo[1])) return error('temporarily_unavailable', 503);
+				await env.DB.prepare(`INSERT INTO photo_uploads(user_id,id,bytes)
+					SELECT ?,?,? WHERE (SELECT COALESCE(SUM(bytes),0) FROM photo_uploads WHERE user_id=?) + ? <= ?
+					AND (SELECT COUNT(*) FROM photo_uploads WHERE user_id=?) < 50000
+					ON CONFLICT(user_id,id) DO NOTHING`)
+					.bind(account.id, photo[1], bytes.byteLength, account.id, bytes.byteLength, entitlement.limit, account.id).run();
+			} else await env.DB.prepare(`INSERT INTO photo_uploads (user_id, id, bytes)
 				SELECT ?, ?, ? WHERE
 				(SELECT COALESCE(SUM(bytes), 0) FROM photo_uploads WHERE user_id = ?) + ? <= 104857600
 				AND (SELECT COUNT(*) FROM photo_uploads WHERE user_id = ?) < 1000
@@ -143,7 +185,7 @@ async function route(request: Request, env: Env): Promise<Response> {
 			if (reservation.bytes !== bytes.byteLength) return error('photo_id_reused', 409);
 			// Immutable object IDs: a retry may resend the same bytes, never replace another version.
 			const checksum = await crypto.subtle.digest('SHA-256', bytes);
-			const file = await env.PHOTOS.put(key, bytes, { sha256: checksum, onlyIf: { etagDoesNotMatch: '*' }, httpMetadata: { contentType: 'image/jpeg' } });
+			const file = await env.PHOTOS.put(key, bytes, { sha256: checksum, onlyIf: { etagDoesNotMatch: '*' }, httpMetadata: { contentType } });
 			if (!file) {
 				const previous = await env.PHOTOS.head(key);
 				const existing = previous?.checksums.sha256;
