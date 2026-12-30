@@ -676,6 +676,7 @@ for (const paidSchema of [false, true]) test(`deleting an account removes everyt
 		if (paidSchema) {
 			await a.db.prepare("INSERT INTO play_purchases(token, user_id, product, expires, checked, acknowledged) VALUES (?, ?, 'cloud_lifetime', 1, 1, 1)").bind(who, ids[who]).run();
 			await a.db.prepare('INSERT INTO launch_slots VALUES (?, 0, 1)').bind(ids[who]).run();
+			await a.db.prepare('INSERT INTO verify_attempts VALUES (?, 1, 1)').bind(ids[who]).run();
 			await a.db.prepare("INSERT INTO cloud_grants VALUES (?, 'premium')").bind(ids[who]).run();
 			await a.db.prepare("INSERT INTO photo_unused(user_id, id, since) VALUES (?, 'other', 1)").bind(ids[who]).run();
 		}

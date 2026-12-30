@@ -13,7 +13,7 @@ export async function deleteAccount(env: Env, user: string) {
 	await deletePhotos(env, user);
 	// The tables of paid sync are missing until their migration has run.
 	const { results } = await env.DB.prepare(`SELECT name FROM sqlite_master WHERE type = 'table'
-		AND name IN ('photo_unused', 'play_purchases', 'launch_slots', 'cloud_grants')`).all<{ name: string }>();
+		AND name IN ('photo_unused', 'play_purchases', 'launch_slots', 'cloud_grants', 'verify_attempts')`).all<{ name: string }>();
 	const tables = [...results.map(({ name }) => name), 'photo_uploads', 'changes', 'records', 'operations', 'sessions'];
 	await env.DB.batch([
 		...tables.map((table) => env.DB.prepare(`DELETE FROM ${table} WHERE user_id = ?`).bind(user)),
