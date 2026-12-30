@@ -1,0 +1,33 @@
+cloud/migrations/0002_play.sql
+  s_bfaa015b39861a::t_862f7f141e2b69 13-18
+cloud/src/index.ts
+  s_bfaa015b39861a::t_4d37775a0e232d 166
+cloud/src/play.ts
+  s_bfaa015b39861a::t_94361e04b38bc9 119-124,131,148-151
+cloud/test/api.test.mjs
+  s_bfaa015b39861a::t_93faf003528d8e 526,559-565,639
+docs/paid-sync.md
+  s_bfaa015b39861a::t_d2e834b9eef39d 10,22,27
+src/lib/CloudPlan.svelte
+  s_bfaa015b39861a::t_9db3771aaf9378 63-65,75,86,89
+src/lib/sync-state.svelte.ts
+  s_bfaa015b39861a::t_e22745cf0677ef 4
+src/lib/text.id.ts
+  s_bfaa015b39861a::t_f0959a73ee9a0e 751-752
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "bce12b3283065088f724ba71047581b5c6409bc7b0e4e84ca359d43ab55eda06",
+  "prompts": {},
+  "sessions": {
+    "s_bfaa015b39861a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4ab34325-7b54-485f-84e3-8ac176f4affb",
+        "model": "unknown"
+      },
+      "human_author": "unknown"
+    }
+  }
+}
