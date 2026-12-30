@@ -1,0 +1,69 @@
+android/app/build.gradle
+  s_853035fd1867fa::t_c61f9666aabe61 4-5,13,37-38
+android/app/src/main/AndroidManifest.xml
+  s_853035fd1867fa::t_ad81b9ccabbb4b 4-8,40-49
+android/app/src/main/java/lc/gj/moodtracker/MainActivity.java
+  s_853035fd1867fa::t_a738ec8d806d26 11
+android/app/src/main/java/lc/gj/moodtracker/ReminderReceiver.java
+  s_853035fd1867fa::t_3b5b5465ae5d79 1-265
+android/app/src/main/java/lc/gj/moodtracker/RemindersPlugin.java
+  s_853035fd1867fa::t_98987070aeb9ff 1-80
+android/app/src/main/res/drawable/ic_reminder.xml
+  s_853035fd1867fa::t_0b4f9a4da4f715 1-5
+android/app/src/main/res/values/strings.xml
+  s_853035fd1867fa::t_bd65a888fedfec 3-6
+android/app/src/test/java/lc/gj/moodtracker/ReminderReceiverTest.java
+  s_853035fd1867fa::t_9801a3b6e3e9df 1-162
+docs/android-notifications.md
+  s_853035fd1867fa::t_684ba810f651a1 1-45
+src/lib/NotificationSync.svelte
+  s_853035fd1867fa::t_3e963fb8db8828 1-79
+src/lib/backup.ts
+  s_853035fd1867fa::t_78d8ccb360fc8a 102
+src/lib/blocks/DailyGoals.svelte
+  s_853035fd1867fa::t_e3234b49486523 2,92,95
+src/lib/blocks/Meds.svelte
+  s_853035fd1867fa::t_39332165fb2364 4,17-23,29,32-33,36,40-42,71
+src/lib/cloud-contract.ts
+  s_853035fd1867fa::t_c4f22045dac43c 36
+src/lib/db.ts
+  s_853035fd1867fa::t_cdba5a69a36dbf 21
+src/lib/meds.ts
+  s_853035fd1867fa::t_c2cfa93629300a 2,12,14,20-22,28-41
+src/lib/notifications.test.ts
+  s_853035fd1867fa::t_ff261d54a4afb8 1-79
+src/lib/notifications.ts
+  s_853035fd1867fa::t_24dff31ca512d7 1-73
+src/lib/settings.svelte.ts
+  s_853035fd1867fa::t_bd4c6cbb585e57 20-24
+src/lib/text.id.ts
+  s_853035fd1867fa::t_61eb4808adc867 3-37
+src/routes/(tabs)/report/+page.svelte
+  s_853035fd1867fa::t_ca8f78c0de8b1a 10-16,145
+src/routes/(tabs)/settings/+page.svelte
+  s_853035fd1867fa::t_384233f770f6fb 60
+src/routes/+layout.svelte
+  s_853035fd1867fa::t_1f52d2c192a445 13,86
+src/routes/entry/+page.svelte
+  s_853035fd1867fa::t_7356faff59b462 70-76
+src/routes/medications/+page.svelte
+  s_853035fd1867fa::t_09b6ec5a3d5ade 2,67
+src/routes/notifications/+page.svelte
+  s_853035fd1867fa::t_0b1149ffce93ed 1-110
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "24cd12ec545bb1fc70a5fa019646a4022a98271d2569b96441038db923671398",
+  "prompts": {},
+  "sessions": {
+    "s_853035fd1867fa": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c4bd-8ae1-7c11-8c1b-537424cbb05b",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "unknown"
+    }
+  }
+}
