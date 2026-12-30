@@ -170,7 +170,8 @@ public final class ReminderReceiver extends BroadcastReceiver {
             boolean wake = snoozed.has(id) && snoozed.getLong(id) <= now;
             // After a clock or zone change the stored instant is no longer the local time that was chosen, so today's is worked out again.
             long local = resetClock ? next(rule, plan.getString("date"), fired.optString(id), midnight - 1) : at;
-            boolean ready = at > 0 && today.equals(dueDay.optString(id, day(at).toString())) && local > 0 && local <= now;
+            String meant = resetClock ? dueDay.optString(id, day(at).toString()) : day(at).toString();
+            boolean ready = at > 0 && today.equals(meant) && local > 0 && local <= now;
             if (!done && (wake || (ready && !today.equals(fired.optString(id))))) {
                 snoozed.remove(id);
                 fired.put(id, today);
