@@ -1,0 +1,21 @@
+src/lib/photos.ts
+  s_bfaa015b39861a::t_b13b66b0511cdb 11,14-18
+src/lib/text.id.ts
+  s_bfaa015b39861a::t_34f07c516f5ee1 751
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "89117ba0e0c68df6ea2bc868610a2fcacdafe13a313fff6d86666f4caf97866c",
+  "prompts": {},
+  "sessions": {
+    "s_bfaa015b39861a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4ab34325-7b54-485f-84e3-8ac176f4affb",
+        "model": "unknown"
+      },
+      "human_author": "unknown"
+    }
+  }
+}
