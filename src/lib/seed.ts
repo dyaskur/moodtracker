@@ -56,6 +56,9 @@ export const FACELESS: Record<string, string> = {
 	ghost: 'spider-web', 'nauseated-face': 'toilet', 'face-with-head-bandage': 'anger-symbol', mosquito: 'cactus', sloth: 'mantelpiece-clock', 'face-with-thermometer': 'microbe',
 	'people-hugging': 'handshake', 'bust-in-silhouette': 'chair', snowman: 'cloud-with-snow', 'wind-face': 'leaf-fluttering-in-wind', 'person-swimming': 'goggles'
 };
+/** Animals could be picked by hand too, and those stay. Only the icons that came with one change. */
+const ANIMALS: Record<string, string> = { owl: 'symptoms.little-sleep', mosquito: 'emotions.annoyed', sloth: 'emotions.bored' };
+export const faceless = ({ id, image }: { id: string; image: string }) => (image in ANIMALS && ANIMALS[image] !== id ? image : (FACELESS[image] ?? image));
 
 /** Every picture that can be picked. The files of animals that could be picked before stay in static/icons, for icons that have them. */
 export const IMAGES = [...new Set([...seedBlocks.flatMap((block) => block.icons.map((icon) => icon.image)), ...EXTRA_IMAGES])];

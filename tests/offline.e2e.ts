@@ -392,7 +392,7 @@ test('the report counts days in a row, and its mood graph opens and marks days',
 	await expect(row).toHaveCount(0);
 });
 
-test('the app takes a ready or a mixed color, keeps it, and stays readable in every one', async ({ page }) => {
+test('the app takes a ready or a mixed color, keeps it, and stays readable in every one', async ({ page, browser }) => {
 	const accent = () => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--accent-strong') + getComputedStyle(document.body).backgroundColor);
 	await page.goto('/settings');
 	const leaf = await accent();
@@ -403,17 +403,35 @@ test('the app takes a ready or a mixed color, keeps it, and stays readable in ev
 	await page.getByText('Your own', { exact: true }).last().click();
 	await page.getByRole('slider', { name: 'Color', exact: true }).fill('320');
 	await page.getByRole('slider', { name: 'Color strength' }).fill('0.6');
-	const own = () => page.evaluate(() => [document.documentElement.style.getPropertyValue('--hue'), document.documentElement.style.getPropertyValue('--strength'), document.documentElement.hasAttribute('data-colour')]);
-	await expect.poll(own).toEqual(['320', '0.6', true]);
+	const own = (on = page) => on.evaluate(() => [document.documentElement.style.getPropertyValue('--hue'), document.documentElement.style.getPropertyValue('--strength'), document.documentElement.hasAttribute('data-colour')]);
+	await expect.poll(() => own()).toEqual(['320', '0.6', true]);
 	await expect(page.locator('meta[name=theme-color]')).toHaveAttribute('content', /^#[0-9a-f]{6}$/); // also for a phone that doesn't know oklch()
 
-	// Before the app itself starts, so nothing flashes green.
-	await page.route('**/_app/**/*.js', (route) => route.abort());
-	await page.reload();
-	expect(await own()).toEqual(['320', '0.6', true]);
-	await page.unroute('**/_app/**/*.js');
+	// Before the app itself starts, so nothing flashes green. The service worker would still serve the scripts, so this visit has none.
+	const bare = await browser.newContext({ serviceWorkers: 'block', storageState: await page.context().storageState() });
+	const first = await bare.newPage();
+	await first.route('**/_app/**/*.js', (route) => route.abort());
+	await first.goto('/settings');
+	expect(await own(first)).toEqual(['320', '0.6', true]);
+	await expect(first.getByRole('button')).toHaveCount(0); // the app didn't start
+	await bare.close();
 	await page.reload();
 	await expect(page.getByRole('button', { name: /App color/ })).toContainText('Your own');
+
+	// The status bar follows, also with less motion, when every change is a very short transition.
+	await page.emulateMedia({ reducedMotion: 'reduce' });
+	await page.getByRole('button', { name: /App color/ }).click();
+	const bar = () => page.locator('meta[name=theme-color]').getAttribute('content');
+	const before = await bar();
+	await page.getByText('Rose', { exact: true }).click();
+	await expect.poll(bar).not.toBe(before);
+	const rose = await bar();
+	await page.getByText('Ocean', { exact: true }).click();
+	await expect.poll(bar).not.toBe(rose);
+	await page.getByText('Rose', { exact: true }).click();
+	await expect.poll(bar).toBe(rose);
+	await page.keyboard.press('Escape');
+	await page.emulateMedia({ reducedMotion: null });
 
 	const worst = await page.evaluate(() => {
 		const root = document.documentElement;

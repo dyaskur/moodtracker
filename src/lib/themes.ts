@@ -165,5 +165,5 @@ export const THEMES: Record<'classic' | 'sky' | 'garden' | 'plant' | 'lantern' |
 	}
 };
 /** A newer version may sync the name of a theme that this one doesn't have yet. */
-export const themeOf = (name: string) => THEMES[name as Theme] ?? THEMES.classic;
+export const themeOf = (name: string) => (Object.hasOwn(THEMES, name) ? THEMES[name as Theme] : THEMES.classic);
 export type Theme = keyof typeof THEMES;

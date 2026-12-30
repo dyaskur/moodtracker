@@ -32,7 +32,7 @@ A theme is five looks and maybe something behind the calendar, as in [dailybean-
 - The faces are the same in every theme that has them. Without one a thing can be read in more ways, so where a mood is picked its name stands below the picture.
 - The theme syncs as a plain name. A version that doesn't have that theme shows the beans. Versions from before that only accept `classic`, `sky` and `garden`, and stop syncing until they are updated.
 - The icons of the blocks have no faces or people either. `FACELESS` in `seed.ts` has the pictures from before and what the store shows instead.
-- The colours are in `app.css` under `[data-beans]`, and the root element carries the chosen name. The charts use the same `--mood` variables, so they follow the theme. The dots for medications are now `--accent`, because "taken" has nothing to do with a mood.
+- The colours are in `app.css` under `[data-beans]`, and the root element carries the chosen name. The charts use the same `--mood` variables, so they follow the theme. The marks for taken medications are `--taken`, a green that no theme or app color changes.
 - To add a theme, add it to `THEMES` and give it colours and a `--notch`, the colour of its ground.
 
 **App color** in Settings is separate from the beans: seven ready colors, and one the person mixes with a hue and a strength.

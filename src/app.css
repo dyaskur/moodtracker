@@ -17,6 +17,8 @@
 	--soft: light-dark(#e5f2d6, #3c5744);
 	--soft-text: light-dark(#2c7944, #b9e3c1);
 	--paper: light-dark(#dff0c4, #3d5640); /* of the fortune cookie */
+	--taken: #55ac68;
+	--taken-strong: #37844c; /* a taken dose stays green in every app colour */
 
 	/* Beans. Their own colours are below, one set per theme. */
 	--ink: #1e1e1e; /* faces, and marks on coloured circles */
@@ -161,6 +163,7 @@ body {
 	max-width: 600px;
 	margin: 0 auto;
 	background: var(--bg);
+	transition-property: none; /* +layout.svelte reads the new background at once, also with reduced motion */
 	color: var(--text);
 	font-family: system-ui, sans-serif;
 	line-height: 1.4;

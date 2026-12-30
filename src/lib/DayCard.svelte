@@ -26,7 +26,7 @@
 		if (entry.dailyGoals?.length) list.push({ colour: 'accent', text: t('Daily Goals') + ' · ' + entry.dailyGoals.length });
 		if (entry.meds) {
 			const { taken, of, asNeeded } = doses(entry.meds);
-			list.push({ colour: 'accent', text: t('Meds {n}', { n: of ? `${taken}/${of}` : `×${asNeeded}` }) });
+			list.push({ colour: 'taken', text: t('Meds {n}', { n: of ? `${taken}/${of}` : `×${asNeeded}` }) });
 		}
 		return list;
 	});

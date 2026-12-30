@@ -70,7 +70,7 @@
 	.dose i { border: 2px solid var(--faint); background: none; color: transparent; }
 	.dose i.skipped { color: var(--muted); font-size: 1.3rem; }
 	.dose i :global(svg) { stroke-width: 3; }
-	.dose[aria-pressed='true'] i { border-color: var(--accent-strong); background: var(--accent-strong); color: #fff; }
+	.dose[aria-pressed='true'] i { border-color: var(--taken-strong); background: var(--taken-strong); color: #fff; }
 
 	footer { display: flex; justify-content: space-between; align-items: center; margin-top: 8px; padding-top: 10px; border-top: 1px solid var(--line); color: var(--muted); font-size: 0.81rem; }
 	footer button { margin: -12px 0; }
