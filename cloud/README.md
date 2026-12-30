@@ -30,12 +30,21 @@ Sign in, then confirm the account before uploading the journal. Disconnect pause
 
 ## HTTP contract
 
-The API currently requires the same origin as the app. `APP_ORIGIN` has no trailing slash. Every write must include that origin in its `Origin` header. Production cookies use `Secure`, `HttpOnly`, `SameSite=Lax` and the `__Host-` prefix. No cross-origin API or CORS is enabled.
+The website uses the API from its own origin. `APP_ORIGIN` has no trailing slash. Every write must include that origin in its `Origin` header. Production cookies use `Secure`, `HttpOnly`, `SameSite=Lax` and the `__Host-` prefix. CORS is limited to the phone app, below.
+
+The phone app's web view has the origin `https://localhost` (Android) or `capacitor://localhost` (iOS). Only these two get CORS, without credentials. Their cookies are ignored: they send the session as `Authorization: Bearer <token>`. Google refuses to sign in inside a web view, so the app logs in through the phone's browser:
+
+1. The app makes a random 64-digit hex verifier and opens `/api/auth/google?app=<SHA-256 of the verifier, in hex>`. Google always asks which account to use.
+2. The callback opens `lc.gj.moodtracker://auth?code=<code>`, or `?error=login_failed`. It sets no session in the browser.
+3. The app posts `{ "code", "verifier" }` to `/api/auth/app` and gets `{ "token" }`. The code works once, for two minutes, and only with the verifier, so another app that catches the link can't use it.
+
+This needs no migration and no change to the Google client.
 
 | Endpoint | Result |
 | --- | --- |
 | `GET /api/auth/google` | Start Google login with a ten-minute, single-use state and PKCE |
 | `GET /api/auth/callback` | Exchange the code, verify Google's account identity through OpenID Connect, set a 30-day session, return to Settings |
+| `POST /api/auth/app` | Exchange a phone app's login code for a 30-day session token |
 | `GET /api/session` | Stable internal account ID and verified email, or `{ "account": null }` when signed out; no token in the response |
 | `POST /api/auth/logout` | Revoke this session without deleting local or cloud records |
 | `POST /api/operations` | Apply one record change or return its conflict |
