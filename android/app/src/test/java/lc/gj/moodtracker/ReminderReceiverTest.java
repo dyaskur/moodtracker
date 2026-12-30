@@ -87,6 +87,40 @@ public class ReminderReceiverTest {
         assertNull(shadowOf(manager).getNotification(ID, 7));
     }
 
+    @Test public void newTextKeepsASnoozeAndReplacesAVisibleAlert() throws Exception {
+        Notification alert = fire();
+        rule.put("body", "Private");
+        ReminderReceiver.configure(context, plan);
+        assertEquals("Private", shadowOf(manager).getNotification(ID, 7).extras.getString(Notification.EXTRA_TEXT));
+        new ReminderReceiver().onReceive(context, shadowOf(alert.actions[1].actionIntent).getSavedIntent());
+        long until = state().getJSONObject("snoozed").getLong(ID);
+        rule.put("body", "Dose 2 of 2");
+        ReminderReceiver.configure(context, plan);
+        assertEquals(until, state().getJSONObject("snoozed").getLong(ID));
+        assertNull(shadowOf(manager).getNotification(ID, 7)); // still snoozed, so not back early
+    }
+
+    @Test public void firstAnswerStaysWhenTheDoseAlertsAgain() throws Exception {
+        new ReminderReceiver().onReceive(context, shadowOf(fire().actions[0].actionIntent).getSavedIntent());
+        rule.put("time", "10:00");
+        new ReminderReceiver().onReceive(context, shadowOf(fire().actions[2].actionIntent).getSavedIntent());
+        assertEquals(1, ReminderReceiver.pending(context).length());
+        assertEquals("taken", ReminderReceiver.pending(context).getJSONObject(0).getString("decision"));
+    }
+
+    @Test public void clockChangeShowsAnOverdueDoseButNotAnEarlyOne() throws Exception {
+        for (String time : new String[]{"23:59", "00:00"}) {
+            rule.put("time", time);
+            ReminderReceiver.configure(context, plan);
+            JSONObject state = state();
+            state.getJSONObject("due").put(ID, System.currentTimeMillis());
+            Files.write(file.toPath(), state.toString().getBytes());
+            new ReminderReceiver().onReceive(context, new Intent(Intent.ACTION_TIMEZONE_CHANGED));
+            assertEquals(time.equals("00:00"), shadowOf(manager).getNotification(ID, 7) != null);
+            assertTrue(state().getJSONObject("due").getLong(ID) > System.currentTimeMillis());
+        }
+    }
+
     @Test public void removingRuleInvalidatesActionsAndAlarm() throws Exception {
         Notification alert = fire();
         plan.put("rules", new JSONArray());
