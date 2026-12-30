@@ -1,0 +1,35 @@
+cloud/migrations/0002_play.sql
+  s_bfaa015b39861a::t_a8e71090403ab4 7-10
+cloud/src/play.ts
+  s_bfaa015b39861a::t_e9a54a005f3aca 11,21,42,49-50,53-56,59-63,73-74,79-80,82,101-102,143-145
+cloud/test/api.test.mjs
+  s_bfaa015b39861a::t_397d7b4cd6c5de 483,486,489,497-559,587,668
+docs/paid-sync.md
+  s_bfaa015b39861a::t_4ccd54cb27a72e 10-12,40-41
+src/lib/photos.ts
+  s_bfaa015b39861a::t_6a337be7b92cac 11,14-18
+src/lib/play-store.test.ts
+  s_bfaa015b39861a::t_4b13bd2670967d 5,73-99
+src/lib/play-store.ts
+  s_bfaa015b39861a::t_2dd53998976328 24-25,42-43,50-58,71,77
+src/lib/sync.ts
+  s_bfaa015b39861a::t_1dfb61d6394763 5,286-289
+src/lib/text.id.ts
+  s_bfaa015b39861a::t_b0e15b9e7d16b7 751
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "b17fd9c57ab8fb7380abd2368b242a632064f2d4b76747f8cd7350576df3892d",
+  "prompts": {},
+  "sessions": {
+    "s_bfaa015b39861a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4ab34325-7b54-485f-84e3-8ac176f4affb",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "unknown"
+    }
+  }
+}
