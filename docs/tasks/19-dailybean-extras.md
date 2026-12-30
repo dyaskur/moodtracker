@@ -30,6 +30,13 @@ A theme is five looks and something behind the calendar, as in [dailybean-themes
 - The colours are in `app.css` under `[data-beans]`, and the root element carries the chosen name. The charts use the same `--mood` variables, so they follow the theme. The dots for medications are now `--accent`, because "taken" has nothing to do with a mood.
 - To add a theme, add it to `THEMES` and give it colours and a `--notch`, the colour of its ground.
 
+**App color** in Settings is separate from the beans: seven ready colors, and one the person mixes with a hue and a strength.
+
+- "Leaf" is the design's own green, written by hand in `app.css`. Every other color comes from `--hue` and `--strength` under `[data-colour]`, in `oklch()`. The lightness of each shade is fixed there, so text can be read in every hue, light and dark. A browser test measures that.
+- Beans, levels, sleep, medications and warnings keep their colors, because those mean something.
+- `settings.colour` has the two numbers, so `app.html` can set them before the first paint. To add a ready color, add it to `COLOURS` in `src/lib/colours.ts`.
+- The choice stays on the device. An older version of the app refuses synced settings that it doesn't know, and its sync would stop.
+
 ## 3 More report cards
 
 - Sleep Analysis is in the monthly report. Every day is a column from 6 PM the evening before to 6 PM, so a night is one piece, and naps stand below it. Above the chart are the usual bedtime, the usual wake-up time and the average length.

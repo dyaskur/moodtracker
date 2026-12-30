@@ -12,6 +12,7 @@
 	import WearSync from '#lib/WearSync.svelte';
 	import NotificationSync from '#lib/NotificationSync.svelte';
 	import Lock from '#lib/Lock.svelte';
+	import { applyColour, toHex } from '#lib/colours.ts';
 	import { checkLock } from '#lib/lock.svelte.ts';
 	import Restoring from '#lib/Restoring.svelte';
 	import { initializePreferences, settings } from '#lib/settings.svelte.ts';
@@ -48,8 +49,9 @@
 	$effect(() => {
 		document.documentElement.dataset.theme = settings.theme;
 		document.documentElement.dataset.beans = settings.beans;
+		applyColour(settings.colour);
 		void dark.current; // the page changes its colour by itself, and the phone's status bar has to follow
-		document.querySelector<HTMLMetaElement>('[name=theme-color]')!.content = getComputedStyle(document.body).backgroundColor;
+		document.querySelector<HTMLMetaElement>('[name=theme-color]')!.content = toHex(getComputedStyle(document.body).backgroundColor);
 	});
 	$effect(() => {
 		const timer = setInterval(look, 60_000); // the app can stay open past midnight

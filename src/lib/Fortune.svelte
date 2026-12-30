@@ -36,8 +36,8 @@
 	.opened .big { cursor: default; }
 	.stage:not(.opened) .big { animation: wiggle 1.8s ease-in-out infinite; }
 	@keyframes wiggle { 0%, 70%, 100% { transform: none; } 78% { transform: rotate(-5deg); } 88% { transform: rotate(5deg); } }
-	.paper { position: relative; display: grid; gap: 6px; width: min(280px, 78vw); margin: 0; padding: 22px 22px 26px; border-radius: 4px 4px 22px 4px; background: light-dark(#dff0c4, #3d5640); font-size: 1.06rem; font-weight: 600; line-height: 1.35; text-wrap: balance; animation: rise 0.45s ease-out; }
-	.paper small { color: light-dark(#356b42, #a9d8b2); font-size: 0.81rem; }
+	.paper { position: relative; display: grid; gap: 6px; width: min(280px, 78vw); margin: 0; padding: 22px 22px 26px; border-radius: 4px 4px 22px 4px; background: var(--paper); font-size: 1.06rem; font-weight: 600; line-height: 1.35; text-wrap: balance; animation: rise 0.45s ease-out; }
+	.paper small { color: var(--soft-text); font-size: 0.81rem; }
 	@keyframes rise { from { opacity: 0; transform: translateY(90px) scale(0.5); } }
 	.after { margin: 18px 0 0 !important; color: var(--muted); font-size: 0.875rem; }
 	@media (prefers-reduced-motion: reduce) { .stage:not(.opened) .big { animation: none; } }

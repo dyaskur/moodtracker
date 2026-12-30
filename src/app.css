@@ -16,6 +16,7 @@
 	--accent-text: light-dark(#2e7d46, #7ccb8d);
 	--soft: light-dark(#e5f2d6, #3c5744);
 	--soft-text: light-dark(#2c7944, #b9e3c1);
+	--paper: light-dark(#dff0c4, #3d5640); /* of the fortune cookie */
 
 	/* Beans. Their own colours are below, one set per theme. */
 	--ink: #1e1e1e; /* faces, and marks on coloured circles */
@@ -74,6 +75,26 @@
 
 [data-theme='light'] { color-scheme: light; }
 [data-theme='dark'] { color-scheme: dark; }
+
+/* Any other colour for the app, from a --hue and a --strength. Only those two differ, and lightness decides what can be read, so every hue is as readable as the next.
+   Also on a sample in Settings. What means something keeps its colour: beans, levels, sleep, medications and warnings. */
+[data-colour] {
+	--bg: light-dark(oklch(0.962 calc(0.014 * var(--strength)) var(--hue)), oklch(0.215 calc(0.012 * var(--strength)) var(--hue)));
+	--card: light-dark(#ffffff, oklch(0.27 calc(0.015 * var(--strength)) var(--hue)));
+	--faint: light-dark(oklch(0.885 calc(0.016 * var(--strength)) var(--hue)), oklch(0.41 calc(0.018 * var(--strength)) var(--hue)));
+	--line: light-dark(oklch(0.946 calc(0.012 * var(--strength)) var(--hue)), oklch(0.35 calc(0.016 * var(--strength)) var(--hue)));
+	--inset: light-dark(oklch(0.977 calc(0.009 * var(--strength)) var(--hue)), oklch(0.31 calc(0.016 * var(--strength)) var(--hue)));
+	--accent: oklch(0.65 calc(0.13 * var(--strength)) var(--hue));
+	--accent-strong: oklch(0.512 calc(0.125 * var(--strength)) var(--hue));
+	--accent-text: light-dark(oklch(0.485 calc(0.125 * var(--strength)) var(--hue)), oklch(0.79 calc(0.1 * var(--strength)) var(--hue)));
+	--soft: light-dark(oklch(0.94 calc(0.04 * var(--strength)) var(--hue)), oklch(0.41 calc(0.055 * var(--strength)) var(--hue)));
+	--soft-text: light-dark(oklch(0.465 calc(0.12 * var(--strength)) var(--hue)), oklch(0.89 calc(0.06 * var(--strength)) var(--hue)));
+	--paper: light-dark(oklch(0.925 calc(0.055 * var(--strength)) var(--hue)), oklch(0.42 calc(0.055 * var(--strength)) var(--hue)));
+	--day-empty: light-dark(oklch(0.93 calc(0.012 * var(--strength)) var(--hue)), oklch(0.31 calc(0.014 * var(--strength)) var(--hue)));
+	--tile: light-dark(oklch(0.955 calc(0.008 * var(--strength)) var(--hue)), oklch(0.345 calc(0.016 * var(--strength)) var(--hue)));
+	--tile-on: light-dark(oklch(0.957 calc(0.022 * var(--strength)) var(--hue)), oklch(0.925 calc(0.022 * var(--strength)) var(--hue)));
+	--tile-ring: light-dark(oklch(0.89 calc(0.04 * var(--strength)) var(--hue)), transparent);
+}
 
 /* Bean themes: 5 great, 4 good, 3 okay, 2 bad, 1 awful. The shapes are in themes.ts; these colours are here because the charts use them too. */
 :root, [data-beans='classic'] {

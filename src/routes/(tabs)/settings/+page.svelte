@@ -3,6 +3,8 @@
 	import { dev } from '$app/env';
 	import Bean from '#lib/Bean.svelte';
 	import Conditions from '#lib/Conditions.svelte';
+	import Colours from '#lib/Colours.svelte';
+	import { COLOURS } from '#lib/colours.ts';
 	import CloudSync from '#lib/CloudSync.svelte';
 	import { cloudAvailable } from '#lib/sync.ts';
 	import Glyph from '#lib/Glyph.svelte';
@@ -45,6 +47,7 @@
 	}
 
 	let decorating = $state(false);
+	let colouring = $state(false);
 	let tracking = $state(false);
 	function track(condition: string) {
 		const on = settings.conditions.includes(condition);
@@ -73,6 +76,7 @@
 			{/each}
 		</div>
 	</div>
+	<button onclick={() => (colouring = true)}>{t('App color')} <span>{t(settings.colour.id === 'own' ? 'Your own' : COLOURS[settings.colour.id].name)}<Glyph name="right" size={18} /></span></button>
 	<button onclick={() => (decorating = true)}>{t('Bean theme')} <span>{t(THEMES[settings.beans].name)}<Glyph name="right" size={18} /></span></button>
 	<div role="radiogroup" aria-label={t('Week starts on')}>
 		{t('Week starts on')}
@@ -113,6 +117,8 @@
 		<button class="quiet" onclick={() => setPin('')}>{t('Turn off')}</button>
 	{/if}
 </Sheet>
+
+<Sheet bind:open={colouring} title={t('App color')}><Colours /></Sheet>
 
 <Sheet bind:open={decorating} title={t('Bean theme')}>
 	<div class="themes" role="radiogroup" aria-label={t('Bean theme')}>

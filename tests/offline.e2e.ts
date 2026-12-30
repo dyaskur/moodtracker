@@ -391,3 +391,54 @@ test('the report counts days in a row, and its mood graph opens and marks days',
 	await expect(flow).toBeVisible();
 	await expect(row).toHaveCount(0);
 });
+
+test('the app takes a ready or a mixed color, keeps it, and stays readable in every one', async ({ page }) => {
+	const accent = () => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--accent-strong') + getComputedStyle(document.body).backgroundColor);
+	await page.goto('/settings');
+	const leaf = await accent();
+	await page.getByRole('button', { name: /App color/ }).click();
+	await page.getByText('Ocean', { exact: true }).click();
+	await expect.poll(accent).not.toBe(leaf);
+	await expect(page.getByRole('slider')).toHaveCount(0);
+	await page.getByText('Your own', { exact: true }).last().click();
+	await page.getByRole('slider', { name: 'Color', exact: true }).fill('320');
+	await page.getByRole('slider', { name: 'Color strength' }).fill('0.6');
+	const own = () => page.evaluate(() => [document.documentElement.style.getPropertyValue('--hue'), document.documentElement.style.getPropertyValue('--strength'), document.documentElement.hasAttribute('data-colour')]);
+	await expect.poll(own).toEqual(['320', '0.6', true]);
+	await expect(page.locator('meta[name=theme-color]')).toHaveAttribute('content', /^#[0-9a-f]{6}$/); // also for a phone that doesn't know oklch()
+
+	// Before the app itself starts, so nothing flashes green.
+	await page.route('**/_app/**/*.js', (route) => route.abort());
+	await page.reload();
+	expect(await own()).toEqual(['320', '0.6', true]);
+	await page.unroute('**/_app/**/*.js');
+	await page.reload();
+	await expect(page.getByRole('button', { name: /App color/ })).toContainText('Your own');
+
+	const worst = await page.evaluate(() => {
+		const root = document.documentElement;
+		const probe = document.body.appendChild(document.createElement('p'));
+		const context = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
+		const light = (name: string) => {
+			probe.style.color = name.startsWith('#') ? name : `var(${name})`;
+			context.fillStyle = getComputedStyle(probe).color;
+			context.fillRect(0, 0, 1, 1);
+			const [r, g, b] = [...context.getImageData(0, 0, 1, 1).data].map((n) => (n / 255 <= 0.04045 ? n / 255 / 12.92 : ((n / 255 + 0.055) / 1.055) ** 2.4));
+			return 0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05;
+		};
+		const pairs = [['#fff', '--accent-strong'], ['--soft-text', '--soft'], ['--soft-text', '--paper'], ...['--bg', '--card', '--inset'].flatMap((back) => [['--accent-text', back], ['--muted', back], ['--text', back]]), ['--muted', '--tile']];
+		let worst = { contrast: 99, where: '' };
+		for (const theme of ['light', 'dark']) for (let hue = 0; hue < 360; hue += 15) for (const strength of [0, 0.7, 1.4]) {
+			root.dataset.theme = theme;
+			root.style.setProperty('--hue', `${hue}`);
+			root.style.setProperty('--strength', `${strength}`);
+			for (const [text, back] of pairs) {
+				const [a, b] = [light(text), light(back)];
+				const contrast = Math.max(a, b) / Math.min(a, b);
+				if (contrast < worst.contrast) worst = { contrast, where: `${text} on ${back}, ${theme}, hue ${hue}, strength ${strength}` };
+			}
+		}
+		return worst;
+	});
+	expect(worst.contrast, worst.where).toBeGreaterThanOrEqual(4.5);
+});
