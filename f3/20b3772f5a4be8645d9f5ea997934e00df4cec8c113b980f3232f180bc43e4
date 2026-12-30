@@ -1,0 +1,41 @@
+docs/tasks/19-dailybean-extras.md
+  s_bfaa015b39861a::t_d012b3fedc474b 39-40
+src/lib/report/DeepDive.svelte
+  s_bfaa015b39861a::t_407f5e70e25180 13,55
+src/lib/report/IconSheet.svelte
+  s_bfaa015b39861a::t_d16dd83dd7aed8 1-18
+src/lib/report/MoodFlow.svelte
+  s_bfaa015b39861a::t_3069fad431737e 1-4,6-11,13-16,18-20,24,26-60,63-67,71-79,81-96,98,102-111,117-118,120-128,131,133-147
+src/lib/report/Streak.svelte
+  s_bfaa015b39861a::t_45239d795ab413 1-39
+src/lib/settings.svelte.ts
+  s_bfaa015b39861a::t_263880066d5bf5 19
+src/lib/stats.test.ts
+  s_bfaa015b39861a::t_a8ab59a11e96d4 2,83-91
+src/lib/stats.ts
+  s_bfaa015b39861a::t_afe958f8d545d7 2,82-92
+src/lib/text.id.ts
+  s_bfaa015b39861a::t_d3908785849d4c 389-397,431
+src/routes/(tabs)/report/+page.svelte
+  s_bfaa015b39861a::t_86406693cbe191 28,32,61,117,127
+src/routes/(tabs)/settings/+page.svelte
+  s_bfaa015b39861a::t_12eca066d5c2ce 85
+tests/offline.e2e.ts
+  s_bfaa015b39861a::t_3cf29cae4a864b 347-393
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "f320b3772f5a4be8645d9f5ea997934e00df4cec8c113b980f3232f180bc43e4",
+  "prompts": {},
+  "sessions": {
+    "s_bfaa015b39861a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4ab34325-7b54-485f-84e3-8ac176f4affb",
+        "model": "unknown"
+      },
+      "human_author": "unknown"
+    }
+  }
+}
