@@ -17,6 +17,7 @@ export interface Entry {
 	scales: Partial<Record<string, Level>>; // by Scale or row id, the strongest level that day; missing = not logged
 	mixed?: true; // elevated and depressed at the same time, and not one after the other
 	sleep?: Sleep[]; // [] = didn't sleep; missing = not logged
+	dailyGoals?: string[]; // completed goal ids
 	meds?: Record<string, { dose: string; taken: number; of: number }>; // by med id; of = 0 for as needed
 	exercise?: { name: string; minutes: number }[]; // never empty
 	steps?: number; // 0 is a value; missing = not logged
@@ -47,12 +48,13 @@ export const COLOURS = ['teal', 'pink', 'olive', 'brown'] as const; // of added 
 export interface Block {
 	id: string;
 	name: string;
-	kind: 'goals' | 'scales' | 'sleep' | 'exercise' | 'steps' | 'meds' | 'icons' | 'note' | 'photos';
+	kind: 'dailyGoals' | 'goals' | 'scales' | 'sleep' | 'exercise' | 'steps' | 'meds' | 'icons' | 'note' | 'photos';
 	order: number;
 	hidden?: boolean;
 	always?: boolean; // whether a day shows it without asking; missing = as isMain() in store.svelte.ts says
 	collapsed?: boolean;
 	icons: Icon[]; // empty unless kind is 'icons'
+	tasks?: DailyGoal[]; // only on Daily Goals
 	rows?: Row[]; // only when kind is 'scales'
 }
 
@@ -65,6 +67,16 @@ export interface Med {
 	until?: string; // first day without it
 	pauses?: { from: string; until: string }[]; // times it was stopped and started again
 	order: number;
+}
+
+export interface DailyGoal {
+	id: string;
+	name: string;
+	emoji: string;
+	from: string;
+	until?: string; // first day without this version
+	once?: true; // for one day only; an ended daily goal has `until` as well
+	reminder?: string; // local HH:MM
 }
 
 export interface Goal {

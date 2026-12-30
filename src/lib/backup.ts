@@ -1,5 +1,7 @@
+import { separate } from './cloud-contract.ts';
+import { mergeVersions } from './daily-goals.ts';
 import { fromKey, toKey } from './dates.ts';
-import { COLOURS, db, newId, PLAN_FIELDS, type PlanStep, type Block, type Entry, type Goal, type Med, type Scale } from './db.ts';
+import { COLOURS, db, newId, PLAN_FIELDS, type PlanStep, type Block, type DailyGoal, type Entry, type Goal, type Med, type Scale } from './db.ts';
 import { MOST } from './goals.ts';
 import { SCALES } from './levels.ts';
 import { MAX_PHOTOS } from './photos.ts';
@@ -10,7 +12,7 @@ import { THEMES, type Theme } from './themes.ts';
 import { keyOf, trackedRestore } from './sync-db.ts';
 export { validCloudData } from './cloud-contract.ts';
 
-const VERSION = 4; // 4 adds the safety plan; older apps would silently drop it. 3 added note titles/tags; 2 added custom scales and sleep hours.
+const VERSION = 5; // 5 adds Daily Goals. 4 adds the safety plan; older apps would silently drop it. 3 added note titles/tags; 2 added custom scales and sleep hours.
 const START = '{"app":"moodtracker",';
 
 /** The settings that belong to the person. The PIN and what this device was told or asked stay out. */
@@ -96,6 +98,7 @@ const checks = {
 		scales: record(text, whole(0, 3)),
 		mixed: maybe(oneOf([true])),
 		sleep: maybe((v) => list(period)(v) || list(hours, 1, 1)(v)), // the day page shows either the times or the hours
+		dailyGoals: maybe((v) => list(text)(v) && new Set(v as string[]).size === (v as string[]).length),
 		meds: maybe(record(text, shape({ dose: text, taken: whole(0, 1000), of: whole(0, 1000) }))),
 		exercise: maybe(list(shape({ name: text, minutes: whole(1, 1440) }), 1)),
 		steps: maybe(whole(0, 999_999)),
@@ -109,10 +112,11 @@ const checks = {
 	blocks: list(shape({
 		id: text,
 		name: text,
-		kind: oneOf(['goals', 'scales', 'sleep', 'exercise', 'steps', 'meds', 'icons', 'note', 'photos']),
+		kind: oneOf(['dailyGoals', 'goals', 'scales', 'sleep', 'exercise', 'steps', 'meds', 'icons', 'note', 'photos']),
 		hidden: yesNo,
 		always: yesNo,
 		collapsed: yesNo,
+		tasks: maybe((v) => list(shape({ id: text, name: text, emoji: text, from: date, until: maybe(date), once: maybe(oneOf([true])), reminder: maybe(time) }))(v) && separate(v as DailyGoal[])),
 		rows: maybe(list(shape({ id: text, name: text, colour: maybe(oneOf(COLOURS)), hidden: yesNo }))),
 		icons: list(shape({ id: text, label: text, image, hidden: yesNo }))
 	}), 1),
@@ -165,12 +169,13 @@ export async function readBackup(file: Blob): Promise<Backup> {
 const both = <Item extends { id: string }>(mine: Item[], theirs: Item[]) => [...mine, ...theirs.filter(({ id }) => !mine.some((item) => item.id === id))];
 
 /** Blocks keep the names and order they have here. Icons and added rows that are missing here come along, because the days in the file use them. */
-function bothBlocks(mine: Block[], theirs: Block[]) {
+function bothBlocks(mine: Block[], theirs: Block[], days: Entry[]) {
 	const known = new Set(mine.flatMap((block) => block.icons.map(({ id }) => id)));
 	const fresh = theirs.map((block) => ({ ...block, icons: block.icons.filter(({ id }) => !known.has(id)), rows: block.rows?.filter(({ colour }) => colour) }));
 	return both(mine, fresh).map((block) => {
 		const other = mine.includes(block) && fresh.find(({ id }) => id === block.id);
 		if (!other) return block;
+		if (other.tasks) block = { ...block, tasks: mergeVersions(block.tasks ?? [], other.tasks, days) };
 		return { ...block, icons: [...block.icons, ...other.icons], ...(other.rows?.length && { rows: both(block.rows ?? [], other.rows) }) };
 	});
 }
@@ -212,7 +217,7 @@ export const restore = (backup: Backup, how: 'replace' | 'merge', scope?: { acco
 		const newest = new Map((await db.entries.toArray()).map((day) => [day.date, day]));
 		for (const day of days) if (day.updatedAt > (newest.get(day.date)?.updatedAt ?? -1)) newest.set(day.date, day);
 		days = [...newest.values()];
-		blocks = bothBlocks(withNew(await db.blocks.orderBy('order').toArray()), blocks);
+		blocks = bothBlocks(withNew(await db.blocks.orderBy('order').toArray()), blocks, days);
 		meds = bothMeds(await db.meds.orderBy('order').toArray(), meds);
 		goals = both(await db.goals.orderBy('order').toArray(), goals);
 	}
