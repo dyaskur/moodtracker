@@ -17,7 +17,8 @@ export function logMed(date: string, med: Med, taken: number, slots?: string) {
 				.map((m) => [m.id, { dose: m.dose, taken: 0, of: m.perDay }])
 		));
 		meds[med.id] = { ...(meds[med.id] ?? { dose: med.dose, of: med.perDay }), taken };
-		if (slots) meds[med.id].slots = slots;
+		// Only up to four doses have slots. A day from a backup can have more, and keeps a count.
+		if (slots && meds[med.id].of <= 4) meds[med.id].slots = slots;
 		else delete meds[med.id].slots;
 		// Zero as-needed doses is the same as not logged.
 		if (!taken && !meds[med.id].of) delete meds[med.id];
@@ -33,7 +34,7 @@ export function doseSlots(row: { slots?: string; taken: number; of: number }) {
 
 export function markDose(date: string, med: Med, slot: number, status: 't' | 's' | '-') {
 	const row = entries.get(date)?.meds?.[med.id] ?? { taken: 0, of: med.perDay };
-	if (!Number.isInteger(slot) || slot < 0 || slot >= row.of || row.of > 4) return false;
+	if (!Number.isInteger(slot) || slot < 0 || slot >= row.of) return false;
 	const slots = doseSlots(row).split('');
 	slots[slot] = status;
 	return logMed(date, med, slots.filter(s => s === 't').length, slots.join(''));
