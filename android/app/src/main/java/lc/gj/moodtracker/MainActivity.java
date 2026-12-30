@@ -10,6 +10,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(WearBridgePlugin.class);
         registerPlugin(RemindersPlugin.class);
         registerPlugin(PlayStorePlugin.class);
+        registerPlugin(GoogleLoginPlugin.class);
         super.onCreate(savedInstanceState);
     }
 }
