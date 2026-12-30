@@ -2,7 +2,7 @@ import { beforeEach, expect, test, vi } from 'vitest';
 
 const play = vi.hoisted(() => ({ offers: vi.fn(), buy: vi.fn(), restore: vi.fn(), manage: vi.fn() }));
 vi.mock('@capacitor/core', () => ({ Capacitor: { getPlatform: () => 'android', isNativePlatform: () => true }, registerPlugin: () => play }));
-const { buy, restorePurchases, unfinished } = await import('./play-store.ts');
+const { buy, findPurchases, restorePurchases, unfinished } = await import('./play-store.ts');
 
 const saved = new Map<string, string>();
 vi.stubGlobal('localStorage', { getItem: (key: string) => saved.get(key) ?? null, setItem: (key: string, value: string) => saved.set(key, value), removeItem: (key: string) => saved.delete(key) });
@@ -69,4 +69,31 @@ test("another account's purchase gives nothing", async () => {
 	await expect(restorePurchases('me')).rejects.toThrow('purchase_refused');
 	play.restore.mockResolvedValue({ receipts: [] });
 	expect(await restorePurchases('me')).toBe('none');
+});
+
+test('coming back online during checkout does not lose a payment that is still pending', async () => {
+	const sheet = Promise.withResolvers<object>();
+	play.buy.mockReturnValueOnce(sheet.promise);
+	const buying = buy('cloud_lifetime', { price: '$5.99', launch: false }, 'me');
+	play.restore.mockResolvedValue({ receipts: [] });
+	expect(await restorePurchases('me')).toBe('none');
+	expect(unfinished()).toBe(true);
+	sheet.resolve(receipt({ pending: true }));
+	expect(await buying).toBe('pending');
+	expect(unfinished()).toBe(true);
+	await restorePurchases('me');
+	expect(unfinished()).toBe(false);
+});
+
+test('a subscription started again in the Play Store is confirmed without opening Settings', async () => {
+	vi.useFakeTimers();
+	play.restore.mockResolvedValue({ receipts: [...receipt({ acknowledged: true }).receipts, ...receipt({ product: 'cloud_premium', token: 'two' }).receipts] });
+	server.mockImplementation(async () => answer(200));
+	expect(await findPurchases('me', false)).toBe(true);
+	expect(server.mock.calls.map(([, { body }]) => JSON.parse(body).token)).toEqual(['two']);
+	expect(await findPurchases('me', false)).toBe(false); // not at every return to the app
+	vi.advanceTimersByTime(11 * 60_000);
+	await findPurchases('me', true);
+	expect(server).toHaveBeenCalledTimes(3);
+	vi.useRealTimers();
 });

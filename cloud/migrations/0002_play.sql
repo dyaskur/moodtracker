@@ -4,8 +4,10 @@ CREATE TABLE play_purchases (
   user_id TEXT NOT NULL REFERENCES users(id),
   product TEXT NOT NULL,
   expires INTEGER NOT NULL,
-  checked INTEGER NOT NULL,
-  acknowledged INTEGER NOT NULL
+  checked INTEGER NOT NULL, -- when Google last told its state
+  acknowledged INTEGER NOT NULL,
+  tried INTEGER NOT NULL DEFAULT 0, -- when Google last answered, also without knowing it
+  final INTEGER NOT NULL DEFAULT 0 -- ended for good: a hold or a pause isn't
 );
 CREATE INDEX purchases_account ON play_purchases(user_id, checked);
 CREATE TABLE launch_slots (
