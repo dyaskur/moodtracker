@@ -163,7 +163,7 @@ async function route(request: Request, env: Env): Promise<Response> {
 			// One atomic reservation bounds published and orphaned uploads, including concurrent requests.
 			// Pre-release limits: 100 MiB/1,000 photos per account, 1 GiB/10,000 for the deployment.
 			if (entitlement) {
-				await cleanPhotos(env, account.id);
+				await cleanPhotos(env, account.id).catch(() => {}); // the next one finishes it
 				if (!await markUnused(env, account.id, photo[1])) return error('temporarily_unavailable', 503);
 				await env.DB.prepare(`INSERT INTO photo_uploads(user_id,id,bytes)
 					SELECT ?,?,? WHERE (SELECT COALESCE(SUM(bytes),0) FROM photo_uploads WHERE user_id=?) + ? <= ?
