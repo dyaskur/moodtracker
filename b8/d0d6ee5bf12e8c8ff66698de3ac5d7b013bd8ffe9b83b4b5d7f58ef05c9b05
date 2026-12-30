@@ -1,0 +1,45 @@
+cloud/README.md
+  s_bfaa015b39861a::t_5c490ae01a4e8b 50
+cloud/src/account.ts
+  s_bfaa015b39861a::t_26ab7ed820d5d0 1-24
+cloud/src/auth.ts
+  s_bfaa015b39861a::t_999c9311e07f1b 56-58,70
+cloud/src/index.ts
+  s_bfaa015b39861a::t_6b6f218a2b60a0 4-5,63-67
+cloud/test/api.test.mjs
+  s_bfaa015b39861a::t_88c0bf3acb64c5 570-613
+scripts/test-sync.mjs
+  s_bfaa015b39861a::t_78422d54b12bf9 896-926
+src/lib/CloudSync.svelte
+  s_bfaa015b39861a::t_2ef63541c88ef5 4-5,17,27,47,61,93
+src/lib/DeleteAccount.svelte
+  s_bfaa015b39861a::t_e50bbf817dca16 1-37
+src/lib/PrivacyLink.svelte
+  s_bfaa015b39861a::t_b5d748c4d681b7 1-12
+src/lib/sync-db.ts
+  s_bfaa015b39861a::t_d6bd40ac947e95 83-92,95-96
+src/lib/sync.ts
+  s_bfaa015b39861a::t_79ffe6842dbb84 9,178,221-236
+src/lib/text.id.ts
+  s_bfaa015b39861a::t_018ce73216ffd4 775-784
+src/routes/(tabs)/settings/+page.svelte
+  s_bfaa015b39861a::t_f72ade21a24a74 12,102-103,149
+src/service-worker/index.ts
+  s_bfaa015b39861a::t_61ddc9fd6f88c2 7-8
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "b8d0d6ee5bf12e8c8ff66698de3ac5d7b013bd8ffe9b83b4b5d7f58ef05c9b05",
+  "prompts": {},
+  "sessions": {
+    "s_bfaa015b39861a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4ab34325-7b54-485f-84e3-8ac176f4affb",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "unknown"
+    }
+  }
+}
