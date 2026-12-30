@@ -1,0 +1,25 @@
+apply plugin: 'com.android.application'
+
+android {
+    sourceSets.main.res.srcDir '../shared/res'
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    namespace 'lc.gj.moodtracker.wear'
+    compileSdk rootProject.ext.compileSdkVersion
+    defaultConfig {
+        applicationId 'lc.gj.moodtracker'
+        minSdk 30
+        targetSdk rootProject.ext.targetSdkVersion
+        versionCode 10006
+        versionName '1.0'
+    }
+}
+
+dependencies {
+    implementation 'com.google.android.gms:play-services-wearable:19.0.0'
+    implementation 'androidx.wear.tiles:tiles:1.5.0'
+    implementation 'androidx.wear.watchface:watchface-complications-data-source:1.2.1'
+    implementation 'com.google.guava:guava:33.4.8-android'
+}

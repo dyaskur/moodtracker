@@ -59,6 +59,7 @@ export const ID = {
 	'Save your mood as {mood}?': 'Simpan mood sebagai {mood}?',
 	'Change your mood from {before} to {after}?': 'Ubah mood dari {before} menjadi {after}?',
 	'Home Screen widget': 'Widget layar utama',
+	'Share daily goals and check-ins with paired watches. The Home Screen widget setting controls mood visibility. Open and unlock this app to import changes. Turning this off discards pending watch changes.': 'Bagikan target harian dan catatan suasana hati dengan jam tangan yang dipasangkan. Pengaturan widget layar utama mengatur tampilan suasana hati. Buka aplikasi dan kunci PIN untuk mengimpor perubahan. Jika dinonaktifkan, perubahan yang tertunda akan dibuang.',
 	'Check in from your Home Screen by tapping a bean.': 'Catat mood dari layar utama dengan mengetuk bean.',
 	"Show today's mood": 'Tampilkan mood hari ini',
 	'Anyone who sees your Home Screen can see it, even with a PIN lock.': 'Siapa pun yang melihat layar utama Anda bisa melihatnya, meskipun ada kunci PIN.',
