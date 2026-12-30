@@ -1,0 +1,37 @@
+android/app/src/main/java/lc/gj/moodtracker/PlayStorePlugin.java
+  s_bfaa015b39861a::t_e63353fdcd6dc1 12,15,26,40-41,43-44,49-57
+cloud/README.md
+  s_bfaa015b39861a::t_928eb68d5247db 85
+cloud/migrations/0002_play.sql
+  s_bfaa015b39861a::t_827ec30fcf05d3 36
+cloud/src/index.ts
+  s_bfaa015b39861a::t_8304b25fa20fee 115-120,141-142,167
+cloud/src/photo-cleanup.ts
+  s_bfaa015b39861a::t_518566e945ffba 4,6-8,12-20,22-27
+cloud/src/play.ts
+  s_bfaa015b39861a::t_cc4983ca374e19 3,108-109,111-113
+cloud/test/api.test.mjs
+  s_bfaa015b39861a::t_036219c0f732c4 490-493,543-562
+src/lib/CloudPlan.svelte
+  s_bfaa015b39861a::t_096bbeaf3a3cec 28,34-39,53
+src/lib/play-store.test.ts
+  s_bfaa015b39861a::t_1cf617a7ea57a9 40-42,50-62
+src/lib/play-store.ts
+  s_bfaa015b39861a::t_4f2fad8f50d43c 28,33,39,46,54-55,61,64
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "87908fa03f93dd34299b50799b2e41a2e2c9f0a7815d327fdb8cc10a771d247c",
+  "prompts": {},
+  "sessions": {
+    "s_bfaa015b39861a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4ab34325-7b54-485f-84e3-8ac176f4affb",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "unknown"
+    }
+  }
+}
