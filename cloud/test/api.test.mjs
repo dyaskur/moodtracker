@@ -438,6 +438,54 @@ test('the phone app logs in through the browser and syncs with a bearer token', 
 	assert.deepEqual(await (await a.call('/api/session', web)).json(), { account });
 });
 
+test("Android's account picker signs in to the same journal, and its answer works once", async (t) => {
+	const a = await app(t);
+	const phone = 'https://localhost';
+	const other = generateKeyPairSync('rsa', { modulusLength: 2048 }).privateKey;
+	const post = (path, body, headers = {}) => a.call(path, undefined, { method: 'POST', body, headers: { Origin: phone, ...headers } });
+	const start = async () => {
+		const response = await post('/api/auth/native/start');
+		assert.equal(response.status, 200);
+		const { nonce, clientId } = await response.json();
+		assert.equal(clientId, 'test-client');
+		return nonce;
+	};
+	const seconds = Math.floor(Date.now() / 1000);
+	const signed = (nonce, claims = {}, key = privateKey, header = {}) => {
+		const payload = `${base64({ alg: 'RS256', kid: 'test', ...header })}.${base64({ iss: 'https://accounts.google.com', sub: 'alice', aud: 'test-client', azp: 'android-client', email: 'alice@example.test', email_verified: true, iat: seconds, exp: seconds + 300, nonce, ...claims })}`;
+		return `${payload}.${sign('RSA-SHA256', Buffer.from(payload), key).toString('base64url')}`;
+	};
+	const trade = (idToken) => post('/api/auth/native', JSON.stringify({ idToken }));
+
+	const nonce = await start();
+	for (const bad of [
+		signed(nonce, { aud: 'another-app' }), signed(nonce, { iss: 'https://evil.test' }), signed(nonce, { iat: seconds - 900, exp: seconds - 600 }), signed(nonce, { exp: undefined }),
+		signed(nonce, { email_verified: false }), signed(nonce, { email: undefined }), signed(nonce, { sub: undefined }), signed(undefined), signed('f'.repeat(64)),
+		signed(nonce, {}, other), `${base64({ alg: 'none' })}.${signed(nonce).split('.')[1]}.`, 'x', 1, null
+	]) assert.equal((await trade(bad)).status, 400);
+	for (const body of ['null', '[]', '{}']) assert.equal((await post('/api/auth/native', body)).status, 400);
+	assert.equal((await post('/api/auth/native', '')).status, 400);
+	assert.equal((await post('/api/auth/native', 'x'.repeat(9000))).status, 413);
+	assert.equal((await a.db.prepare('SELECT COUNT(*) AS n FROM users').first()).n, 0);
+
+	const token = signed(nonce); // none of the refused ones used up the nonce
+	const [first, second] = await Promise.all([trade(token), trade(token)]);
+	assert.deepEqual([first.status, second.status].sort(), [200, 400]);
+	const winner = first.status === 200 ? first : second;
+	assert.equal(winner.headers.get('Set-Cookie'), null);
+	const bearer = { Origin: phone, Authorization: `Bearer ${(await winner.json()).token}` };
+	const { account } = await (await a.call('/api/session', undefined, { headers: bearer })).json();
+	assert.deepEqual(await (await a.call('/api/session', await a.login('alice'))).json(), { account }); // the same person as on the website
+
+	const late = await start();
+	await a.db.prepare('UPDATE oauth_attempts SET expires_at = 0').run();
+	assert.equal((await trade(signed(late))).status, 400);
+	// Only for the app. The website has cookies, and never gets a token to keep.
+	for (const path of ['/api/auth/native/start', '/api/auth/native']) assert.equal((await post(path, '{}', { Origin: origin })).status, 403);
+	const off = await app(t, false);
+	assert.equal((await off.call('/api/auth/native/start', undefined, { method: 'POST', headers: { Origin: phone } })).status, 503);
+});
+
 test('Play receipts bind to one journal, survive retries and enforce expiry and quotas', async t => {
 	let owner, ack = 0, state = 'PURCHASED', sub = 'SUBSCRIPTION_STATE_ACTIVE';
 	const a = await app(t, true, origin, 'dist/index.js', (path, method) => {

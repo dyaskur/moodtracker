@@ -96,6 +96,8 @@ await Promise.all(Object.entries(SIZES).map(async ([size, options]) => {
 		where = `${screen}, ${size}`;
 		await page.goto(site + path, { waitUntil: 'networkidle' });
 		await page.addStyleTag({ content: 'body { font-family: Roboto, system-ui }' }); // as on Android; the font of GitHub's machines is wider and breaks labels
+		// Right after a deploy a picture can take longer than the page.
+		await page.waitForFunction(() => [...document.images].every((image) => image.complete && image.naturalWidth), null, { timeout: 15_000 }).catch(() => {});
 		// The host answers a missing file with the calendar page, so a broken picture gives no other sign.
 		for (const src of await page.evaluate(() => [...document.images].filter((image) => !image.naturalWidth).map((image) => image.src))) errors.push(`${where}: no picture at ${src}`);
 		// The window grows to the page, because in a picture of a longer page the Done button would cover the middle.

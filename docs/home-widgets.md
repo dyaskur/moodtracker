@@ -12,7 +12,7 @@ Run `npm ci` and `npm run mobile:sync` from the repository root. Repeat the sync
 - On a Mac with Xcode, run `npx cap open ios`. Select a signing team for App and MoodWidget. Build and run App. The extension is embedded by the App target.
 - The provisional bundle IDs are `lc.gj.moodtracker` and `lc.gj.moodtracker.widget`. Verify ownership before distribution. Release signing and store submission are separate.
 
-The native app uses its own local database. The website's existing entries do not appear automatically. Sign in with Google in Settings to sync with the website. Login opens in the phone's browser and returns to the app; `cloud/README.md` describes the exchange. The app always uses the API of `https://moodtracker.gj.lc`.
+The native app uses its own local database. The website's existing entries do not appear automatically. Sign in with Google in Settings to sync with the website. On Android, Google's own account picker opens in the app. Where that isn't possible, and on iOS, login opens in the phone's browser and returns to the app; `cloud/README.md` describes the exchange. The app always uses the API of `https://moodtracker.gj.lc`.
 
 ## Device checks
 

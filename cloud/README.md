@@ -91,6 +91,23 @@ Restoring a bound journal also queues its replacements and deletions for the acc
 
 Paid sync is off unless `PLAY_BILLING` is `on`. See [Paid cloud sync](../docs/paid-sync.md).
 
+## Google login on Android
+
+The Android app shows Google's own account picker (Credential Manager) instead of the browser:
+
+1. `POST /api/auth/native/start` gives a nonce that works once, for ten minutes, and the web client's ID.
+2. Google signs an ID token for that client with the nonce in it.
+3. `POST /api/auth/native` checks the signature, issuer, audience, expiry, verified email and nonce, then answers with the same bearer token as the browser login. Both ways lead to the same account.
+
+Only the app's origins may call these. If the picker can't be used, for example without Google Play services, the app opens the browser login. Closing the picker does nothing.
+
+Google only answers apps it knows. In the Google Cloud project of the web client, make one **Android** OAuth client per signing key, with package name `lc.gj.moodtracker` and the key's SHA-1. Nothing from them goes into the app or the server.
+
+| Key | SHA-1 from |
+| --- | --- |
+| Test APKs | `keytool -list -v -keystore ~/.android/debug.keystore -storepass android` |
+| Google Play | Play Console, under app signing, after the first upload |
+
 ## Before production activation
 
 1. Confirm the Cloudflare account before changing resources. The intended account is `dyas@yaskur.com`. Keep other machines' logins unchanged.
