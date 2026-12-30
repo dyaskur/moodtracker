@@ -1,0 +1,27 @@
+.gitignore
+  s_bfaa015b39861a::t_f14cd6d9185a57 33
+android/.gitignore
+  s_bfaa015b39861a::t_5236b46a1a22cd 59
+android/signing.gradle
+  s_bfaa015b39861a::t_ffd05d114ba5e3 23
+docs/play-release.md
+  s_bfaa015b39861a::t_6c5672e5761fc1 3,22,29
+package.json
+  s_bfaa015b39861a::t_beddbabeb49eec 22
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "703c81478b51d126d87ad7b3b75e72a91944bc874b79313d361a56761b304785",
+  "prompts": {},
+  "sessions": {
+    "s_bfaa015b39861a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4ab34325-7b54-485f-84e3-8ac176f4affb",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "unknown"
+    }
+  }
+}
