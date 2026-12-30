@@ -36,6 +36,8 @@ A theme is five looks and something behind the calendar, as in [dailybean-themes
 - The usual times are averages on a circle, or 23:00 and 01:00 would give noon. The night is the longest period of a day that isn't a nap, and a day with only naps has none. A nap starts between 9 AM and 6 PM and takes less than 3 hours, so two hours of sleep at 3 AM are a short night.
 - Bars are orange under 6 hours, as in the daily chart, green from 6 to 9, and darker above 9. The length of the bar says the same without colour.
 - Icon Deep Dive is in both reports. It shows how many days with one icon had each mood, and compares their average with that of all rated days. It opens on the most frequent icon, and a tap on it lists the others. Under 0.1 it says "about the same", like Best & Worst.
+- Days in a row is the first card of the report, and always about now. Any day with something on it counts, also one that is filled in later: a tap on a missed day opens it. Today doesn't break the row before it is logged. A row that ended is never called lost, and "Show days in a row" in Settings hides the card on that device.
+- The line of Mood Flow has the colours of the moods. A tap or drag shows the nearest rated day, and a tap on that opens it. "Mark the days with an icon" rings the days with that icon. A year has a point per month, so there it only shows the average.
 
 ## 4 PIN lock
 

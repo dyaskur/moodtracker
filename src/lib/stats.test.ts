@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { averageTime, bedtime, bestAndWorst, moodsWith, night, percentages, sleepMinutes, sleepSpans, topIcons } from './stats.ts';
+import { averageTime, bedtime, bestAndWorst, moodsWith, night, percentages, sleepMinutes, sleepSpans, streaks, topIcons } from './stats.ts';
 
 test('sleep crosses midnight and adds naps', () => {
 	expect(sleepMinutes([{ start: '23:30', end: '07:00' }])).toBe(450);
@@ -79,4 +79,13 @@ test('an icon is compared with the average of rated days only', () => {
 	expect(counts).toEqual([1, 2, 0, 0, 0]);
 	expect(average).toBeCloseTo(13 / 3);
 	expect(difference).toBeCloseTo(13 / 3 - 14 / 4);
+});
+
+test('days in a row wait for today, pass a new year and ignore later days', () => {
+	const logged = ['2027-01-02', '2026-12-30', '2026-12-31', '2027-01-01', '2026-12-20', '2026-12-21', '2027-01-09'];
+	expect(streaks(logged, '2027-01-02')).toEqual({ current: 4, longest: 4 });
+	expect(streaks(logged, '2027-01-03')).toEqual({ current: 4, longest: 4 }); // today isn't logged yet
+	expect(streaks(logged, '2027-01-04')).toEqual({ current: 0, longest: 4 });
+	expect(streaks([...logged, '2027-01-03'], '2027-01-04')).toEqual({ current: 5, longest: 5 }); // filled in later
+	expect(streaks([], '2027-01-04')).toEqual({ current: 0, longest: 0 });
 });

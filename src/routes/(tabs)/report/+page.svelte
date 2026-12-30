@@ -25,9 +25,11 @@
 	import MoodBar from '#lib/report/MoodBar.svelte';
 	import MoodFlow from '#lib/report/MoodFlow.svelte';
 	import SleepAnalysis from '#lib/report/SleepAnalysis.svelte';
+	import Streak from '#lib/report/Streak.svelte';
 	import YearInBeans from '#lib/report/YearInBeans.svelte';
 	import ShareMonth from '#lib/ShareMonth.svelte';
 	import Sheet from '#lib/Sheet.svelte';
+	import { settings } from '#lib/settings.svelte.ts';
 	import { average } from '#lib/stats.ts';
 	import { entries, store } from '#lib/store.svelte.ts';
 	import { t } from '#lib/text.ts';
@@ -56,7 +58,7 @@
 					const name = monthName(`${month}-01`);
 					return { name, tick: name[0], mood: average(logged(daysOf(month)).flatMap(({ mood }) => mood ?? [])) }; // NaN without a rated day, which counts as none
 				})
-			: namesOf(dates).map((name, i) => ({ name, tick: labels[i], mood: entries.get(dates[i])?.mood }))
+			: namesOf(dates).map((name, i) => ({ name, tick: labels[i], mood: entries.get(dates[i])?.mood, date: dates[i] }))
 	);
 
 	let when: HTMLButtonElement;
@@ -112,6 +114,7 @@
 </div>
 <h1>Moodtracker <span>{name}, {t(days.length === 1 ? '{n} logged day' : '{n} logged days', { n: days.length })}</span></h1>
 
+{#if settings.streak && entries.size}<Streak />{/if}
 {#if days.length}
 	<div class="sides">
 	<div>
@@ -121,7 +124,7 @@
 		{#each parts as dates}<DailyChart {dates} days={logged(dates)} part={parts.length > 1} />{/each}
 		<SleepAnalysis {parts} {days} />
 	{/if}
-	<MoodFlow points={flow} unit={view === 'year' ? 'months' : 'days'} />
+	<MoodFlow points={flow} days={view === 'year' ? [] : days} unit={view === 'year' ? 'months' : 'days'} />
 	</div>
 	<div>
 	<MoodBar {days} />

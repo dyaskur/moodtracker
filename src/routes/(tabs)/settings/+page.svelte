@@ -82,6 +82,7 @@
 			{/each}
 		</div>
 	</div>
+	<label>{t('Show days in a row')} <input type="checkbox" role="switch" bind:checked={settings.streak} /></label>
 </section>
 
 <section class="card">

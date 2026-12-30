@@ -1,4 +1,5 @@
 import type { Entry, Period, Sleep } from './db.ts';
+import { addDays } from './dates.ts';
 import { t } from './text.ts';
 
 const minutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
@@ -76,6 +77,17 @@ export function sleepSpans(period: Period) {
 	const from = (minutes(period.start) - 1080 + 1440) % 1440;
 	const to = from + sleepMinutes([period]);
 	return to > 1440 ? [{ from, to: 1440 }, { from: 0, to: to - 1440 }] : [{ from, to }];
+}
+
+/** How many days in a row were logged up to now, and the most ever. Today only counts once it is logged, and until then it breaks nothing. */
+export function streaks(logged: string[], today: string) {
+	let row = 0, longest = 0, last = '';
+	for (const day of logged.filter((day) => day <= today).sort()) {
+		row = last && addDays(last, 1) === day ? row + 1 : 1;
+		longest = Math.max(longest, row);
+		last = day;
+	}
+	return { current: last && addDays(last, 1) >= today ? row : 0, longest };
 }
 
 /** How the rated days with an icon went: how many had each mood from 5 to 1, their average, and how far that is from the average of all rated days. */

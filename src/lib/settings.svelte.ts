@@ -16,6 +16,7 @@ const defaults = {
 	backedUp: '', // the day of the last backup
 	pin: '', // four digits; empty = no lock
 	pinEnds: 0, // when a forgotten PIN stops working; 0 = it wasn't forgotten
+	streak: true, // whether this device's report shows the days in a row
 	widgetMood: null as boolean | null, // whether this phone's widget shows today's mood; null = only without a PIN
 	notifications: {
 		meds: false, goals: false, mood: false, journal: false, weekly: false, details: false,
