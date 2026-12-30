@@ -10,6 +10,7 @@ import android.os.Build;
 import android.provider.Settings;
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
+import com.getcapacitor.PermissionState;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
@@ -38,7 +39,9 @@ public final class RemindersPlugin extends Plugin {
     }
 
     @PluginMethod public void allow(PluginCall call) {
-        if (Build.VERSION.SDK_INT >= 33) requestPermissionForAlias("alerts", call, "afterAllow");
+        // Android asks only until it is refused for good. After that, or when only the switch is off, the settings can change it.
+        PermissionState state = getPermissionState("alerts");
+        if (Build.VERSION.SDK_INT >= 33 && state != PermissionState.DENIED && state != PermissionState.GRANTED) requestPermissionForAlias("alerts", call, "afterAllow");
         else open(call);
     }
 

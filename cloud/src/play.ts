@@ -1,5 +1,6 @@
 import { SignJWT, importPKCS8 } from 'jose';
 import type { Env } from './index';
+import { cleanPhotos } from './photo-cleanup';
 
 const LIFE = 'cloud_lifetime';
 const YEAR = 'cloud_premium';
@@ -104,9 +105,12 @@ export async function access(env: Env, user: string) {
 
 export async function billingStatus(env: Env, user: string) {
 	const entitlement = await access(env, user);
+	// Also here: a full account uploads nothing, so it would never get its space back.
+	await cleanPhotos(env, user).catch(() => {});
 	const usage = await env.DB.prepare('SELECT COALESCE(SUM(bytes),0) AS bytes FROM photo_uploads WHERE user_id=?').bind(user).first<number>('bytes');
-	const launch = await env.DB.prepare(`SELECT COUNT(*) < 1000 AS available FROM launch_slots
-		WHERE purchased=1 OR (reserved_until>? AND user_id<>?)`).bind(now(), user).first<number>('available');
+	// One launch price per person, also after a refund. The same rule as when a checkout reserves it.
+	const launch = await env.DB.prepare(`SELECT COUNT(*) < 1000 AND NOT EXISTS (SELECT 1 FROM launch_slots WHERE purchased=1 AND user_id=?) AS available
+		FROM launch_slots WHERE purchased=1 OR (reserved_until>? AND user_id<>?)`).bind(user, now(), user).first<number>('available');
 	return { ...entitlement, used: usage ?? 0, launch: !!launch };
 }
 
