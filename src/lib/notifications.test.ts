@@ -27,6 +27,8 @@ test('only complete ordered schedules for active scheduled medication are used',
 	for (const times of [['', '18:00'], ['20:00', '18:00'], ['08:00', '08:00'], ['09:00'], ['08:00', '24:00']]) {
 		expect(validTimes(times, 2)).toBe(false);
 	}
+	await saveMeds([{ ...med, perDay: 1 }]); // fewer doses than times
+	expect(rules().map(r => r.time)).toEqual(['08:00']);
 	await saveMeds([{ ...med, until: date }]);
 	expect(rules()).toHaveLength(0);
 	await saveMeds([{ ...med, perDay: 0 }]);
