@@ -8,6 +8,7 @@ const publisher = 'https://androidpublisher.googleapis.com/androidpublisher/v3/a
 const oauth = 'https://oauth2.googleapis.com/token';
 const failure = (error: string, status: number) => Response.json({ error }, { status });
 const CHECK = 6 * 60 * 60; // how long a checked purchase is trusted
+const AGAIN = 10 * 60; // how soon to ask again about one that is on hold, paused or unknown to Google
 const GRACE = 3 * 24 * 60 * 60; // and how long when Google Play can't be reached
 const now = () => Math.floor(Date.now() / 1000);
 const limits = { free: 0, lifetime: 500_000_000, premium: 5_000_000_000 };
@@ -17,6 +18,7 @@ type Order = {
 	obfuscatedExternalAccountId?: string; acknowledgementState?: string;
 	purchaseStateContext?: { purchaseState: string }; productLineItem?: { productId: string; productOfferDetails?: { offerId?: string } }[];
 	externalAccountIdentifiers?: { obfuscatedExternalAccountId: string }; subscriptionState?: string;
+	linkedPurchaseToken?: string; outOfAppPurchaseContext?: { expiredPurchaseToken?: string; expiredExternalAccountIdentifiers?: { obfuscatedExternalAccountId?: string } };
 	lineItems?: { productId: string; expiryTime: string; offerDetails?: { basePlanId: string } }[];
 	testPurchase?: unknown; testPurchaseContext?: unknown;
 };
@@ -37,19 +39,28 @@ async function authorization(env: Env) {
 	return data.access_token;
 }
 
+/** Whether the purchase gives access now. Undefined when Google doesn't know the token, which says nothing about a purchase it confirmed before. */
 async function verify(env: Env, user: string, product: Product, token: string) {
 	const lifetime = product === LIFE;
 	const type = lifetime ? 'products' : 'subscriptions';
 	const id = encodeURIComponent(token);
 	const headers = { Authorization: 'Bearer ' + await authorization(env), 'Content-Type': 'application/json' };
 	const response = await fetch(publisher + type + 'v2/tokens/' + id, { headers, signal: AbortSignal.timeout(5000) });
-	if (response.status === 410 || response.status === 404) {
-		await env.DB.prepare('UPDATE play_purchases SET expires=0, checked=? WHERE user_id=? AND token=? AND product=?').bind(now(), user, token, product).run();
+	if (response.status === 410 && !lifetime) { // a subscription that ended over 60 days ago
+		await env.DB.prepare('UPDATE play_purchases SET expires=0,checked=?,tried=?,final=1 WHERE user_id=? AND token=?').bind(now(), now(), user, token).run();
 		return false;
+	}
+	if (response.status === 410 || response.status === 404) {
+		await env.DB.prepare('UPDATE play_purchases SET tried=? WHERE user_id=? AND token=?').bind(now(), user, token).run();
+		return undefined;
 	}
 	if (!response.ok) throw new Error('play_unavailable');
 	const order = await response.json<Order>();
-	const owner = lifetime ? order.obfuscatedExternalAccountId : order.externalAccountIdentifiers?.obfuscatedExternalAccountId;
+	const before = order.outOfAppPurchaseContext;
+	let owner = lifetime ? order.obfuscatedExternalAccountId : order.externalAccountIdentifiers?.obfuscatedExternalAccountId ?? before?.expiredExternalAccountIdentifiers?.obfuscatedExternalAccountId;
+	// Subscribing again in the Play Store skips our checkout, so Google names only the earlier owner or purchase, and only until it is acknowledged.
+	if (!owner && !lifetime) owner = await env.DB.prepare('SELECT user_id FROM play_purchases WHERE token IN (?,?,?) ORDER BY token=? DESC LIMIT 1')
+		.bind(token, order.linkedPurchaseToken ?? token, before?.expiredPurchaseToken ?? token, token).first<string>('user_id') ?? undefined;
 	if (owner !== user) return false;
 	const item = order.productLineItem?.find(line => line.productId === LIFE);
 	const subscription = order.lineItems?.find(line => line.productId === YEAR && line.offerDetails?.basePlanId === 'annual');
@@ -59,15 +70,16 @@ async function verify(env: Env, user: string, product: Product, token: string) {
 	const expires = lifetime ? Number.MAX_SAFE_INTEGER : Math.floor(Date.parse(subscription!.expiryTime) / 1000);
 	const active = valid && expires > now();
 	if (!active) {
-		await env.DB.prepare('UPDATE play_purchases SET expires=0, checked=? WHERE user_id=? AND token=?').bind(now(), user, token).run();
+		const final = lifetime ? order.purchaseStateContext?.purchaseState === 'CANCELLED' : order.subscriptionState === 'SUBSCRIPTION_STATE_EXPIRED';
+		await env.DB.prepare('UPDATE play_purchases SET expires=0,checked=?,tried=?,final=? WHERE user_id=? AND token=?').bind(now(), now(), Number(final), user, token).run();
 		return false;
 	}
 	const ack = order.acknowledgementState === 'ACKNOWLEDGEMENT_STATE_ACKNOWLEDGED';
 	// The original account owns this token. A retry may refresh it, never move it.
-	const saved = await env.DB.prepare(`INSERT INTO play_purchases(token,user_id,product,expires,checked,acknowledged) VALUES(?,?,?,?,?,?)
-		ON CONFLICT(token) DO UPDATE SET expires=excluded.expires,checked=excluded.checked,acknowledged=excluded.acknowledged
+	const saved = await env.DB.prepare(`INSERT INTO play_purchases(token,user_id,product,expires,checked,acknowledged,tried) VALUES(?,?,?,?,?,?,?)
+		ON CONFLICT(token) DO UPDATE SET expires=excluded.expires,checked=excluded.checked,acknowledged=excluded.acknowledged,tried=excluded.tried,final=0
 		WHERE user_id=excluded.user_id AND product=excluded.product RETURNING user_id`)
-		.bind(token, user, product, expires, now(), Number(ack)).first();
+		.bind(token, user, product, expires, now(), Number(ack), now()).first();
 	if (!saved) return false;
 	if (item?.productOfferDetails?.offerId === 'launch' && !order.testPurchaseContext) {
 		await env.DB.prepare('INSERT INTO launch_slots VALUES(?,0,1) ON CONFLICT(user_id) DO UPDATE SET purchased=1').bind(user).run();
@@ -86,8 +98,8 @@ let pause = 0; // after a failure, so an outage doesn't slow down every request
 // Avoid contacting Play on every operation in a sync batch.
 export async function access(env: Env, user: string) {
 	const { results } = await env.DB.prepare(`SELECT token,product,expires,checked,acknowledged FROM play_purchases
-		WHERE user_id=? AND expires>0 AND (checked<? OR (expires<=? AND checked<?) OR acknowledged=0)
-		ORDER BY checked LIMIT 4`).bind(user, now() - CHECK, now(), now() - 60).all<Receipt>();
+		WHERE user_id=? AND final=0 AND ((checked<? AND tried<?) OR (expires=0 AND tried<?) OR (expires>0 AND (expires<=? OR acknowledged=0) AND tried<?))
+		ORDER BY tried LIMIT 4`).bind(user, now() - CHECK, now() - AGAIN, now() - AGAIN, now(), now() - 60).all<Receipt>();
 	let failed = results.length > 0 && pause > now();
 	if (!failed) for (const row of results) {
 		try { await verify(env, user, row.product, row.token); }
@@ -128,6 +140,8 @@ export async function billingRequest(env: Env, user: string, path: string, bytes
 	try { receipt = JSON.parse(new TextDecoder().decode(bytes)); } catch { return failure('invalid_receipt', 400); }
 	const { product, token } = receipt ?? {};
 	if (![LIFE, YEAR].includes(product) || typeof token !== 'string' || !/^[a-zA-Z0-9._~-]{1,2048}$/.test(token) || token === '.' || token === '..') return failure('invalid_receipt', 400);
-	if (!await verify(env, user, product, token)) return failure('purchase_unverified', 403);
+	const active = await verify(env, user, product, token);
+	if (active === undefined) return failure('temporarily_unavailable', 503); // perhaps too new, so the app tries again
+	if (!active) return failure('purchase_unverified', 403);
 	return Response.json(await billingStatus(env, user));
 }
