@@ -1,0 +1,55 @@
+android/app/build.gradle
+  s_853035fd1867fa::t_21994c676caf62 4,11,35
+android/app/src/main/java/lc/gj/moodtracker/MainActivity.java
+  s_853035fd1867fa::t_28cb25d43afc23 10
+android/app/src/main/java/lc/gj/moodtracker/WearBridgePlugin.java
+  s_853035fd1867fa::t_5fb6c85a7ba012 1-62
+android/settings.gradle
+  s_853035fd1867fa::t_49440e770e74c3 5-6
+android/wear/build.gradle
+  s_853035fd1867fa::t_067c85c168f4aa 1-25
+android/wear/src/main/AndroidManifest.xml
+  s_853035fd1867fa::t_2bcf5aad6539e1 1-28
+android/wear/src/main/java/lc/gj/moodtracker/wear/CheckinShortcut.java
+  s_853035fd1867fa::t_9df6c7a17338bd 1-30
+android/wear/src/main/java/lc/gj/moodtracker/wear/CheckinTile.java
+  s_853035fd1867fa::t_53f368886b2dd4 1-37
+android/wear/src/main/java/lc/gj/moodtracker/wear/WatchActivity.java
+  s_853035fd1867fa::t_72e3e87adca797 1-242
+android/wear/src/main/res/values-in/strings.xml
+  s_853035fd1867fa::t_b005e4ccb18b72 1-12
+android/wear/src/main/res/values/strings.xml
+  s_853035fd1867fa::t_78c2dc494c0992 1-12
+docs/wear-os.md
+  s_853035fd1867fa::t_0f137097b750df 1-41
+src/lib/WearSync.svelte
+  s_853035fd1867fa::t_11e2def11f9a23 1-62
+src/lib/WidgetSetup.svelte
+  s_853035fd1867fa::t_ab127c98d88a69 2,23-27
+src/lib/settings.svelte.ts
+  s_853035fd1867fa::t_621533714a8c91 20
+src/lib/text.id.ts
+  s_853035fd1867fa::t_bf03d211f30816 62
+src/lib/wear.test.ts
+  s_853035fd1867fa::t_fbb78d3829ca1b 1-68
+src/lib/wear.ts
+  s_853035fd1867fa::t_0bcdac462c9c14 1-55
+src/routes/+layout.svelte
+  s_853035fd1867fa::t_86406e2d8bcbe6 12,85
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "6943cc063e974c5ff60f9386fcdc2c194eb76f46e939995083ba9c8b1e0be5a3",
+  "prompts": {},
+  "sessions": {
+    "s_853035fd1867fa": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c4bd-8ae1-7c11-8c1b-537424cbb05b",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "unknown"
+    }
+  }
+}
