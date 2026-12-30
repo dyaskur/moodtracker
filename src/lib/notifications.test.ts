@@ -5,7 +5,7 @@ import { changeGoal } from './daily-goals.ts';
 import { addDays } from './dates.ts';
 import { db } from './db.ts';
 import { logMed, markDose } from './meds.ts';
-import { applyResponse, reminderPlan, validTimes } from './notifications.ts';
+import { applyResponse, reducedPlan, reminderPlan, validTimes } from './notifications.ts';
 import { settings } from './settings.svelte.ts';
 import { entries, load, saveEntry, saveMeds, store } from './store.svelte.ts';
 
@@ -78,4 +78,26 @@ test('all five categories, completed activities, privacy and weekly history', as
 	expect(reminderPlan().days).toEqual([date]);
 	expect(JSON.stringify(reminderPlan())).toContain(med.name);
 	expect(JSON.stringify(reminderPlan())).not.toContain('secret text');
+});
+
+test('while saving fails, reminders can be switched off or made private, but nothing unsaved is used', async () => {
+	Object.assign(settings.notifications, { mood: true, details: true });
+	const last = reminderPlan();
+	await saveEntry(date, e => { e.mood = 4; });
+	Object.assign(settings.notifications, { mood: false, journal: true, details: false });
+	const reduced = reducedPlan(last, reminderPlan());
+	expect(reduced.rules.map(r => r.id)).toEqual(['med-abc-0', 'med-abc-1']);
+	expect(JSON.stringify(reduced)).not.toMatch(/private/i);
+	expect(reduced.days).toEqual([]);
+	settings.notifications.mood = true;
+	expect(reducedPlan(last, reminderPlan()).rules.find(r => r.id === 'mood')?.done).toBe(false);
+});
+
+test('a restored day with more than four doses keeps a valid count', async () => {
+	await saveEntry(date, e => { e.meds = { abc: { dose: '', taken: 1, of: 5 } }; });
+	await markDose(date, med, 1, 't');
+	expect(entries.get(date)?.meds?.abc).toEqual({ dose: '', taken: 2, of: 5 });
+	await logMed(date, med, 5, 'ttttt'); // "Take all"
+	expect(entries.get(date)?.meds?.abc).toEqual({ dose: '', taken: 5, of: 5 });
+	expect(validCloudData('entries', date, entries.get(date)!)).toBe(true);
 });
