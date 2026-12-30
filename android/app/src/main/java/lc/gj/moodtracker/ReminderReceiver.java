@@ -155,6 +155,8 @@ public final class ReminderReceiver extends BroadcastReceiver {
         JSONObject fired = state.getJSONObject("fired");
         JSONObject snoozed = state.getJSONObject("snoozed");
         JSONObject active = state.getJSONObject("active");
+        JSONObject dueDay = state.optJSONObject("dueDay"); // the local day each alert is meant for, whatever the zone is by then
+        if (dueDay == null) state.put("dueDay", dueDay = new JSONObject());
         long now = System.currentTimeMillis();
         String today = day(now).toString();
         long midnight = day(now).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli();
@@ -168,7 +170,8 @@ public final class ReminderReceiver extends BroadcastReceiver {
             boolean wake = snoozed.has(id) && snoozed.getLong(id) <= now;
             // After a clock or zone change the stored instant is no longer the local time that was chosen, so today's is worked out again.
             long local = resetClock ? next(rule, plan.getString("date"), fired.optString(id), midnight - 1) : at;
-            boolean ready = at > 0 && today.equals(day(at).toString()) && local > 0 && local <= now;
+            String meant = resetClock ? dueDay.optString(id, day(at).toString()) : day(at).toString();
+            boolean ready = at > 0 && today.equals(meant) && local > 0 && local <= now;
             if (!done && (wake || (ready && !today.equals(fired.optString(id))))) {
                 snoozed.remove(id);
                 fired.put(id, today);
@@ -176,6 +179,7 @@ public final class ReminderReceiver extends BroadcastReceiver {
             }
             long next = next(rule, plan.getString("date"), fired.optString(id), now);
             due.put(id, next);
+            dueDay.put(id, day(next).toString());
             if (next > 0) first = Math.min(first, next);
             if (snoozed.has(id)) first = Math.min(first, snoozed.getLong(id));
         }

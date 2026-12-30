@@ -23,6 +23,7 @@
 		if (!open) return;
 		if (running) { again = true; return; }
 		running = true;
+		if (ready) last ||= plan; // importing an answer can be the first save that fails
 		try {
 			const { actions } = ready ? await Alerts.pending() : { actions: [] };
 			for (const action of actions) {

@@ -114,10 +114,25 @@ public class ReminderReceiverTest {
             ReminderReceiver.configure(context, plan);
             JSONObject state = state();
             state.getJSONObject("due").put(ID, System.currentTimeMillis());
+            state.getJSONObject("dueDay").put(ID, LocalDate.now().toString());
             Files.write(file.toPath(), state.toString().getBytes());
             new ReminderReceiver().onReceive(context, new Intent(Intent.ACTION_TIMEZONE_CHANGED));
             assertEquals(time.equals("00:00"), shadowOf(manager).getNotification(ID, 7) != null);
             assertTrue(state().getJSONObject("due").getLong(ID) > System.currentTimeMillis());
+        }
+    }
+
+    @Test public void zoneChangeGoesByTheDayAnAlertWasMeantFor() throws Exception {
+        rule.put("time", "00:00"); // already past, in every zone
+        for (int days : new int[]{1, 0}) {
+            ReminderReceiver.configure(context, plan);
+            JSONObject state = state();
+            // The stored instant is on the other day here: tomorrow's alert looks like today's, and the other way round.
+            state.getJSONObject("due").put(ID, System.currentTimeMillis() + (1 - days) * 86400000L);
+            state.getJSONObject("dueDay").put(ID, LocalDate.now().plusDays(days).toString());
+            Files.write(file.toPath(), state.toString().getBytes());
+            new ReminderReceiver().onReceive(context, new Intent(Intent.ACTION_TIMEZONE_CHANGED));
+            assertEquals(days == 0, shadowOf(manager).getNotification(ID, 7) != null);
         }
     }
 
