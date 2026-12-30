@@ -7,7 +7,9 @@ Everything on the device stays free. Cloud sync needs a plan, bought in the Andr
 | Lifetime | One-time product `cloud_lifetime` | US$2.99 for the first 1,000 buyers, then US$5.99 | 500 MB |
 | Premium | Subscription `cloud_premium` | US$4.99 a year | 5 GB |
 
-Only the server decides who has a plan. It asks Google about each purchase, accepts it only for the account that started the checkout, and asks again every six hours of use. That catches renewals, refunds and expiry. If Google can't be reached, a confirmed purchase keeps working for three days. When a plan ends, the journal stays on every device, changes wait there, and the cloud copy is kept.
+Only the server decides who has a plan. It asks Google about each purchase, accepts it only for the account that started the checkout, and asks again every six hours of use. That catches renewals, refunds and expiry. If Google can't be reached or doesn't know a purchase it confirmed before, that keeps working for three days. A subscription that is on hold or paused is asked about again every ten minutes of use, so it comes back by itself.
+
+Someone can also subscribe again in the Play Store, outside the app. The app finds that at its next start and the server confirms it. Google refunds it if the app isn't opened within three days. When a plan ends, the journal stays on every device, changes wait there, and the cloud copy is kept.
 
 The first 1,000 is counted on our server. Play can't limit an offer across all buyers. A modified app could still ask Play for the launch offer, so end the offer in Play Console once it is sold out.
 
@@ -35,5 +37,7 @@ To stop, remove `PLAY_BILLING` and deploy again. Sync is then free for everyone,
 
 ## Not here yet
 
+- Google's real-time notifications, which would confirm a purchase from the Play Store without the app.
+- WebP photos, which are smaller. This version reads them but still makes JPEG, because one WebP photo stops the sync of an app version that can't read it. Switch in `src/lib/photos.ts` once nobody uses such a version.
 - Buying on an iPhone or on the website. Both show the plan of the account.
 - Cloudflare's free database is limited to 5 GB, and a paid one to 10 GB. Watch its size as people join.

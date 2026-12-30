@@ -2,7 +2,7 @@ import { liveQuery } from 'dexie';
 import { callApi, forgetToken } from './cloud-api.ts';
 import { MAX_RECORD, validCloudData } from './cloud-contract.ts';
 import { imageType } from './image-type.ts';
-import { restorePurchases, unfinished } from './play-store.ts';
+import { findPurchases, restorePurchases, unfinished } from './play-store.ts';
 import { db, newId, type Entry } from './db.ts';
 import { applyCloudPreferences, preferenceSave, savePreferences, settings } from './settings.svelte.ts';
 import { changeEverything, store } from './store.svelte.ts';
@@ -253,6 +253,10 @@ export function startSync() {
 			if (sync.session) { await restorePurchases(sync.session.id); await checkSession(); }
 		} catch { /* tried again next time */ }
 		await synchronize();
+		// Only for people who sync: the others have no session here.
+		if (sync.session?.billing) try {
+			if (await findPurchases(sync.session.id, sync.session.billing.plan === 'free')) await synchronize();
+		} catch { /* not theirs, or tried again later */ }
 	};
 	const resume = () => { if (document.visibilityState === 'visible') void start(); };
 	addEventListener('online', resume);

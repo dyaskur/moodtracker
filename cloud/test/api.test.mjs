@@ -480,18 +480,81 @@ test('Play receipts bind to one journal, survive retries and enforce expiry and 
 	assert.equal((await (await buy(alice, 'cloud_premium', 'year')).json()).limit, 5000000000);
 	assert.equal((await upload()).status, 204);
 	sub = 'SUBSCRIPTION_STATE_CANCELED';
-	await a.db.prepare('UPDATE play_purchases SET checked=0').run();
+	await a.db.prepare('UPDATE play_purchases SET checked=0, tried=0').run();
 	assert.equal((await session(alice)).billing.plan, 'premium');
 	sub = 'SUBSCRIPTION_STATE_ON_HOLD';
-	await a.db.prepare('UPDATE play_purchases SET checked=0').run();
+	await a.db.prepare('UPDATE play_purchases SET checked=0, tried=0').run();
 	assert.equal((await session(alice)).billing.plan, 'lifetime');
 	state = 'CANCELLED';
-	await a.db.prepare('UPDATE play_purchases SET checked=0').run();
+	await a.db.prepare('UPDATE play_purchases SET checked=0, tried=0').run();
 	const refunded = (await session(alice)).billing;
 	assert.equal(refunded.plan, 'free');
 	assert.equal(refunded.launch, false); // so the app offers the normal price, not one that can't be reserved again
 	assert.equal((await session(bob)).billing.launch, true);
 	assert.equal((await a.call('/api/changes', alice)).status, 402);
+});
+
+test('a hold or a missing answer is not the end, and subscribing again in the Play Store belongs to the earlier owner', async t => {
+	let owner, sub = 'SUBSCRIPTION_STATE_ACTIVE', missing = false, acknowledged = false, asked = 0, context;
+	const later = () => new Date(Date.now() + 86400000).toISOString();
+	const a = await app(t, true, origin, 'dist/index.js', (path, method) => {
+		if (method === 'POST') { acknowledged = true; context = undefined; return new Response(null, { status: 204 }); }
+		asked++;
+		if (missing) return new Response(null, { status: 404 });
+		if (path.endsWith('/tokens/life')) return Response.json({ obfuscatedExternalAccountId: owner, purchaseStateContext: { purchaseState: 'PURCHASED' },
+			acknowledgementState: 'ACKNOWLEDGEMENT_STATE_ACKNOWLEDGED', productLineItem: [{ productId: 'cloud_lifetime' }] });
+		const again = path.endsWith('/tokens/again');
+		return Response.json({ subscriptionState: again ? 'SUBSCRIPTION_STATE_ACTIVE' : sub, lineItems: [{ productId: 'cloud_premium', offerDetails: { basePlanId: 'annual' }, expiryTime: later() }],
+			...(again ? { ...(acknowledged && { acknowledgementState: 'ACKNOWLEDGEMENT_STATE_ACKNOWLEDGED' }), ...(context && { outOfAppPurchaseContext: context }) }
+				: { acknowledgementState: 'ACKNOWLEDGEMENT_STATE_ACKNOWLEDGED', externalAccountIdentifiers: { obfuscatedExternalAccountId: owner } }) });
+	});
+	const alice = await a.login('alice'), bob = await a.login('bob');
+	const session = async cookie => (await a.call('/api/session', cookie)).json();
+	owner = (await session(alice)).account.id;
+	const plan = async () => (await session(alice)).billing.plan;
+	const buy = async (cookie, product, token) => (await a.call('/api/billing/verify', cookie, { method: 'POST',
+		headers: { 'X-Moodtracker-Account': (await session(cookie)).account.id }, body: JSON.stringify({ product, token }) })).status;
+	const wait = seconds => a.db.prepare('UPDATE play_purchases SET checked = checked - ?1, tried = tried - ?1').bind(seconds).run();
+
+	assert.equal(await buy(alice, 'cloud_premium', 'year'), 200);
+	sub = 'SUBSCRIPTION_STATE_ON_HOLD';
+	await wait(7 * 3600);
+	assert.equal(await plan(), 'free');
+	asked = 0;
+	assert.equal(await plan(), 'free');
+	assert.equal(asked, 0); // not at every request
+	sub = 'SUBSCRIPTION_STATE_ACTIVE'; // paid again
+	await wait(601);
+	assert.equal(await plan(), 'premium');
+
+	sub = 'SUBSCRIPTION_STATE_EXPIRED';
+	await wait(7 * 3600);
+	assert.equal(await plan(), 'free');
+	await wait(86400);
+	asked = 0;
+	assert.equal(await plan(), 'free');
+	assert.equal(asked, 0); // over for good
+	for (context of [{ expiredPurchaseToken: 'year' }, { expiredExternalAccountIdentifiers: { obfuscatedExternalAccountId: owner } }]) {
+		await a.db.prepare("DELETE FROM play_purchases WHERE token = 'again'").run();
+		acknowledged = false;
+		assert.equal(await buy(bob, 'cloud_premium', 'again'), 403);
+		assert.equal(await buy(alice, 'cloud_premium', 'again'), 200);
+		assert.equal(acknowledged, true);
+	}
+	await wait(4 * 86400); // Google no longer names the earlier owner
+	assert.equal(await plan(), 'premium');
+	await a.db.prepare("DELETE FROM play_purchases WHERE token = 'again'").run();
+
+	assert.equal(await buy(alice, 'cloud_lifetime', 'life'), 200);
+	missing = true;
+	await wait(7 * 3600);
+	assert.equal(await plan(), 'lifetime');
+	assert.equal(await buy(alice, 'cloud_lifetime', 'new'), 503);
+	await wait(4 * 86400);
+	assert.equal(await plan(), 'free');
+	missing = false;
+	await wait(601);
+	assert.equal(await plan(), 'lifetime');
 });
 
 test('launch checkouts reserve the final slot atomically', async t => {
@@ -521,7 +584,7 @@ test('a Google Play outage, earlier users and unused photos', async t => {
 	assert.equal((await session(alice)).billing.plan, 'free');
 	assert.equal((await a.call('/api/billing/verify', alice, { method: 'POST', headers: { 'X-Moodtracker-Account': owner }, body: JSON.stringify({ product: 'cloud_lifetime', token: 'one' }) })).status, 200);
 
-	const hours = async n => a.db.prepare('UPDATE play_purchases SET checked = unixepoch() - ?').bind(n * 3600).run();
+	const hours = async n => a.db.prepare('UPDATE play_purchases SET checked = unixepoch() - ?1, tried = unixepoch() - ?1').bind(n * 3600).run();
 	const day = '2026-12-18';
 	const photos = () => a.db.prepare('SELECT id FROM photo_uploads WHERE user_id = ? ORDER BY id').bind(owner).all().then(({ results }) => results.map(({ id }) => id));
 	const upload = (id) => a.call(`/api/photos/${id}`, alice, { method: 'PUT', headers: { 'Content-Type': 'image/jpeg' }, body: new Uint8Array([255, 216, 255, 1]) });

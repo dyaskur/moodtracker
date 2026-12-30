@@ -20,6 +20,8 @@ export const manageSubscription = () => Play.manage();
 const UNFINISHED = 'play-unfinished';
 export const unfinished = () => hasPlay && localStorage.getItem(UNFINISHED) !== null;
 
+let checkout = false; // Google's sheet is open, so nothing found meanwhile settles it
+
 const post = (path: string, account: string, body: object = {}) => callApi(`billing/${path}`, {
 	method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Moodtracker-Account': account }, body: JSON.stringify(body), signal: AbortSignal.timeout(30_000)
 });
@@ -36,11 +38,21 @@ async function redeem(receipts: Receipt[], account: string, all: boolean): Promi
 		done = true;
 	}
 	const pending = receipts.some((receipt) => receipt.pending);
-	if (all && !pending) localStorage.removeItem(UNFINISHED);
+	if (pending) localStorage.setItem(UNFINISHED, receipts.find((receipt) => receipt.pending)!.product);
+	else if (all && !checkout) localStorage.removeItem(UNFINISHED);
 	if (done) return 'done';
 	if (pending) return 'pending';
 	if (refused) throw new Error('purchase_refused');
 	return 'none';
+}
+
+let looked = -Infinity;
+/** Finds what was bought in the Play Store itself, such as subscribing again. Google refunds that too if nobody confirms it. */
+export async function findPurchases(account: string, free: boolean) {
+	if (!hasPlay || checkout || Date.now() - looked < 10 * 60_000) return false;
+	looked = Date.now();
+	const receipts = (await Play.restore()).receipts.filter(({ pending, acknowledged }) => !pending && (free || !acknowledged));
+	return receipts.length > 0 && await redeem(receipts, account, false) === 'done';
 }
 
 export const restorePurchases = async (account: string) => redeem((await Play.restore()).receipts, account, true);
@@ -55,11 +67,12 @@ export async function buy(product: Product, offer: Offer, account: string) {
 	const waiting = unfinished();
 	localStorage.setItem(UNFINISHED, product);
 	let receipts: Receipt[];
+	checkout = true;
 	try { ({ receipts } = await Play.buy({ product, ...offer, account })); }
 	catch (error) {
 		const code = error instanceof Error ? error.message : '';
 		if (!waiting && (code === 'cancelled' || code === 'changed')) localStorage.removeItem(UNFINISHED);
 		throw new Error(['cancelled', 'changed'].includes(code) ? code : 'store_unavailable');
-	}
+	} finally { checkout = false; }
 	return redeem(receipts, account, !waiting);
 }
