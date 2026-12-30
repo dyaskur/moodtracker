@@ -1,0 +1,31 @@
+android/.gitignore
+  s_bfaa015b39861a::t_a56d888baf2fe4 56-59
+android/app/build.gradle
+  s_bfaa015b39861a::t_bb042a2cdc2aa6 13-14,53
+android/signing.gradle
+  s_bfaa015b39861a::t_1599f26b26c320 1-25
+android/variables.gradle
+  s_bfaa015b39861a::t_283d3988fc866c 2-4
+android/wear/build.gradle
+  s_bfaa015b39861a::t_5dc5945aa9d561 15-16,20-21
+docs/play-release.md
+  s_bfaa015b39861a::t_11a7a444186d74 1-46
+package.json
+  s_bfaa015b39861a::t_e228460dea1690 21-22
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "d97a7929e905e871876df242781024f7328828264ce4c4cb48b9e13448426291",
+  "prompts": {},
+  "sessions": {
+    "s_bfaa015b39861a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4ab34325-7b54-485f-84e3-8ac176f4affb",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "unknown"
+    }
+  }
+}
