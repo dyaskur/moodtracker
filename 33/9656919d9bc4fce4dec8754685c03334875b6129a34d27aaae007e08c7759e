@@ -1,0 +1,31 @@
+docs/tasks/19-dailybean-extras.md
+  s_bfaa015b39861a::t_bddaf0ca971d24 20,24,32
+src/lib/Bean.svelte
+  s_bfaa015b39861a::t_2a2d13b3e31c2d 8,17,19
+src/lib/picture.ts
+  s_bfaa015b39861a::t_210af841e810ee 57-63
+src/lib/seed.test.ts
+  s_bfaa015b39861a::t_81964c82c8310a 27
+src/lib/text.id.ts
+  s_bfaa015b39861a::t_e7f9aff191cfb1 440
+src/lib/themes.ts
+  s_bfaa015b39861a::t_41073092187a6c 14,35,94-96,98,106,123-127,129
+tests/offline.e2e.ts
+  s_bfaa015b39861a::t_9d7c3470f1f1b9 450
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "339656919d9bc4fce4dec8754685c03334875b6129a34d27aaae007e08c7759e",
+  "prompts": {},
+  "sessions": {
+    "s_bfaa015b39861a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4ab34325-7b54-485f-84e3-8ac176f4affb",
+        "model": "unknown"
+      },
+      "human_author": "unknown"
+    }
+  }
+}
