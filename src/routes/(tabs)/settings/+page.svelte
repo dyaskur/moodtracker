@@ -57,6 +57,7 @@
 <section class="card">
 	<a href="/customize">{t('Customize blocks')} <span><Glyph name="right" size={18} /></span></a>
 	<a href="/medications">{t('Medications')} <span>{store.meds.filter((m) => !m.until).length || ''}<Glyph name="right" size={18} /></span></a>
+	{#if Capacitor.getPlatform() === 'android'}<a href="/notifications">{t('Notifications')} <span><Glyph name="right" size={18} /></span></a>{/if}
 	<a href="/goals">{t('Goals')} <span>{store.goals.length || ''}<Glyph name="right" size={18} /></span></a>
 	<button onclick={() => (tracking = true)}>{t('What I track')} <span>{settings.conditions.map(named).join(', ')}<Glyph name="right" size={18} /></span></button>
 </section>
