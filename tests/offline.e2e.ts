@@ -301,3 +301,46 @@ test('the PIN is asked for after a restart, and Escape does not get around it', 
 	await page.keyboard.type('2580');
 	await expect(lock).toBeHidden();
 });
+
+test('daily goals persist offline, can be unchecked and removed', async ({ page }) => {
+	await page.goto('/entry');
+	const card = page.getByRole('group', { name: 'Daily Goals' });
+	await card.getByText('+ Add goal').click();
+	const editor = page.getByRole('dialog');
+	await editor.getByLabel('Name').fill('Walk outside');
+	await editor.getByText('Today only').click();
+	await editor.getByText('Save').click();
+	const check = card.getByRole('button', { name: 'Walk outside', exact: true });
+	await check.click();
+	await expect(card).toContainText('1 of 1 completed');
+	await page.waitForTimeout(100); // a tap reaches the disk within about 10 ms
+	await page.reload();
+	await expect(check).toHaveAttribute('aria-pressed', 'true');
+	await check.click();
+	await expect(card).toContainText('0 of 1 completed');
+	await card.getByText('Walk outside').click();
+	await editor.getByRole('button', { name: 'Remove' }).click();
+	await editor.getByRole('button', { name: 'Remove' }).click();
+	await expect(check).toHaveCount(0);
+});
+
+test('a goal draft survives midnight, and a reminder waits behind an open sheet', async ({ page }) => {
+	await page.clock.install({ time: new Date('2026-12-30T23:50:00+07:00') });
+	await page.goto('/entry?date=2026-12-30');
+	const card = page.getByRole('group', { name: 'Daily Goals' });
+	const editor = page.getByRole('dialog');
+	await card.getByText('+ Add goal').click();
+	await editor.getByLabel('Name').fill('Stretch');
+	await editor.getByLabel('In-app reminder').check();
+	await editor.getByLabel('Reminder time').fill('23:52');
+	await editor.getByText('Save').click();
+	await card.getByText('+ Add goal').click();
+	await editor.getByLabel('Name').fill('Late idea');
+	await page.clock.runFor('03:00');
+	const reminder = page.getByText('Goal reminder');
+	await expect(reminder).toBeVisible();
+	await page.clock.runFor('08:00');
+	await expect(editor.getByRole('alert')).toContainText('This day is over');
+	await expect(editor.getByLabel('Name')).toHaveValue('Late idea');
+	await expect(editor.getByRole('button', { name: 'Save' })).toBeDisabled();
+});

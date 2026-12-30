@@ -29,6 +29,7 @@ const blocks: Omit<Block, 'order'>[] = [
 	special('exercise', 'Exercise'),
 	special('steps', 'Steps'),
 	special('meds', 'Medications'),
+	special('dailyGoals', 'Daily Goals'),
 	...ICONS.map(([name, hidden, icons]) => ({
 		id: slug(name),
 		name,

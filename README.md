@@ -25,6 +25,7 @@ A mood tracker and journal for people who live with bipolar disorder, depression
 - Record how long you slept, or when, and your medications, exercise and steps
 - Start with a short page: what you use less waits under "Log more"
 - Set goals, such as a walk three times a week
+- Add a one-time or repeating task in Daily Goals. Tap its circle to check it off. Optional reminders appear while the app is open.
 - Write the note in a sans or serif font, use simple Markdown such as `**bold**` and `- lists`, and preview the result
 
 **Look back**
@@ -49,7 +50,7 @@ Everything you log stays in the browser of the device you use. Another browser, 
 
 The PIN keeps curious people out of the app, but it doesn't encrypt the days or the backup file.
 
-There are no reminders and no sync between devices yet. Both need a server and come later.
+Goal reminders appear only while the app is open. There are no background reminders and no sync between devices yet. Both need a server and come later.
 
 ## Development
 

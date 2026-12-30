@@ -23,6 +23,7 @@
 		if (entry.sleep) list.push({ colour: 'sleep', text: entry.sleep.length ? t('{time} sleep', { time: duration(sleepMinutes(entry.sleep)) }) : t('No sleep') });
 		if (entry.exercise) list.push({ colour: 'exercise', text: t('{time} exercise', { time: duration(exerciseMinutes(entry.exercise)) }) });
 		if (entry.steps !== undefined) list.push({ colour: 'steps', text: stepCount(entry.steps) });
+		if (entry.dailyGoals?.length) list.push({ colour: 'accent', text: t('Daily Goals') + ' · ' + entry.dailyGoals.length });
 		if (entry.meds) {
 			const { taken, of, asNeeded } = doses(entry.meds);
 			list.push({ colour: 'accent', text: t('Meds {n}', { n: of ? `${taken}/${of}` : `×${asNeeded}` }) });

@@ -23,15 +23,22 @@ const time: Check = (v) => typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.
 const absent: Check = (v) => v === undefined;
 const flag = maybe(oneOf([true, false]));
 const uniqueText: Check = (v) => list(text, 1)(v) && new Set(v as string[]).size === (v as string[]).length;
+const distinct: Check = (v) => list(text)(v) && new Set(v as string[]).size === (v as string[]).length;
+type Version = { id: string; from: string; until?: string };
+/** Whether no day has two versions of one daily goal: the checklist can't show an id twice. One version may end on the day the next begins. */
+export const separate = (versions: Version[]) => versions.every((a, i) => (!a.until || a.from < a.until)
+	&& versions.slice(i + 1).every((b) => a.id !== b.id || (!!a.until && a.until <= b.from) || (!!b.until && b.until <= a.from)));
 const order = whole(0, Number.MAX_SAFE_INTEGER);
 const checks: Record<Kind, Check> = {
 	entries: shape({ date, mood: maybe(whole(1, 5)), scales: record(whole(0, 3)), mixed: maybe(oneOf([true])),
 		sleep: maybe((v) => list(shape({ start: time, end: time, minutes: absent }))(v) || list(shape({ minutes: whole(1, 1439), start: absent, end: absent }), 1, 1)(v)),
+		dailyGoals: maybe(distinct),
 		meds: maybe(record(shape({ dose: text, taken: whole(0, 1000), of: whole(0, 1000) }))),
 		exercise: maybe(list(shape({ name: text, minutes: whole(1, 1440) }), 1)), steps: maybe(whole(0, 999_999)),
 		icons: list(text), title: maybe(text), note: text, tags: maybe(uniqueText), photos: list(photoId, 0, 3), updatedAt: order }),
-	blocks: shape({ id: text, name: text, order, kind: oneOf(['goals', 'scales', 'sleep', 'exercise', 'steps', 'meds', 'icons', 'note', 'photos']),
+	blocks: shape({ id: text, name: text, order, kind: oneOf(['dailyGoals', 'goals', 'scales', 'sleep', 'exercise', 'steps', 'meds', 'icons', 'note', 'photos']),
 		hidden: flag, always: flag, collapsed: flag,
+		tasks: maybe((v) => list(shape({ id: text, name: text, emoji: text, from: date, until: maybe(date), once: maybe(oneOf([true])), reminder: maybe(time) }))(v) && separate(v as Version[])),
 		rows: maybe(list(shape({ id: text, name: text, colour: maybe(oneOf(['teal', 'pink', 'olive', 'brown'])), hidden: flag }))),
 		icons: list(shape({ id: text, label: text, image: (v) => typeof v === 'string' && /^[a-z0-9-]+$/.test(v), hidden: flag })) }),
 	meds: shape({ id: text, name: text, order, dose: text, perDay: whole(0, 4),

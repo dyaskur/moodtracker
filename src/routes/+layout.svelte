@@ -4,6 +4,7 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import '../app.css';
+	import GoalReminders from '#lib/GoalReminders.svelte';
 	import InstallSheet from '#lib/InstallSheet.svelte';
 	import { Capacitor } from '@capacitor/core';
 	import AppLogin from '#lib/AppLogin.svelte';
@@ -79,6 +80,7 @@
 	<fieldset class="editing" disabled={store.restoring || store.reloadRequired} aria-busy={store.restoring}>
 		{@render children()}
 	</fieldset>
+	<GoalReminders />
 	{#if Capacitor.isNativePlatform()}<WidgetCheckin />{#if cloudAvailable}<AppLogin />{/if}{:else}<InstallSheet />{/if}
 	<Lock />
 	<Restoring />

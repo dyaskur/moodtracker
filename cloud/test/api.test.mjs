@@ -85,7 +85,7 @@ async function app(t, configured = true, appOrigin = origin, bundle = 'dist/inde
 		return set.split(';')[0];
 	}
 	const push = (cookie, operationId, id, baseRevision, data, kind = 'entries') => call('/api/operations', cookie, { method: 'POST', body: JSON.stringify({ operationId, kind, id, baseRevision, data }) });
-	return { mf, db, call, start, login, push, delayExchange, exchanges: () => exchanges };
+	return { mf, db, call, challenges, start, login, push, delayExchange, exchanges: () => exchanges };
 }
 
 test('the production Pages bundle supports Google login and sync only under /api', async (t) => {
@@ -349,4 +349,78 @@ test('invalid requests and oversized streams cannot create cloud records', async
 	assert.equal((await a.push(cookie, 'repair', '2026-12-27', 1, entry('2026-12-27', 'Corrected legacy record'))).status, 200);
 	const repaired = await (await a.call('/api/changes', cookie)).json();
 	assert.deepEqual(repaired.changes.map(({ revision, data }) => ({ revision, note: data.note })), [{ revision: 2, note: 'Corrected legacy record' }]);
+});
+
+test('the phone app logs in through the browser and syncs with a bearer token', async (t) => {
+	const a = await app(t);
+	const phone = 'https://localhost';
+	const verifier = 'a1'.repeat(32);
+	const begin = async (challenge = digest(verifier)) => {
+		const response = await a.call(`/api/auth/google?app=${challenge}`, undefined, { headers: { 'Sec-Fetch-Site': 'cross-site' } });
+		assert.equal(response.status, 302);
+		const google = new URL(response.headers.get('Location'));
+		assert.equal(google.searchParams.get('prompt'), 'select_account');
+		a.challenges.add(google.searchParams.get('code_challenge'));
+		return { cookie: response.headers.get('Set-Cookie').split(';')[0], state: google.searchParams.get('state') };
+	};
+	const finish = async (sub, { cookie, state }) => {
+		const response = await a.call(`/api/auth/callback?code=${sub}&state=${state}`, cookie);
+		assert.equal(response.status, 200);
+		assert.ok(!response.headers.getSetCookie().some((value) => value.includes('session=')));
+		const html = await response.text();
+		assert.equal(html.split('lc.gj.moodtracker://auth?').length, 3); // the redirect and the button
+		return /lc\.gj\.moodtracker:\/\/auth\?([^"]+)"/.exec(html)[1];
+	};
+	const code = async (sub) => (await finish(sub, await begin())).replace('code=', '');
+	const post = (path, body, headers = {}) => a.call(path, undefined, { method: 'POST', body, headers: { Origin: phone, ...headers } });
+	const trade = (code, secret = verifier) => post('/api/auth/app', JSON.stringify({ code, verifier: secret }));
+
+	for (const bad of ['', 'short', 'A1'.repeat(32)]) assert.equal((await a.call(`/api/auth/google?app=${bad}`)).status, 400);
+	assert.equal((await a.call('/api/auth/google', undefined, { headers: { 'Sec-Fetch-Site': 'cross-site' } })).status, 403);
+	assert.equal(await finish('denied', await begin()), 'error=login_failed');
+	assert.equal(await finish('unverified', await begin()), 'error=login_failed');
+
+	const stolen = await code('alice');
+	assert.equal((await trade(stolen, 'b2'.repeat(32))).status, 400);
+	assert.equal((await trade(stolen)).status, 400); // and it can't be tried again
+	const late = await code('alice');
+	await a.db.prepare('UPDATE oauth_attempts SET expires_at = 0').run();
+	assert.equal((await trade(late)).status, 400);
+	// The state of a login that has not finished is not a code.
+	assert.equal((await trade((await begin()).state)).status, 400);
+	for (const body of ['', 'null', '[]', '{}', '{"code":1}']) assert.equal((await post('/api/auth/app', body)).status, 400);
+	assert.equal((await post('/api/auth/app', 'x'.repeat(2000))).status, 413);
+
+	const once = await code('alice');
+	const traded = await trade(once);
+	assert.equal(traded.status, 200);
+	assert.equal(traded.headers.get('Access-Control-Allow-Origin'), phone);
+	assert.equal(traded.headers.get('Access-Control-Allow-Credentials'), null);
+	assert.equal(traded.headers.get('Set-Cookie'), null);
+	const { token } = await traded.json();
+	assert.equal((await trade(once)).status, 400);
+
+	const bearer = { Origin: phone, Authorization: `Bearer ${token}` };
+	const web = await a.login('alice');
+	const { account } = await (await a.call('/api/session', undefined, { headers: bearer })).json();
+	assert.deepEqual(await (await a.call('/api/session', web)).json(), { account }); // the same person on both
+	const operation = JSON.stringify({ operationId: 'phone-1', kind: 'entries', id: '2026-12-30', baseRevision: 0, data: entry('2026-12-30', 'From the phone') });
+	assert.equal((await post('/api/operations', operation, { ...bearer, 'X-Moodtracker-Account': account.id })).status, 200);
+	assert.equal((await (await a.call('/api/changes?cursor=0', web)).json()).changes[0].data.note, 'From the phone');
+
+	const preflight = await a.call('/api/operations', undefined, { method: 'OPTIONS', headers: { Origin: phone } });
+	assert.equal(preflight.status, 204);
+	assert.match(preflight.headers.get('Access-Control-Allow-Headers'), /Authorization/);
+	// Cookies never sign in the app's origin, tokens never sign in others, and others get no CORS.
+	assert.deepEqual(await (await a.call('/api/session', web, { headers: { Origin: phone } })).json(), { account: null });
+	assert.equal((await a.call('/api/operations', web, { method: 'POST', body: operation, headers: { Origin: phone } })).status, 401);
+	assert.deepEqual(await (await a.call('/api/session', undefined, { headers: { Authorization: bearer.Authorization } })).json(), { account: null });
+	for (const other of ['https://evil.test', 'http://localhost', 'null']) {
+		const refused = await a.call('/api/operations', undefined, { method: 'OPTIONS', headers: { Origin: other, Authorization: bearer.Authorization } });
+		assert.equal(refused.status, 403);
+		assert.equal(refused.headers.get('Access-Control-Allow-Origin'), null);
+	}
+	assert.equal((await post('/api/auth/logout', undefined, bearer)).status, 204);
+	assert.deepEqual(await (await a.call('/api/session', undefined, { headers: bearer })).json(), { account: null });
+	assert.deepEqual(await (await a.call('/api/session', web)).json(), { account });
 });
