@@ -18,7 +18,8 @@
 		"test": "npm run test:unit -- --run && npm run test:e2e && npm run test:sync",
 		"test:sync": "npm run build --prefix cloud && node --test scripts/test-sync.mjs",
 		"test:e2e": "playwright test",
-		"mobile:sync": "NATIVE_BUILD=1 VITE_CLOUD_SYNC=true npm run build && cap sync"
+		"mobile:sync": "NATIVE_BUILD=1 VITE_CLOUD_SYNC=true npm run build && cap sync",
+		"android:release": "npm run mobile:sync && cd android && ./gradlew :app:testReleaseUnitTest :app:bundleRelease :wear:bundleRelease"
 	},
 	"devDependencies": {
 		"@capacitor/cli": "^8.7.2",

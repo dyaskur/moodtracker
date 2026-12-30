@@ -1,0 +1,25 @@
+// Signs release builds with the upload key. The key and its password stay outside the repository:
+// MOOD_SIGNING names a properties file with storeFile, storePassword and keyAlias.
+def details = file(System.getenv('MOOD_SIGNING') ?: "${System.getProperty('user.home')}/.mood-signing/keystore.properties")
+
+if (details.isFile()) {
+    def key = new Properties()
+    details.withInputStream { key.load(it) }
+    android {
+        signingConfigs {
+            release {
+                storeFile file(key.storeFile)
+                storePassword key.storePassword
+                keyAlias key.keyAlias
+                keyPassword key.storePassword // PKCS12 has one password for both
+            }
+        }
+        buildTypes.release.signingConfig signingConfigs.release
+    }
+} else {
+    // An unsigned bundle looks finished, and only Play would refuse it.
+    gradle.taskGraph.whenReady { graph ->
+        if (graph.hasTask("${project.path}:packageRelease") || graph.hasTask("${project.path}:signReleaseBundle"))
+            throw new GradleException("No upload key at $details. See docs/play-release.md.")
+    }
+}
