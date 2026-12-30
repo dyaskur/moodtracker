@@ -487,7 +487,10 @@ test('Play receipts bind to one journal, survive retries and enforce expiry and 
 	assert.equal((await session(alice)).billing.plan, 'lifetime');
 	state = 'CANCELLED';
 	await a.db.prepare('UPDATE play_purchases SET checked=0').run();
-	assert.equal((await session(alice)).billing.plan, 'free');
+	const refunded = (await session(alice)).billing;
+	assert.equal(refunded.plan, 'free');
+	assert.equal(refunded.launch, false); // so the app offers the normal price, not one that can't be reserved again
+	assert.equal((await session(bob)).billing.launch, true);
 	assert.equal((await a.call('/api/changes', alice)).status, 402);
 });
 
@@ -536,6 +539,26 @@ test('a Google Play outage, earlier users and unused photos', async t => {
 	assert.equal((await a.push(alice, 'three', day, 2, entry(day, '', ['kept', 'removed']))).status, 409); // and the device uploads it again
 	assert.equal((await upload('removed')).status, 204);
 	assert.equal((await a.push(alice, 'four', day, 2, entry(day, '', ['kept', 'removed']))).status, 200);
+
+	// While a photo is being deleted, no day can start using it and no device can send it again.
+	assert.equal((await upload('busy')).status, 204);
+	const deleting = async (ago) => a.db.prepare("UPDATE photo_unused SET since = 0, deleting = unixepoch() - ? WHERE id = 'busy'").bind(ago).run();
+	await deleting(0);
+	const busy = () => a.push(alice, 'five', day, 3, entry(day, '', ['kept', 'busy']));
+	assert.equal((await busy()).status, 409);
+	assert.equal((await busy()).status, 409);
+	assert.equal((await upload('busy')).status, 503);
+	assert.equal((await a.call('/api/photos/busy', alice)).status, 200);
+	await deleting(600); // that cleanup stopped halfway: the next one finishes it
+	assert.equal((await upload('busy')).status, 204);
+	assert.equal((await busy()).status, 200);
+	assert.equal((await a.db.prepare('SELECT COUNT(*) n FROM photo_unused WHERE deleting > 0').first()).n, 0);
+	// Space comes back without another upload.
+	assert.equal((await a.push(alice, 'six', day, 4, entry(day, '', ['kept']))).status, 200);
+	const { used } = (await session(alice)).billing;
+	await a.db.prepare('UPDATE photo_unused SET since = 0').run();
+	assert.ok((await session(alice)).billing.used < used);
+	assert.deepEqual(await photos(), ['kept']);
 
 	down = true;
 	await hours(24);

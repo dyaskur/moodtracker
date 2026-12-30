@@ -37,6 +37,9 @@ test('a paid purchase that the server could not confirm is finished later', asyn
 	play.restore.mockResolvedValue(receipt());
 	expect(await restorePurchases('me')).toBe('done');
 	expect(unfinished()).toBe(false);
+	server.mockRejectedValueOnce(new TypeError('offline')); // right after paying
+	await expect(buy('cloud_premium', { price: '$4.99', launch: false }, 'me')).rejects.toThrow('purchase_unfinished');
+	expect(unfinished()).toBe(true);
 });
 
 test('a pending payment waits, and a cancelled one is forgotten', async () => {
@@ -44,8 +47,19 @@ test('a pending payment waits, and a cancelled one is forgotten', async () => {
 	expect(await buy('cloud_lifetime', { price: '$5.99', launch: false }, 'me')).toBe('pending');
 	expect(server).not.toHaveBeenCalled();
 	expect(unfinished()).toBe(true);
-	play.buy.mockRejectedValueOnce(new Error('cancelled'));
-	await expect(buy('cloud_lifetime', { price: '$5.99', launch: false }, 'me')).rejects.toThrow('cancelled');
+	const cancel = async () => {
+		play.buy.mockRejectedValueOnce(new Error('cancelled'));
+		await expect(buy('cloud_lifetime', { price: '$5.99', launch: false }, 'me')).rejects.toThrow('cancelled');
+	};
+	await cancel();
+	expect(unfinished()).toBe(true); // the first payment is still waiting
+	server.mockResolvedValue(answer(200));
+	play.buy.mockResolvedValueOnce(receipt({ product: 'cloud_premium' }));
+	expect(await buy('cloud_premium', { price: '$4.99', launch: false }, 'me')).toBe('done');
+	expect(unfinished()).toBe(true);
+	play.restore.mockResolvedValue(receipt());
+	await restorePurchases('me');
+	await cancel();
 	expect(unfinished()).toBe(false);
 });
 
