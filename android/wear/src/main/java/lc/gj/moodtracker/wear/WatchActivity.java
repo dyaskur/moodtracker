@@ -43,11 +43,13 @@ public final class WatchActivity extends Activity implements DataClient.OnDataCh
     private int generation;
     private int selected;
     private boolean saving;
+    private boolean started;
     private long lastAction;
 
     @Override public void onCreate(Bundle saved) {
         super.onCreate(saved);
         client = Wearable.getDataClient(this);
+        lastAction = getPreferences(MODE_PRIVATE).getLong("lastAction", 0);
         scroll = new ScrollView(this);
         scroll.setBackgroundColor(Color.BLACK);
         content = new LinearLayout(this);
@@ -61,11 +63,13 @@ public final class WatchActivity extends Activity implements DataClient.OnDataCh
 
     @Override protected void onStart() {
         super.onStart();
+        started = true;
         client.addListener(this);
         refresh();
     }
 
     @Override protected void onStop() {
+        started = false;
         client.removeListener(this);
         handler.removeCallbacks(midnight);
         generation++;
@@ -158,7 +162,9 @@ public final class WatchActivity extends Activity implements DataClient.OnDataCh
         if (saving || channel.isEmpty()) return;
         if (!day.equals(LocalDate.now().toString())) { refresh(); return; }
         saving = true;
+        // Kept, so that a clock set back can't make a newer change look older than one the phone already has.
         lastAction = Math.max(System.currentTimeMillis(), lastAction + 1);
+        getPreferences(MODE_PRIVATE).edit().putLong("lastAction", lastAction).apply();
         try {
             JSONObject action = new JSONObject().put("date", day).put("channel", channel).put("at", lastAction);
             if (goal == null) action.put("mood", mood);
@@ -169,7 +175,7 @@ public final class WatchActivity extends Activity implements DataClient.OnDataCh
                 saving = false;
                 selected = 0;
                 if (!result.isSuccessful()) Toast.makeText(this, R.string.failed, Toast.LENGTH_SHORT).show();
-                if (!isDestroyed() && !isFinishing()) refresh();
+                if (started) refresh();
             });
         } catch (JSONException e) {
             saving = false;
