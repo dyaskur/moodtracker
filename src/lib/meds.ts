@@ -1,5 +1,5 @@
 import type { Entry, Med } from './db.ts';
-import { saveEntry, store } from './store.svelte.ts';
+import { entries, saveEntry, store } from './store.svelte.ts';
 import { t } from './text.ts';
 
 export const currentOn = (med: Med, date: string) =>
@@ -9,18 +9,35 @@ export const currentOn = (med: Med, date: string) =>
 export const plan = (dose: string, perDay: number) => (dose ? `${dose} · ` : '') + (perDay ? t('{n} a day', { n: perDay }) : t('as needed'));
 
 /** The first tap on a day also writes down the other scheduled medications with 0 taken, so a skipped one counts as missed. */
-export function logMed(date: string, med: Med, taken: number) {
+export function logMed(date: string, med: Med, taken: number, slots?: string) {
 	return saveEntry(date, (entry) => {
-		const meds = (entry.meds ??= Object.fromEntries(
+		const meds: NonNullable<Entry['meds']> = (entry.meds ??= Object.fromEntries(
 			store.meds
 				.filter((m) => m.perDay && currentOn(m, date))
 				.map((m) => [m.id, { dose: m.dose, taken: 0, of: m.perDay }])
 		));
 		meds[med.id] = { ...(meds[med.id] ?? { dose: med.dose, of: med.perDay }), taken };
-		// Nobody misses a dose that is taken only when needed, so 0 of those is the same as not logged.
+		// Only up to four doses have slots. A day from a backup can have more, and keeps a count.
+		if (slots && meds[med.id].of <= 4) meds[med.id].slots = slots;
+		else delete meds[med.id].slots;
+		// Zero as-needed doses is the same as not logged.
 		if (!taken && !meds[med.id].of) delete meds[med.id];
 		if (!Object.keys(meds).length) delete entry.meds;
 	});
+}
+
+// Older days have a count only. Scheduled slots distinguish a skipped or late dose from a taken one.
+export function doseSlots(row: { slots?: string; taken: number; of: number }) {
+	if (row.slots?.length === row.of && row.slots.split('t').length - 1 === row.taken) return row.slots;
+	return 't'.repeat(Math.min(row.taken, row.of)).padEnd(row.of, '-');
+}
+
+export function markDose(date: string, med: Med, slot: number, status: 't' | 's' | '-') {
+	const row = entries.get(date)?.meds?.[med.id] ?? { taken: 0, of: med.perDay };
+	if (!Number.isInteger(slot) || slot < 0 || slot >= row.of) return false;
+	const slots = doseSlots(row).split('');
+	slots[slot] = status;
+	return logMed(date, med, slots.filter(s => s === 't').length, slots.join(''));
 }
 
 const same = (dose: string) => dose.replace(/\s/g, '').toLowerCase(); // '300mg' and '300 mg'

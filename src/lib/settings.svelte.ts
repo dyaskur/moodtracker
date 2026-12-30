@@ -17,6 +17,11 @@ const defaults = {
 	pin: '', // four digits; empty = no lock
 	pinEnds: 0, // when a forgotten PIN stops working; 0 = it wasn't forgotten
 	widgetMood: null as boolean | null, // whether this phone's widget shows today's mood; null = only without a PIN
+	notifications: {
+		meds: false, goals: false, mood: false, journal: false, weekly: false, details: false,
+		moodTime: '20:00', journalTime: '21:00', weeklyTime: '18:00', weekday: 0, snooze: 10,
+		doses: {} as Record<string, string[]>
+	},
 	wearChannel: null as string | null, // device only. Rotates when watch sharing is re-enabled
 	welcomed: false,
 	installDismissed: false // the card on the calendar

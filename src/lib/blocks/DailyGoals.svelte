@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { androidAlerts } from '#lib/notifications.ts';
 	import { changeGoal, scheduled, toggleGoal } from '#lib/daily-goals.ts';
 	import { clock } from '#lib/dates.ts';
 	import { newId, type Block, type DailyGoal } from '#lib/db.ts';
@@ -88,10 +89,10 @@
 				<button type="button" class="soft" aria-pressed={!daily} onclick={() => daily = false}>{t('Today only')}</button>
 				<button type="button" class="soft" aria-pressed={daily} onclick={() => daily = true}>{t('Every day')}</button>
 			</div>
-			<label><input type="checkbox" bind:checked={remind} /> {t('In-app reminder')}</label>
+			<label><input type="checkbox" bind:checked={remind} /> {t(androidAlerts ? 'Reminder time' : 'In-app reminder')}</label>
 			{#if remind}
 				<label class="field"><input type="time" required aria-label={t('Reminder time')} bind:value={time} /></label>
-				<small>{t('Reminders appear while the app is open.')}</small>
+				{#if androidAlerts}<a href="/notifications">{t('Enable Daily Goals in notification settings for background reminders.')}</a>{:else}<small>{t('Reminders appear while the app is open.')}</small>{/if}
 			{/if}
 			<button class="primary" disabled={!today || !name.trim()}>{t('Save')}</button>
 			{#if editing}<button type="button" class="text" onclick={() => removing = true}>{t('Remove')}</button>{/if}

@@ -18,7 +18,7 @@ export interface Entry {
 	mixed?: true; // elevated and depressed at the same time, and not one after the other
 	sleep?: Sleep[]; // [] = didn't sleep; missing = not logged
 	dailyGoals?: string[]; // completed goal ids
-	meds?: Record<string, { dose: string; taken: number; of: number }>; // by med id; of = 0 for as needed
+	meds?: Record<string, { dose: string; taken: number; of: number; slots?: string }>; // by med id; of = 0 for as needed
 	exercise?: { name: string; minutes: number }[]; // never empty
 	steps?: number; // 0 is a value; missing = not logged
 	icons: string[]; // icon ids

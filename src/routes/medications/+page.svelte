@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { Capacitor } from '@capacitor/core';
 	import { newId, type Med } from '#lib/db.ts';
 	import Glyph from '#lib/Glyph.svelte';
 	import Header from '#lib/Header.svelte';
@@ -63,6 +64,7 @@
 	{/if}
 	<button class="soft" onclick={() => edit()}>{t('+ Add medication')}</button>
 
+	{#if Capacitor.getPlatform() === 'android'}<a class="soft" href="/notifications">{t('Medication reminders')}</a>{/if}
 	{#if stopped.length}
 		<h2>{t('Stopped')}</h2>
 		<section class="card">
