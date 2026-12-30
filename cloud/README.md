@@ -47,6 +47,7 @@ This needs no migration and no change to the Google client.
 | `POST /api/auth/app` | Exchange a phone app's login code for a 30-day session token |
 | `GET /api/session` | Stable internal account ID and verified email, or `{ "account": null }` when signed out; no token in the response |
 | `POST /api/auth/logout` | Revoke this session without deleting local or cloud records |
+| `POST /api/account/delete` | Delete the account, its records, photos, purchases and every session. Needs `X-Moodtracker-Account` |
 | `POST /api/operations` | Apply one record change or return its conflict |
 | `GET /api/changes?cursor=0` | Up to 100 current record revisions after the cursor, next cursor and `hasMore` |
 | `POST /api/billing/reserve` | Hold a launch-price place for 30 minutes, or `{ "launch": false }`. Only while billing is on |

@@ -669,3 +669,66 @@ test('without billing the server works before the new tables exist, and the migr
 	assert.equal(results.length, 1);
 	assert.equal(JSON.parse(results[0].data).note, 'third'); // the version before this one reads the data here
 });
+
+for (const paidSchema of [false, true]) test(`deleting an account removes everything of one person only, ${paidSchema ? 'with' : 'before'} paid sync`, async t => {
+	const a = await app(t, true, origin, 'dist/index.js', undefined, paidSchema);
+	const cookies = { alice: await a.login('alice'), bob: await a.login('bob') };
+	const second = await a.login('alice'); // another device
+	const day = '2026-12-18';
+	const ids = {};
+	for (const [who, cookie] of Object.entries(cookies)) {
+		ids[who] = (await (await a.call('/api/session', cookie)).json()).account.id;
+		assert.equal((await a.call('/api/photos/walk', cookie, { method: 'PUT', headers: { 'Content-Type': 'image/jpeg' }, body: new Uint8Array([255, 216, 255, 1]) })).status, 204);
+		assert.equal((await a.push(cookie, 'one', day, 0, entry(day, who, ['walk']))).status, 200);
+		if (paidSchema) {
+			await a.db.prepare("INSERT INTO play_purchases(token, user_id, product, expires, checked, acknowledged) VALUES (?, ?, 'cloud_lifetime', 1, 1, 1)").bind(who, ids[who]).run();
+			await a.db.prepare('INSERT INTO launch_slots VALUES (?, 0, 1)').bind(ids[who]).run();
+			await a.db.prepare('INSERT INTO verify_attempts VALUES (?, 1, 1)').bind(ids[who]).run();
+			await a.db.prepare("INSERT INTO cloud_grants VALUES (?, 'premium')").bind(ids[who]).run();
+			await a.db.prepare("INSERT INTO photo_unused(user_id, id, since) VALUES (?, 'other', 1)").bind(ids[who]).run();
+		}
+	}
+	const bucket = await a.mf.getR2Bucket('PHOTOS');
+	await Promise.all(Array.from({ length: 1005 }, (_, i) => bucket.put(`${ids.alice}/many-${i}`, 'x'))); // more than one page
+	const count = async (who) => {
+		const { results } = await a.db.prepare("SELECT m.name FROM sqlite_master m JOIN pragma_table_info(m.name) c WHERE m.type = 'table' AND c.name = 'user_id'").all();
+		let rows = (await a.db.prepare('SELECT COUNT(*) AS n FROM users WHERE id = ?').bind(ids[who]).first('n'));
+		for (const { name } of results) rows += await a.db.prepare(`SELECT COUNT(*) AS n FROM ${name} WHERE user_id = ?`).bind(ids[who]).first('n');
+		return { tables: results.length, rows, photos: (await bucket.list({ prefix: `${ids[who]}/` })).objects.length };
+	};
+	const bob = await count('bob');
+	assert.ok(bob.rows > bob.tables - 1); // every table has something to delete
+	const remove = (cookie, headers) => a.call('/api/account/delete', cookie, { method: 'POST', headers });
+	assert.equal((await remove(undefined, { 'X-Moodtracker-Account': ids.alice })).status, 401);
+	assert.equal((await remove(cookies.alice)).status, 400);
+	assert.equal((await remove(cookies.bob, { 'X-Moodtracker-Account': ids.alice })).status, 403);
+	assert.equal((await remove(cookies.alice, { 'X-Moodtracker-Account': ids.alice, Origin: 'https://evil.example' })).status, 403);
+	assert.ok((await count('alice')).rows > 1);
+
+	const response = await remove(cookies.alice, { 'X-Moodtracker-Account': ids.alice });
+	assert.equal(response.status, 204);
+	assert.match(response.headers.get('Set-Cookie'), /moodtracker_session=;.*Max-Age=0/);
+	assert.deepEqual(await count('alice'), { tables: bob.tables, rows: 0, photos: 0 });
+	assert.deepEqual(await count('bob'), bob);
+	assert.equal((await a.call('/api/changes', second)).status, 401);
+	const again = (await (await a.call('/api/session', await a.login('alice'))).json()).account;
+	assert.notEqual(again.id, ids.alice);
+});
+
+test('a photo that arrives just after its account was deleted does not stay behind', async t => {
+	const a = await app(t);
+	const cookie = await a.login('alice');
+	const { id } = (await (await a.call('/api/session', cookie)).json()).account;
+	const bucket = await a.mf.getR2Bucket('PHOTOS');
+	const { default: worker } = await import('../dist/index.js');
+	const env = { DB: a.db, APP_ORIGIN: origin, PHOTOS: {
+		head: (key) => bucket.head(key), delete: (key) => bucket.delete(key),
+		async put(...file) {
+			assert.equal((await a.call('/api/account/delete', cookie, { method: 'POST', headers: { 'X-Moodtracker-Account': id } })).status, 204);
+			return bucket.put(...file);
+		}
+	} };
+	const response = await worker.fetch(new Request(`${origin}/api/photos/late`, { method: 'PUT', headers: { Cookie: cookie, Origin: origin, 'Content-Type': 'image/jpeg' }, body: new Uint8Array([255, 216, 255, 1]) }), env);
+	assert.equal(response.status, 401);
+	assert.deepEqual((await bucket.list()).objects, []);
+});

@@ -9,6 +9,7 @@
 	import Header from '#lib/Header.svelte';
 	import { install } from '#lib/install.svelte.ts';
 	import Languages from '#lib/Languages.svelte';
+	import PrivacyLink from '#lib/PrivacyLink.svelte';
 	import PinPad from '#lib/PinPad.svelte';
 	import { alsoTrack, PRESETS } from '#lib/presets.ts';
 	import { fillSample } from '#lib/sample.ts';
@@ -98,6 +99,8 @@
 	</section>
 {/if}
 
+<p class="legal"><PrivacyLink /></p>
+
 {#if dev}<button class="primary" onclick={() => fillSample(120)}>Fill 120 sample days</button>{/if}
 
 <Sheet bind:open={locking} title={t('PIN lock')}>
@@ -143,6 +146,7 @@
 	.themes b i { display: none; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--accent-strong); color: #fff; }
 	.themes :checked + b i { display: grid; }
 	.themes span { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin: 8px 0 0; }
+	.legal { margin: 18px 0 0; text-align: center; font-size: 0.875rem; }
 	.primary { margin-top: 12px; }
 	.note { margin: 14px 0 0; color: var(--muted); font-size: 0.81rem; }
 </style>

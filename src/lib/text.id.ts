@@ -774,6 +774,16 @@ export const ID = {
 	"Google Play isn't available right now. Try again later.": 'Google Play sedang tidak tersedia. Coba lagi nanti.',
 	'Your payment is still pending. Sync starts once Google Play confirms it.': 'Pembayaranmu masih diproses. Sinkronisasi dimulai setelah Google Play mengonfirmasinya.',
 	'No purchase was found in this Google Play account.': 'Tidak ada pembelian di akun Google Play ini.',
+	'Your earlier account was deleted. Connect this journal again to sync it with your new one.': 'Akunmu yang sebelumnya sudah dihapus. Hubungkan jurnal ini lagi untuk menyinkronkannya dengan akun barumu.',
+	'Privacy policy': 'Kebijakan privasi',
+	'Delete account': 'Hapus akun',
+	'Delete this account?': 'Hapus akun ini?',
+	"This deletes {email} from MoodTracker, with its synced journal, photos and plan. It can't be undone.": 'Ini menghapus {email} dari MoodTracker, beserta jurnal tersinkron, foto, dan paketnya. Tindakan ini tidak bisa dibatalkan.',
+	'The journal on this device stays, and so do copies on your other devices.': 'Jurnal di perangkat ini tetap ada, begitu juga salinan di perangkatmu yang lain.',
+	"Cancel your subscription in Google Play first. Deleting your account doesn't stop the payments.": 'Batalkan langgananmu di Google Play dulu. Menghapus akun tidak menghentikan pembayarannya.',
+	"Your lifetime plan ends too, and can't be moved to a new account.": 'Paket seumur hidupmu juga berakhir dan tidak bisa dipindahkan ke akun baru.',
+	'Your account was deleted.': 'Akunmu sudah dihapus.',
+	"Your account couldn't be deleted. Check your connection and try again.": 'Akunmu tidak bisa dihapus. Periksa koneksimu lalu coba lagi.',
 	'Changes were saved. Reload the app to show them.': 'Perubahan tersimpan. Muat ulang aplikasi untuk menampilkannya.',
 	'Sync could not finish. You can keep logging offline and try again later.': 'Sinkronisasi belum selesai. Kamu tetap bisa mencatat offline dan mencoba lagi nanti.'
 };

@@ -2,11 +2,11 @@ import { liveQuery } from 'dexie';
 import { callApi, forgetToken } from './cloud-api.ts';
 import { MAX_RECORD, validCloudData } from './cloud-contract.ts';
 import { imageType } from './image-type.ts';
-import { findPurchases, restorePurchases, unfinished } from './play-store.ts';
+import { findPurchases, forgetPurchase, restorePurchases, unfinished } from './play-store.ts';
 import { db, newId, type Entry } from './db.ts';
 import { applyCloudPreferences, preferenceSave, savePreferences, settings } from './settings.svelte.ts';
 import { changeEverything, store } from './store.svelte.ts';
-import { bindAccount, chooseVersion, equal, KINDS, keyOf, preferencesOf, putRecord, type CloudAccount, type CloudRecord, type Pending } from './sync-db.ts';
+import { bindAccount, chooseVersion, equal, KINDS, keyOf, preferencesOf, putRecord, releaseAccount, replaced, type CloudAccount, type CloudRecord, type Pending } from './sync-db.ts';
 import { sync } from './sync-state.svelte.ts';
 export { sync } from './sync-state.svelte.ts';
 
@@ -177,7 +177,7 @@ export async function synchronize() {
 			if (store.saveFailed || preferenceSave.failed) throw new Error('local_save_failed');
 			await checkSession();
 			if (!sync.session) throw new Error('login_required');
-			if (sync.session.id !== account.accountId) throw new Error('account_mismatch');
+			if (sync.session.id !== account.accountId) throw new Error(replaced(account, sync.session) ? 'account_replaced' : 'account_mismatch');
 			const { billing } = sync.session;
 			if (billing?.plan === 'free') throw new Error('payment_required');
 			await pull(account);
@@ -218,6 +218,36 @@ export async function disconnectCloud() {
 		forgetToken();
 		sync.session = undefined;
 		sync.error = '';
+	});
+}
+
+let deleting: string | undefined; // the account whose deletion was sent without an answer
+
+/** Deletes the account and everything synced with it. The journal on this device stays. */
+export async function deleteCloudAccount(expected: string) {
+	await navigator.locks.request('moodtracker-sync', async () => {
+		await checkSession();
+		const account = sync.session;
+		// Its login is gone since the last attempt, so that one did arrive.
+		if (!account && deleting !== expected) throw new Error('login_required');
+		if (account) {
+			if (account.id !== expected) throw new Error('account_changed');
+			try { await request('account/delete', { method: 'POST' }, expected); }
+			catch (error) {
+				if (error instanceof Error && ['login_required', 'account_mismatch'].includes(error.message)) throw error;
+				deleting = expected;
+				await checkSession();
+				if (sync.session) throw new Error('connection_failed');
+			}
+		}
+		deleting = undefined;
+		forgetToken();
+		forgetPurchase();
+		sync.session = undefined;
+		sync.error = '';
+		// A journal that belongs to another account keeps its own tie.
+		const local = await db.cloud.get('account');
+		if (local && (local.accountId === expected || (account && replaced(local, account)))) await releaseAccount();
 	});
 }
 

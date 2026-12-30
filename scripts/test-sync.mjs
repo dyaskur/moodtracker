@@ -287,6 +287,8 @@ test('two local devices sync through Workers, D1 and R2 without losing offline e
 		await run(a.page, 'synchronize').catch(() => {});
 		await a.context.route('**/api/**', (route) => route.abort());
 		await note(a.page).fill('New edit after the lost response');
+		// A reload within milliseconds of typing can overtake the save on a slow machine.
+		await expect.poll(() => a.page.evaluate(async () => (await (await import('/src/lib/db.ts')).db.entries.get('2026-12-27'))?.note)).toBe('New edit after the lost response');
 		await a.page.reload();
 		await expect(note(a.page)).toHaveValue('New edit after the lost response');
 		await a.context.unroute('**/api/**');
@@ -912,6 +914,46 @@ test('two local devices sync through Workers, D1 and R2 without losing offline e
 		await b.context.unroute('**/api/photos/**');
 		await b.context.unroute('**/api/changes**');
 		await b.context.unroute('**/api/session');
+	});
+	await t.test('deleting the account empties the cloud, keeps every journal, and a new account can take over', async () => {
+		const other = await device('alice-b');
+		// The settings already in the cloud, so that connecting has nothing to ask.
+		await other.context.addInitScript(() => localStorage.setItem('settings', JSON.stringify({ welcomed: true, language: 'en', installDismissed: true, theme: 'dark', weekStart: 1 })));
+		await connect(other.page);
+		const days = (page) => page.evaluate(async () => (await (await import('/src/lib/db.ts')).db.entries.toArray()).map(({ date, note }) => `${date} ${note}`));
+		const before = await days(b.page);
+		assert.ok(before.length > 0);
+		await b.page.goto(`${origin}/settings`);
+		await idle(b.page);
+		await b.page.getByRole('button', { name: 'Delete account' }).click();
+		const sheet = b.page.getByRole('dialog', { name: 'Delete this account?' });
+		await expect(sheet).toContainText('alice@example.test');
+		await shot(b.page, 'delete-account', sheet);
+		// The server deletes it, but the answer is lost on the way.
+		await b.page.route('**/api/account/delete', async (route) => { await route.fetch(); await route.abort(); });
+		await sheet.getByRole('button', { name: 'Delete account' }).click();
+		await expect(b.page.locator('.cloud')).toContainText('Your account was deleted.');
+		await expect(b.page.getByRole('link', { name: 'Continue with Google' })).toBeVisible();
+		assert.deepEqual(await days(b.page), before);
+		for (const table of ['records', 'changes', 'operations', 'photo_uploads', 'sessions']) assert.equal((await db.prepare(`SELECT COUNT(*) AS n FROM ${table} WHERE user_id = 'alice'`).first()).n, 0);
+		assert.equal(await b.page.evaluate(async () => { const { db } = await import('/src/lib/db.ts'); return await db.cloud.count() + await db.cloudRecords.count() + await db.outbox.count() + await db.cloudPhotos.count(); }), 0);
+
+		await assert.rejects(run(other.page, 'synchronize'), /login_required/);
+		await db.prepare("INSERT INTO users VALUES ('alice-again', 'alice-again', 'alice@example.test')").run();
+		await db.prepare('INSERT INTO sessions VALUES (?, ?, ?)').bind(token(token('alice-b')), 'alice-again', Math.floor(Date.now() / 1000) + 3600).run();
+		await other.page.goto(`${origin}/settings`);
+		await expect(other.page.locator('.cloud')).toContainText('Your earlier account was deleted');
+		await connect(other.page);
+		assert.deepEqual(await days(other.page), before);
+		assert.equal((await db.prepare("SELECT COUNT(*) AS n FROM records WHERE user_id = 'alice-again' AND kind = 'entries' AND data IS NOT NULL").first()).n, before.length);
+		// The ordinary way, with an answer.
+		await other.page.getByRole('button', { name: 'Delete account' }).click();
+		await other.page.getByRole('dialog', { name: 'Delete this account?' }).getByRole('button', { name: 'Delete account' }).click();
+		await expect(other.page.locator('.cloud')).toContainText('Your account was deleted.');
+		assert.equal(await db.prepare("SELECT 1 FROM users WHERE id = 'alice-again'").first(), null);
+		assert.equal(await other.page.evaluate(async () => (await import('/src/lib/db.ts')).db.cloud.count()), 0);
+		assert.deepEqual(await days(other.page), before);
+		await other.context.close();
 	});
 	if (process.env.SYNC_SHOTS) {
 		const local = await device();
