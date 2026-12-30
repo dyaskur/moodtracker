@@ -1,0 +1,25 @@
+android/app/src/main/java/lc/gj/moodtracker/RemindersPlugin.java
+  s_bfaa015b39861a::t_d9cf100be536a2 13,42-44
+src/lib/notifications.test.ts
+  s_bfaa015b39861a::t_3588548ccf6c1c 30-31
+src/lib/notifications.ts
+  s_bfaa015b39861a::t_321e00a9e6ac97 24-29,41-42
+src/routes/notifications/+page.svelte
+  s_bfaa015b39861a::t_66e0427bf52ac8 5,54-55,57
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "e073599ca054e8d8e221d413d0d2581f4d05b786e77f96cbf0045873b9651718",
+  "prompts": {},
+  "sessions": {
+    "s_bfaa015b39861a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4ab34325-7b54-485f-84e3-8ac176f4affb",
+        "model": "unknown"
+      },
+      "human_author": "unknown"
+    }
+  }
+}
