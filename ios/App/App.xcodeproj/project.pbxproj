@@ -21,6 +21,8 @@
 		92408A78DB0D09619E734915 /* bean5.png in Resources */ = {isa = PBXBuildFile; fileRef = E63FD81FDD8AFB5FF0827700 /* bean5.png */; };
 		929FE2E29C5D555E3E7AC531 /* bean1.png in Resources */ = {isa = PBXBuildFile; fileRef = 5831E7499F4B62F17567633F /* bean1.png */; };
 		9582B6832FE993A70072D4E8 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9582B6822FE993A50072D4E8 /* SceneDelegate.swift */; };
+		A1B2C3D40001000100010001 /* AppViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40001000200010001 /* AppViewController.swift */; };
+		A1B2C3D40001000100010002 /* HomeWidgetPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40001000200010002 /* HomeWidgetPlugin.swift */; };
 		B6E9827387F81881141D37E1 /* bean4.png in Resources */ = {isa = PBXBuildFile; fileRef = D93097FC090964A6C62804F5 /* bean4.png */; };
 		C854791D5F30DDD4885A84E8 /* MoodWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 71EA20DDFFCB0E55CE92CBE0 /* MoodWidget.swift */; };
 /* End PBXBuildFile section */
@@ -65,6 +67,10 @@
 		9582B6822FE993A50072D4E8 /* SceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneDelegate.swift; sourceTree = "<group>"; };
 		958DCC722DB07C7200EA8C5F /* debug.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = debug.xcconfig; path = ../debug.xcconfig; sourceTree = SOURCE_ROOT; };
 		9AA3B5459F9BDFE4A05F53FC /* MoodWidget.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = MoodWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		A1B2C3D40001000200010001 /* AppViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppViewController.swift; sourceTree = "<group>"; };
+		A1B2C3D40001000200010002 /* HomeWidgetPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeWidgetPlugin.swift; sourceTree = "<group>"; };
+		A1B2C3D40001000200010003 /* App.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = App.entitlements; sourceTree = "<group>"; };
+		A1B2C3D40001000200010004 /* MoodWidget.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = MoodWidget.entitlements; sourceTree = "<group>"; };
 		D01051A06EFA8EAF8ABFBEC5 /* bean3.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = bean3.png; sourceTree = "<group>"; };
 		D93097FC090964A6C62804F5 /* bean4.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = bean4.png; sourceTree = "<group>"; };
 		E63FD81FDD8AFB5FF0827700 /* bean5.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = bean5.png; sourceTree = "<group>"; };
@@ -95,6 +101,7 @@
 			children = (
 				71EA20DDFFCB0E55CE92CBE0 /* MoodWidget.swift */,
 				E958A25D10F05E0CD4677A0D /* Info.plist */,
+				A1B2C3D40001000200010004 /* MoodWidget.entitlements */,
 				5831E7499F4B62F17567633F /* bean1.png */,
 				276286457FE18B19978226D1 /* bean2.png */,
 				D01051A06EFA8EAF8ABFBEC5 /* bean3.png */,
@@ -127,6 +134,9 @@
 			isa = PBXGroup;
 			children = (
 				9582B6822FE993A50072D4E8 /* SceneDelegate.swift */,
+				A1B2C3D40001000200010001 /* AppViewController.swift */,
+				A1B2C3D40001000200010002 /* HomeWidgetPlugin.swift */,
+				A1B2C3D40001000200010003 /* App.entitlements */,
 				50379B222058CBB4000EE86E /* capacitor.config.json */,
 				504EC3071FED79650016851F /* AppDelegate.swift */,
 				504EC30B1FED79650016851F /* Main.storyboard */,
@@ -262,6 +272,8 @@
 			files = (
 				504EC3081FED79650016851F /* AppDelegate.swift in Sources */,
 				9582B6832FE993A70072D4E8 /* SceneDelegate.swift in Sources */,
+				A1B2C3D40001000100010001 /* AppViewController.swift in Sources */,
+				A1B2C3D40001000100010002 /* HomeWidgetPlugin.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -409,6 +421,7 @@
 			baseConfigurationReference = 958DCC722DB07C7200EA8C5F /* debug.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = App/App.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				INFOPLIST_FILE = App/Info.plist;
@@ -431,6 +444,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = App/App.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				INFOPLIST_FILE = App/Info.plist;
@@ -452,6 +466,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = MoodWidget/MoodWidget.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -476,6 +491,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = MoodWidget/MoodWidget.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;

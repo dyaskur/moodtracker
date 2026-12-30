@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Capacitor } from '@capacitor/core';
+	import { hasHomeWidget } from '#lib/home-widget.ts';
 	import { dev } from '$app/env';
 	import Bean from '#lib/Bean.svelte';
 	import Conditions from '#lib/Conditions.svelte';
@@ -87,7 +87,7 @@
 	<button onclick={openLock}>{t('PIN lock')} <span>{t(settings.pin ? 'On' : 'Off')}<Glyph name="right" size={18} /></span></button>
 </section>
 
-{#if Capacitor.getPlatform() === 'android'}<WidgetSetup />{/if}
+{#if hasHomeWidget}<WidgetSetup />{/if}
 
 {#if cloudAvailable}<CloudSync />{/if}
 
