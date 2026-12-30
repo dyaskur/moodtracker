@@ -287,6 +287,8 @@ test('two local devices sync through Workers, D1 and R2 without losing offline e
 		await run(a.page, 'synchronize').catch(() => {});
 		await a.context.route('**/api/**', (route) => route.abort());
 		await note(a.page).fill('New edit after the lost response');
+		// A reload within milliseconds of typing can overtake the save on a slow machine.
+		await expect.poll(() => a.page.evaluate(async () => (await (await import('/src/lib/db.ts')).db.entries.get('2026-12-27'))?.note)).toBe('New edit after the lost response');
 		await a.page.reload();
 		await expect(note(a.page)).toHaveValue('New edit after the lost response');
 		await a.context.unroute('**/api/**');
