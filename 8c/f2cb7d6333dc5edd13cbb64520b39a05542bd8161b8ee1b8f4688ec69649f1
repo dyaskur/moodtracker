@@ -1,0 +1,27 @@
+src/lib/text.id.ts
+  s_bfaa015b39861a::t_20eaa2416dd8c0 62
+src/lib/wear.test.ts
+  s_bfaa015b39861a::t_a8f87cf022faa8 57-63
+src/lib/wear.ts
+  s_bfaa015b39861a::t_79f876516fe55c 41
+android/wear/src/main/java/lc/gj/moodtracker/wear/WatchActivity.java
+  s_bfaa015b39861a::t_41c8922ae4c64a 46,52,66,72,165,167,178
+src/lib/WearSync.svelte
+  s_bfaa015b39861a::t_b4989717229c9a 21,47,59,61-62
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "8cf2cb7d6333dc5edd13cbb64520b39a05542bd8161b8ee1b8f4688ec69649f1",
+  "prompts": {},
+  "sessions": {
+    "s_bfaa015b39861a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4ab34325-7b54-485f-84e3-8ac176f4affb",
+        "model": "unknown"
+      },
+      "human_author": "unknown"
+    }
+  }
+}
