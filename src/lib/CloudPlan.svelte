@@ -60,7 +60,9 @@
 </script>
 
 <div class="plan">
-	{#if billing.plan === 'free'}
+	{#if billing.plan === 'unknown'}
+		<p class="problem" role="status">{t("Your plan can't be checked with Google Play right now. Your journal stays on this device, and changes wait here.")}</p>
+	{:else if billing.plan === 'free'}
 		<p>{t('Cloud sync keeps your journal and photos the same on all your devices. Everything else in MoodTracker stays free.')}</p>
 		{#if !hasPlay}<p>{t("This account doesn't have cloud sync yet. Your journal stays on this device.")}</p>{/if}
 	{:else}
@@ -70,6 +72,7 @@
 		{:else if full >= 80}<p class="problem" role="status">{t('Your photo storage is {n}% full.', { n: full })}</p>{/if}
 		{#if full >= 80}<p class="muted">{t('Photos you remove free up space after a week.')}</p>{/if}
 	{/if}
+	{#if billing.held}<p class="problem" role="status">{t('Your Premium subscription is on hold or paused. Fix the payment or resume it in Google Play, and sync comes back by itself.')}</p>{/if}
 	{#if hasPlay}
 		{#each choices as { id, name, about } (id)}
 			{#if offers[id]}
@@ -80,10 +83,10 @@
 				</button>
 			{/if}
 		{/each}
-		{#if loading}<p class="muted" role="status">{t('Loading prices…')}</p>
+		{#if loading && choices.length}<p class="muted" role="status">{t('Loading prices…')}</p>
 		{:else if choices.length && !choices.some(({ id }) => offers[id])}<p class="problem" role="alert">{t(messages.store_unavailable)}</p>{/if}
 		{#if billing.plan !== 'premium'}<button class="quiet" disabled={working || loading} onclick={() => act(() => restorePurchases(sync.session!.id))}>{t('Restore purchases')}</button>{/if}
-		{#if billing.expires}<button class="quiet" disabled={working} onclick={() => act(manageSubscription)}>{t('Manage subscription')}</button>{/if}
+		{#if billing.expires || billing.held || billing.plan === 'unknown'}<button class="quiet" disabled={working} onclick={() => act(manageSubscription)}>{t('Manage subscription')}</button>{/if}
 	{:else if billing.plan === 'free' && Capacitor.getPlatform() === 'web'}
 		<p>{t('Get it in the MoodTracker app for Android, then sign in here with the same Google account.')}</p>
 	{/if}
