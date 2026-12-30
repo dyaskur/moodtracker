@@ -607,6 +607,10 @@ test('a Google Play outage, earlier users and unused photos', async t => {
 	assert.deepEqual(await photos(), ['kept', 'new']);
 	assert.equal((await a.call('/api/photos/kept', alice)).status, 200);
 	assert.equal((await a.call('/api/photos/removed', alice)).status, 404);
+	const again = await a.push(alice, 'one', day, 0, entry(day, '', ['kept', 'removed'])); // its answer got lost, and the photo is gone since
+	assert.equal(again.status, 200);
+	assert.equal((await again.json()).record.revision, 1);
+	assert.equal((await (await a.push(alice, 'one', day, 0, entry(day, 'other', ['kept', 'removed']))).json()).error, 'operation_id_reused');
 	assert.equal((await a.push(alice, 'three', day, 2, entry(day, '', ['kept', 'removed']))).status, 409); // and the device uploads it again
 	assert.equal((await upload('removed')).status, 204);
 	assert.equal((await a.push(alice, 'four', day, 2, entry(day, '', ['kept', 'removed']))).status, 200);
@@ -634,6 +638,9 @@ test('a Google Play outage, earlier users and unused photos', async t => {
 	down = true;
 	await hours(24);
 	assert.equal((await session(alice)).billing.plan, 'lifetime'); // paid, and Google can't confirm it today
+	await a.db.prepare("UPDATE play_purchases SET product = 'cloud_premium', expires = unixepoch() - 60").run();
+	assert.equal((await session(alice)).billing.plan, 'premium'); // a yearly renewal during the outage
+	assert.equal((await a.call('/api/changes', alice)).status, 200);
 	await hours(24 * 4);
 	assert.equal((await a.call('/api/changes', alice)).status, 503); // unknown, so not "you must pay"
 	assert.equal((await session(alice)).billing.plan, 'unknown'); // and the app can say so

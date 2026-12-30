@@ -19,6 +19,7 @@
 		finally { working = false; }
 	}
 	onMount(() => { void act(checkSession); });
+	const problem = $derived(sync.account && sync.session && sync.session.id !== sync.account.accountId ? 'account_mismatch' : error || sync.error);
 	const message = (code: string) => t(code === 'account_mismatch'
 		? 'This journal belongs to another account. Sign in with the original account, or use a separate browser profile.'
 		: code === 'account_changed' ? 'The signed-in account changed. Close this sheet and confirm the account again.'
@@ -40,7 +41,7 @@
 		<p role="status">{sync.busy ? t('Syncing…') : !sync.account.enabled ? t('Sync paused') : sync.pending ? t('{count} changes waiting', { count: sync.pending }) : sync.account.synced ? t('Up to date') : t('Ready to sync')}</p>
 		{#if sync.account.synced}<p class="muted">{t('Last synced')}: {new Date(sync.account.synced).toLocaleString(settings.language)}</p>{/if}
 	{/if}
-	{#if error || sync.error}<p class="problem" role="alert">{message(error || sync.error)}</p>{/if}
+	{#if problem}<p class="problem" role="alert">{message(problem)}</p>{/if}
 	{#if page.url.searchParams.get('sync') === 'login_failed'}<p class="problem" role="alert">{t('Google sign-in was cancelled or could not finish. Try again.')}</p>{/if}
 	{#if sync.session?.billing}<CloudPlan />{/if}
 	<div class="actions">
