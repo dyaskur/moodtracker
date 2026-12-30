@@ -344,3 +344,50 @@ test('a goal draft survives midnight, and a reminder waits behind an open sheet'
 	await expect(editor.getByLabel('Name')).toHaveValue('Late idea');
 	await expect(editor.getByRole('button', { name: 'Save' })).toBeDisabled();
 });
+
+test('the report counts days in a row, and its mood graph opens and marks days', async ({ page }) => {
+	await page.clock.setFixedTime(new Date('2026-12-30T12:00:00+07:00'));
+	await page.goto('/');
+	await page.evaluate(() => new Promise<void>((done, fail) => {
+		const open = indexedDB.open('moodtracker');
+		open.onsuccess = () => {
+			const write = open.result.transaction('entries', 'readwrite');
+			write.oncomplete = () => { open.result.close(); done(); };
+			write.onabort = () => fail(write.error);
+			for (const [day, mood, icons] of [[20, 1, []], [27, 5, ['hobbies.walk']], [28, 3, []], [29, 4, ['hobbies.walk']]] as const)
+				write.objectStore('entries').put({ date: `2026-12-${day}`, mood, icons: [...icons], scales: {}, note: '', photos: [], updatedAt: 1 });
+		};
+	}));
+	await page.goto('/report');
+	const row = page.locator('.card', { hasText: 'Days in a row' });
+	await expect(row).toContainText('Now: 3 days');
+	await expect(row).toContainText('Longest: 3 days');
+	await expect(row.getByRole('link', { name: 'Today: Not logged' })).toBeVisible();
+
+	const flow = page.locator('.card', { hasText: 'Mood Flow' });
+	await expect(flow.getByRole('link')).toContainText('Tue, Dec 29 · good');
+	await flow.locator('.chart').click({ position: { x: 60, y: 60 } }); // the nearest rated day, not the empty one under the finger
+	await expect(flow.getByRole('link')).toContainText('Sun, Dec 20 · awful');
+	await flow.getByRole('slider').press('ArrowRight');
+	await expect(flow.getByRole('link')).toContainText('Sun, Dec 27 · great');
+	await flow.getByRole('button', { name: 'Mark the days with an icon' }).click();
+	await page.getByRole('dialog').getByRole('button', { name: 'walk' }).click();
+	await expect(flow).toContainText('2 days, average mood 4.5');
+	await expect(flow.locator('.mark')).toHaveCount(2);
+	await flow.getByRole('link').click();
+	await expect(page).toHaveURL(/entry\?date=2026-12-27/);
+
+	// A missed day that is filled in joins the row.
+	await page.goto('/report');
+	await row.getByRole('link', { name: 'Saturday, December 26: Not logged' }).click();
+	await page.getByRole('textbox', { name: "Today's note" }).or(page.getByRole('textbox', { name: /note/i })).first().fill('Filled in later');
+	await page.waitForTimeout(500);
+	await page.goto('/report');
+	await expect(row).toContainText('Now: 4 days');
+
+	await page.goto('/settings');
+	await page.getByRole('switch', { name: 'Show days in a row' }).uncheck();
+	await page.goto('/report');
+	await expect(flow).toBeVisible();
+	await expect(row).toHaveCount(0);
+});

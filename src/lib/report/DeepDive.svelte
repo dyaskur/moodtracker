@@ -7,11 +7,10 @@
 	import { dayCount } from '#lib/dates.ts';
 	import { MOODS, type Entry } from '#lib/db.ts';
 	import Glyph from '#lib/Glyph.svelte';
-	import Sheet from '#lib/Sheet.svelte';
 	import { moodsWith, topIcons } from '#lib/stats.ts';
 	import { store } from '#lib/store.svelte.ts';
 	import { number, t } from '#lib/text.ts';
-	import Tile from '#lib/Tile.svelte';
+	import IconSheet from './IconSheet.svelte';
 	/** How the moods spread over the days with one icon. */
 	let { days }: { days: Entry[] } = $props();
 
@@ -53,13 +52,7 @@
 	{/if}
 </section>
 
-<Sheet bind:open={choosing} title={t('Icon Deep Dive')}>
-	<div class="tiles">
-		{#each icons as { id, image, label } (id)}
-			<div class={{ on: id === icon?.id }}><Tile {image} {label} on pressed={id === icon?.id} onclick={() => { chosen = id; choosing = false; }} /></div>
-		{/each}
-	</div>
-</Sheet>
+<IconSheet bind:open={choosing} title={t('Icon Deep Dive')} {icons} chosen={icon?.id} onpick={(id) => (chosen = id)} />
 
 <style>
 	button { display: flex; align-items: center; gap: 12px; width: 100%; margin-top: 10px; padding: 0; border: 0; background: none; text-align: start; }
@@ -72,5 +65,4 @@
 	.columns i { width: min(34px, 100%); min-height: 3px; border-radius: 7px; }
 	.columns span { width: min(34px, 100%); }
 	em { color: var(--muted); font-size: 0.75rem; font-style: normal; font-weight: 600; }
-	.tiles .on { margin: -6px -3px; padding: 6px 3px; border-radius: 12px; background: var(--soft); }
 </style>
