@@ -99,7 +99,7 @@ const checks = {
 		mixed: maybe(oneOf([true])),
 		sleep: maybe((v) => list(period)(v) || list(hours, 1, 1)(v)), // the day page shows either the times or the hours
 		dailyGoals: maybe((v) => list(text)(v) && new Set(v as string[]).size === (v as string[]).length),
-		meds: maybe(record(text, shape({ dose: text, taken: whole(0, 1000), of: whole(0, 1000) }))),
+		meds: maybe(record(text, shape({ dose: text, taken: whole(0, 1000), of: whole(0, 1000), slots: maybe(v => typeof v === 'string' && /^[ts-]{1,4}$/.test(v)) }))),
 		exercise: maybe(list(shape({ name: text, minutes: whole(1, 1440) }), 1)),
 		steps: maybe(whole(0, 999_999)),
 		icons: list(text),

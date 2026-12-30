@@ -7,6 +7,13 @@
 
 <script lang="ts">
 	import { tick } from 'svelte';
+	import { page } from '$app/state';
+	$effect(() => {
+		if (page.url.searchParams.get('weekly') === '1') {
+			view = 'range';
+			range = { last: 7 };
+		}
+	});
 	import { addDays, dayCount, daysBetween, daysOf, monthName, namesOf, rangeName, shortMonth, split, ticks } from '#lib/dates.ts';
 	import Glyph from '#lib/Glyph.svelte';
 	import Header from '#lib/Header.svelte';
@@ -135,7 +142,7 @@
 	{:else if view === 'range'}
 		<h3>{t('Up to today')}</h3>
 		<div class="lasts">
-			{#each [14, 30, 90] as last (last)}<button aria-label={t('Last {n} days', { n: last })} aria-pressed={'last' in range && range.last === last} onclick={() => showRange({ last })}>{dayCount(last)}</button>{/each}
+			{#each [7, 14, 30, 90] as last (last)}<button aria-label={t('Last {n} days', { n: last })} aria-pressed={'last' in range && range.last === last} onclick={() => showRange({ last })}>{dayCount(last)}</button>{/each}
 		</div>
 		<h3>{t('Or pick up to a year')}</h3>
 		<form onsubmit={(e) => { e.preventDefault(); showRange({ from, to }); }}>
