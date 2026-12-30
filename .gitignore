@@ -25,3 +25,10 @@ vite.config.ts.timestamp-*
 # Playwright
 test-results
 /shots
+
+# Signing keys
+*.jks
+*.keystore
+*.p12
+*.pkcs12
+keystore.properties

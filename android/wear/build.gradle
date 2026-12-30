@@ -12,10 +12,12 @@ android {
         applicationId 'lc.gj.moodtracker'
         minSdk 30
         targetSdk rootProject.ext.targetSdkVersion
-        versionCode 10006
-        versionName '1.0'
+        versionCode 10000 + rootProject.ext.appVersionCode // one Play listing, so it can't be the phone's
+        versionName rootProject.ext.appVersionName
     }
 }
+
+apply from: '../signing.gradle'
 
 dependencies {
     implementation 'com.google.android.gms:play-services-wearable:19.0.0'
