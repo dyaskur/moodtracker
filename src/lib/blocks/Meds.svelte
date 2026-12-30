@@ -1,7 +1,7 @@
 <script lang="ts">
 	import type { Block } from '#lib/db.ts';
 	import Glyph from '#lib/Glyph.svelte';
-	import { currentOn, doses, logMed, plan } from '#lib/meds.ts';
+	import { currentOn, doses, doseSlots, logMed, markDose, plan } from '#lib/meds.ts';
 	import { entries, saveEntry, store } from '#lib/store.svelte.ts';
 	import { t } from '#lib/text.ts';
 	let { block, date }: { block: Block; date: string } = $props();
@@ -14,25 +14,32 @@
 			.filter((med) => logged?.[med.id] || currentOn(med, date))
 			.map((med) => ({ med, ...(logged?.[med.id] ?? { dose: med.dose, taken: 0, of: med.perDay }) }))
 	);
-	const left = $derived(rows.filter(({ taken, of }) => taken < of));
+	const left = $derived(rows.filter(row => doseSlots(row).includes('-')));
+	function takeRemaining() {
+		for (const row of left) {
+			const slots = doseSlots(row).replaceAll('-', 't');
+			logMed(date, row.med, slots.split('t').length - 1, slots);
+		}
+	}
 </script>
 
 <section class="card">
 	<div class="title">
 		<h2>{block.name}</h2>
-		{#if left.length}<button class="text" onclick={() => { for (const { med, of } of left) logMed(date, med, of); }}>{t('Take all')}</button>{/if}
+		{#if left.length}<button class="text" onclick={takeRemaining}>{t('Take all')}</button>{/if}
 	</div>
 
-	{#each rows as { med, dose, taken, of } (med.id)}
+	{#each rows as { med, dose, taken, of, slots } (med.id)}
+		{const status = $derived(doseSlots({ taken, of, slots }))}
 		<div class="med">
 			<img src="/icons/pill.svg" alt="" />
-			<div><b>{med.name}</b><small>{plan(dose, of)}</small></div>
+			<div><b>{med.name}</b><small>{plan(dose, of)}{#if status.includes('s')} · {t('Skipped')} × {status.split('s').length - 1}{/if}</small></div>
 			<span>
 				{#each { length: of }, i}
 					<button
-						class="dose" aria-label={t('{name}, dose {n} of {of}', { name: med.name, n: i + 1, of })} aria-pressed={i < taken}
-						onclick={() => logMed(date, med, taken === i + 1 ? i : i + 1)}
-					><i><Glyph name="tick" /></i></button>
+						class="dose" aria-label={t('{name}, dose {n} of {of}', { name: med.name, n: i + 1, of })} aria-pressed={status[i] === 't'} title={status[i] === 's' ? t('Skipped') : undefined}
+						onclick={() => markDose(date, med, i, status[i] === 't' ? '-' : 't')}
+					><i class={{ skipped: status[i] === 's' }}>{#if status[i] === 's'}×{:else}<Glyph name="tick" />{/if}</i></button>
 				{:else}
 					<button aria-label={t('One less {name}', { name: med.name })} disabled={!taken} onclick={() => logMed(date, med, taken - 1)}><i><Glyph name="minus" size={16} /></i></button>
 					<output>{taken}</output>
@@ -61,6 +68,7 @@
 	i { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--tile); }
 	output { min-width: 20px; font-weight: 600; text-align: center; }
 	.dose i { border: 2px solid var(--faint); background: none; color: transparent; }
+	.dose i.skipped { color: var(--muted); font-size: 1.3rem; }
 	.dose i :global(svg) { stroke-width: 3; }
 	.dose[aria-pressed='true'] i { border-color: var(--accent-strong); background: var(--accent-strong); color: #fff; }
 

@@ -67,6 +67,13 @@
 		card.scrollIntoView({ behavior: prefersReducedMotion.current ? 'auto' : 'smooth' });
 	}
 
+	$effect(() => {
+		const hash = page.url.hash;
+		if (!['#block-note', '#block-meds', '#block-dailyGoals'].includes(hash)) return;
+		const target = untrack(() => store.blocks.find(b => !b.hidden && '#block-' + b.id === hash));
+		if (target) untrack(() => { void show(target); });
+	});
+
 	const narrow = new MediaQuery('max-width: 389px'); // "Wednesday, September 30" doesn't fit there
 	const title = $derived(narrow.current ? shortDate(date) : longDate(date));
 	let deleting = $state(false);
