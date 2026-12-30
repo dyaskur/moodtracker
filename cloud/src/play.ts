@@ -82,6 +82,7 @@ async function verify(env: Env, user: string, product: Product, token: string) {
 		.bind(token, user, product, expires, now(), Number(ack), now()).first();
 	if (!saved) return false;
 	if (item?.productOfferDetails?.offerId === 'launch' && !order.testPurchaseContext) {
+		// No limit here: a slow payment can finish after its place went to someone else, and who paid gets the plan.
 		await env.DB.prepare('INSERT INTO launch_slots VALUES(?,0,1) ON CONFLICT(user_id) DO UPDATE SET purchased=1').bind(user).run();
 	}
 	if (!ack) {
@@ -105,8 +106,9 @@ export async function access(env: Env, user: string) {
 		try { await verify(env, user, row.product, row.token); }
 		catch { failed = true; pause = now() + 60; break; }
 	}
-	const best = await env.DB.prepare(`SELECT product,expires FROM play_purchases WHERE user_id=? AND expires>? AND checked>=?
-		ORDER BY product=? DESC, expires DESC LIMIT 1`).bind(user, now(), now() - GRACE, YEAR).first<Receipt>();
+	// Google's answer sets expires to 0 when it ended. A past date only means that a renewal couldn't be checked yet.
+	const best = await env.DB.prepare(`SELECT product,expires FROM play_purchases WHERE user_id=? AND expires>0 AND checked>=?
+		ORDER BY product=? DESC, expires DESC LIMIT 1`).bind(user, now() - GRACE, YEAR).first<Receipt>();
 	const grant = await env.DB.prepare('SELECT plan FROM cloud_grants WHERE user_id=?').bind(user).first<'lifetime' | 'premium'>('plan');
 	const bought = best?.product === YEAR;
 	const plan = bought || grant === 'premium' ? 'premium' : best || grant ? 'lifetime' : 'free';

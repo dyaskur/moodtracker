@@ -101,7 +101,10 @@ async function route(request: Request, env: Env): Promise<Response> {
 			if (data.date !== id || !Array.isArray(data.photos) || data.photos.length > 3 || !data.photos.every(validId)) return error('invalid_entry');
 			// Uploads precede the operation. Never publish dangling photo references.
 			for (const photo of data.photos) {
-				if (!await env.PHOTOS.head(`${account.id}/${photo}`)) return error('photo_not_uploaded', 409);
+				if (await env.PHOTOS.head(`${account.id}/${photo}`)) continue;
+				// A retry still gets its saved result below, also when the photo was removed since.
+				if (!await env.DB.prepare('SELECT 1 FROM operations WHERE user_id = ? AND id = ?').bind(account.id, operationId).first()) return error('photo_not_uploaded', 409);
+				break;
 			}
 		}
 		// Persist the request and result together. Replaying an ID returns the original outcome,

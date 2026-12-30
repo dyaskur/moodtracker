@@ -108,17 +108,18 @@ async function pull(account: CloudAccount) {
 
 async function push(account: CloudAccount, pending: Pending, everyPhoto = false): Promise<void> {
 	const body = JSON.stringify({ operationId: pending.operationId, kind: pending.kind, id: pending.id, baseRevision: pending.revision, data: pending.data });
-	const reject = (reason: Pending['rejected']) => db.transaction('rw', db.outbox, async () => {
+	const reject = (reason: Pending['rejected'], needs?: number) => db.transaction('rw', db.outbox, async () => {
 		const latest = await db.outbox.get(pending.key);
 		if (!latest || latest.operationId !== pending.operationId) return;
 		// Only a definitive refusal permits replacing an immutable request.
 		await db.outbox.put('next' in latest
 			? { key: latest.key, kind: latest.kind, id: latest.id, revision: latest.revision, data: latest.next!, operationId: newId() }
-			: { ...latest, rejected: reason });
+			: { ...latest, rejected: reason, ...(needs && { needs }) });
 	});
 	if (!validCloudData(pending.kind, pending.id, pending.data)) { await reject('invalid_record'); return; }
 	if (new TextEncoder().encode(body).byteLength > MAX_RECORD) { await reject('too_large'); return; }
 	// Photos never change, so those of the version in the cloud are already there.
+	let full = 0;
 	const there = everyPhoto ? undefined : (await db.cloudRecords.get(pending.key))?.data as Entry | null | undefined;
 	if (pending.kind === 'entries' && pending.data) for (const id of (pending.data as Entry).photos) {
 		if (there?.photos.includes(id)) continue;
@@ -128,13 +129,14 @@ async function push(account: CloudAccount, pending: Pending, everyPhoto = false)
 		const type = imageType(bytes);
 		if (bytes.byteLength > 5 * 1024 * 1024 || !type) { await reject('invalid_record'); return; }
 		const response = await request(`photos/${encodeURIComponent(id)}`, { method: 'PUT', headers: { 'Content-Type': type }, body: file.jpeg }, account.accountId);
-		if (response.status === 413) { await reject('storage_full'); return; }
+		if (response.status === 413) { full = bytes.byteLength; break; } // an earlier try may have been saved, so still ask
 		if (response.status === 415 && type === 'image/jpeg') { await reject('invalid_record'); return; } // an older server doesn't know WebP yet, so that waits
 		if (!response.ok) throw new Error('photo_unavailable');
 	}
 	const response = await request('operations', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body }, account.accountId);
 	if (response.status === 413) { await reject('too_large'); return; }
 	const result = await response.json();
+	if (result.error === 'photo_not_uploaded' && full) { await reject('storage_full', full); return; }
 	if (result.error === 'photo_not_uploaded' && !everyPhoto) return push(account, pending, true);
 	let record = checked(account, result.record);
 	if (record.key !== pending.key || !['applied', 'conflict'].includes(result.status)) throw new Error('invalid_response');
@@ -180,7 +182,8 @@ export async function synchronize() {
 			if (billing?.plan === 'free') throw new Error('payment_required');
 			await pull(account);
 			// Room for more photos again, after an upgrade or a cleanup.
-			if (!billing || billing.limit - billing.used > 250_000) await db.outbox.filter((item) => item.rejected === 'storage_full').modify((item) => { delete item.rejected; });
+			const room = billing ? billing.limit - billing.used : Infinity;
+			await db.outbox.filter((item) => item.rejected === 'storage_full' && (item.needs ?? 0) <= room).modify((item) => { delete item.rejected; delete item.needs; });
 			// Each iteration rereads the durable queue: edits during a request become the next operation.
 			for (;;) {
 				const pending = (await db.outbox.toArray()).find((item) => item.key === keyOf(account.accountId, item.kind, item.id) && !item.conflict && !item.rejected);

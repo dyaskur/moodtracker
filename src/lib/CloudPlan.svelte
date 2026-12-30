@@ -11,7 +11,9 @@
 		{ id: 'cloud_lifetime', name: 'Lifetime', about: 'Pay once. 500 MB for photos.' },
 		{ id: 'cloud_premium', name: 'Premium', about: '5 GB for photos. Renews every year until you cancel in Google Play.' }
 	];
-	const choices = $derived(PRODUCTS.filter(({ id }) => billing.plan === 'free' || (billing.plan === 'lifetime' && id === 'cloud_premium')));
+	// A plan for an account that this journal can't sync with would be money for nothing. CloudSync tells why.
+	const mismatch = $derived(!!sync.account && sync.account.accountId !== sync.session!.id);
+	const choices = $derived(PRODUCTS.filter(({ id }) => !mismatch && (billing.plan === 'free' || (billing.plan === 'lifetime' && id === 'cloud_premium'))));
 	let offers = $state<Partial<Record<Product, Offer>>>({});
 	let loading = $state(hasPlay);
 	let working = $state(false);
