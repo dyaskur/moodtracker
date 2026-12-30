@@ -91,7 +91,7 @@
 </Sheet>
 
 <style>
-	main { padding: env(safe-area-inset-top) 16px calc(24px + env(safe-area-inset-bottom)); }
+	main { padding: env(safe-area-inset-top) var(--pad-right) calc(24px + env(safe-area-inset-bottom)) var(--pad-left); }
 	.card { padding: 8px 16px; }
 	button.med { width: 100%; padding: 0; border: 0; background: none; color: var(--muted); text-align: start; }
 	button.med b { color: var(--text); overflow-wrap: anywhere; }

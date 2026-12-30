@@ -1,5 +1,7 @@
 :root {
 	color-scheme: light dark;
+	--pad-left: calc(16px + env(safe-area-inset-left));
+	--pad-right: calc(16px + env(safe-area-inset-right));
 
 	/* Surfaces and text */
 	--bg: light-dark(#f2f3ed, #1c1c1c);
@@ -176,8 +178,9 @@ button.clear svg { padding: 3px; border-radius: 50%; background: var(--faint); c
 .segments :checked + b { background: var(--card); color: var(--text); box-shadow: 0 1px 3px #0002; }
 .segments :focus-visible + b { outline: 2px solid var(--accent-text); }
 /* A page with one button at the bottom, which stays in view */
-.with-button { display: flex; flex-direction: column; min-height: 100dvh; padding: env(safe-area-inset-top) 16px 0; }
-.with-button > footer { position: sticky; bottom: 0; margin: auto -16px 0; padding: 20px 16px calc(16px + env(safe-area-inset-bottom)); background: linear-gradient(#0000, var(--bg) 26%); }
+.with-button { display: flex; flex-direction: column; min-height: 100dvh; padding: env(safe-area-inset-top) var(--pad-right) 0 var(--pad-left); }
+.with-button > footer { position: sticky; bottom: 0; margin: auto calc(-1 * var(--pad-right)) 0 calc(-1 * var(--pad-left)); padding: 20px var(--pad-right) calc(16px + env(safe-area-inset-bottom)) var(--pad-left); background: linear-gradient(#0000, var(--bg) 26%); }
+:root[data-keyboard] .with-button > footer { position: static; }
 .with-button > footer .primary { display: block; max-width: 568px; margin: 0 auto; }
 .text { min-height: 44px; padding: 0; border: 0; background: none; color: var(--accent-text); font-size: 0.875rem; font-weight: 600; }
 /* A picked bean, icon or level grows to 1.08 and settles back: linear() overshoots the tiny step to 1.001 by 80 times.

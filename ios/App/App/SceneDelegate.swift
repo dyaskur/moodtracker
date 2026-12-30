@@ -8,6 +8,7 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         guard let windowScene = scene as? UIWindowScene else { return }
 
         window = UIWindow(windowScene: windowScene)
+        window?.backgroundColor = AppViewController.appBackground
         window?.rootViewController = AppViewController()
 
         // Register before makeKeyAndVisible so cold-start URLs are not missed by capacitorViewDidAppear.

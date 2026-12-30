@@ -70,7 +70,7 @@
 </Sheet>
 
 <style>
-	main { padding: env(safe-area-inset-top) 16px calc(24px + env(safe-area-inset-bottom)); }
+	main { padding: env(safe-area-inset-top) var(--pad-right) calc(24px + env(safe-area-inset-bottom)) var(--pad-left); }
 	section p { margin: 6px 0 14px; color: var(--muted); font-size: 0.875rem; }
 	section .soft { margin-top: 0; }
 	section :global(label.soft) { margin-top: 0; }

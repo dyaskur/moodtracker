@@ -6,6 +6,7 @@
 	import '../app.css';
 	import InstallSheet from '#lib/InstallSheet.svelte';
 	import { Capacitor } from '@capacitor/core';
+	import { syncNativeTheme } from '#lib/appearance.ts';
 	import AppLogin from '#lib/AppLogin.svelte';
 	import WidgetCheckin from '#lib/WidgetCheckin.svelte';
 	import Lock from '#lib/Lock.svelte';
@@ -45,6 +46,7 @@
 	$effect(() => {
 		document.documentElement.dataset.theme = settings.theme;
 		document.documentElement.dataset.beans = settings.beans;
+		syncNativeTheme(settings.theme);
 		void dark.current; // the page changes its colour by itself, and the phone's status bar has to follow
 		document.querySelector<HTMLMetaElement>('[name=theme-color]')!.content = getComputedStyle(document.body).backgroundColor;
 	});
@@ -88,5 +90,5 @@
 
 <style>
 	.editing { display: contents; }
-	.banner { position: sticky; top: 0; z-index: 3; margin: 0; padding: calc(12px + env(safe-area-inset-top)) 16px 12px; background: var(--irritable-3); color: #fff; font-size: 0.9rem; }
+	.banner { position: sticky; top: 0; z-index: 3; margin: 0; padding: calc(12px + env(safe-area-inset-top)) var(--pad-right) 12px var(--pad-left); background: var(--irritable-3); color: #fff; font-size: 0.9rem; }
 </style>

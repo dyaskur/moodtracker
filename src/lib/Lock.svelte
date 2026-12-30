@@ -37,10 +37,11 @@
 </dialog>
 
 <style>
-	dialog { --key: var(--card); width: 100vw; height: 100dvh; max-width: none; max-height: none; padding: calc(20px + env(safe-area-inset-top)) 20px calc(20px + env(safe-area-inset-bottom)); border: 0; background: var(--bg); color: var(--text); overflow-y: auto; }
+	dialog { --key: var(--card); width: 100vw; height: 100dvh; max-width: none; max-height: none; padding: calc(20px + env(safe-area-inset-top)) calc(20px + env(safe-area-inset-right)) calc(20px + env(safe-area-inset-bottom)) calc(20px + env(safe-area-inset-left)); border: 0; background: var(--bg); color: var(--text); overflow-y: auto; }
 	dialog[open] { display: grid; justify-items: center; align-content: safe center; }
 	dialog::backdrop { background: var(--bg); }
 	.bean { width: 72px; margin-bottom: 18px; }
+	@media (max-height: 480px) { .bean { width: 48px; margin-bottom: 10px; } }
 	p { outline: none; max-width: 300px; margin: 18px 0 0; color: var(--muted); font-size: 0.875rem; text-align: center; text-wrap: balance; }
 	.text { margin-top: 12px; padding: 0 12px; }
 </style>

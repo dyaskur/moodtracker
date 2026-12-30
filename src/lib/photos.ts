@@ -12,10 +12,23 @@ let adding = Promise.resolve<Text | undefined>(undefined);
 export async function shrink(file: Blob) {
 	const image = await createImageBitmap(file);
 	const scale = Math.min(1, 1600 / Math.max(image.width, image.height));
-	const canvas = new OffscreenCanvas(Math.round(image.width * scale), Math.round(image.height * scale));
-	canvas.getContext('2d')!.drawImage(image, 0, 0, canvas.width, canvas.height);
-	image.close(); // about 50 MB for a photo from a phone
-	return (await canvas.convertToBlob({ type: 'image/jpeg', quality: 0.8 })).arrayBuffer();
+	const width = Math.round(image.width * scale);
+	const height = Math.round(image.height * scale);
+	if (typeof OffscreenCanvas !== 'undefined') {
+		const canvas = new OffscreenCanvas(width, height);
+		const context = canvas.getContext('2d');
+		if (context) {
+			context.drawImage(image, 0, 0, width, height);
+			image.close(); // about 50 MB for a photo from a phone
+			return (await canvas.convertToBlob({ type: 'image/jpeg', quality: 0.8 })).arrayBuffer();
+		}
+	}
+	const canvas = Object.assign(document.createElement('canvas'), { width, height });
+	canvas.getContext('2d')!.drawImage(image, 0, 0, width, height);
+	image.close();
+	const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, 'image/jpeg', 0.8));
+	if (!blob) throw new Error('Could not encode JPEG');
+	return blob.arrayBuffer();
 }
 
 /** Adds a photo to the day, unless the day was deleted after it was picked. If that doesn't work, returns what to tell the person. */

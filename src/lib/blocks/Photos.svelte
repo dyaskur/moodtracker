@@ -86,5 +86,5 @@
 	@keyframes pulse { to { opacity: 0.45; } }
 
 	dialog { --fit: contain; width: 100vw; height: 100dvh; max-width: none; max-height: none; padding: 0; border: 0; background: #000; }
-	dialog button { position: absolute; top: calc(8px + env(safe-area-inset-top)); right: 8px; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: #0008; color: #fff; }
+	dialog button { position: absolute; top: calc(8px + env(safe-area-inset-top)); right: calc(8px + env(safe-area-inset-right)); display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: #0008; color: #fff; }
 </style>

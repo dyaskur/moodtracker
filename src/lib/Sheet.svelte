@@ -22,7 +22,7 @@
 </dialog>
 
 <style>
-	dialog { width: min(100%, 480px); max-width: none; max-height: 85dvh; margin: auto auto 0; padding: 0; border: 0; border-radius: 22px 22px 0 0; background: var(--card); color: var(--text); overscroll-behavior: contain; }
+	dialog { width: min(100% - env(safe-area-inset-left) - env(safe-area-inset-right), 480px); max-width: none; max-height: 85dvh; margin: auto auto 0; padding: 0; border: 0; border-radius: 22px 22px 0 0; background: var(--card); color: var(--text); overflow-y: auto; overscroll-behavior: contain; }
 	@media (min-width: 44em) { dialog { margin: auto; border-radius: 22px; } } /* in the middle of a tablet */
 	dialog[open] { animation: up 0.2s ease-out; }
 	dialog::backdrop { background: #0006; }

@@ -92,7 +92,7 @@
 </main>
 
 <style>
-	main { padding: env(safe-area-inset-top) 16px calc(24px + env(safe-area-inset-bottom)); }
+	main { padding: env(safe-area-inset-top) var(--pad-right) calc(24px + env(safe-area-inset-bottom)) var(--pad-left); }
 	.intro { margin: 8px 8px 16px; color: var(--muted); text-align: center; font-size: 0.9rem; }
 	h2 { margin: 0; font-size: 1.06rem; }
 	h3 { margin: 20px 0 6px; font-size: 0.94rem; }

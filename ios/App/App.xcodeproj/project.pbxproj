@@ -23,6 +23,7 @@
 		9582B6832FE993A70072D4E8 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9582B6822FE993A50072D4E8 /* SceneDelegate.swift */; };
 		A1B2C3D40001000100010001 /* AppViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40001000200010001 /* AppViewController.swift */; };
 		A1B2C3D40001000100010002 /* HomeWidgetPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40001000200010002 /* HomeWidgetPlugin.swift */; };
+		A1B2C3D40001000100010003 /* AppearancePlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40001000200010005 /* AppearancePlugin.swift */; };
 		B6E9827387F81881141D37E1 /* bean4.png in Resources */ = {isa = PBXBuildFile; fileRef = D93097FC090964A6C62804F5 /* bean4.png */; };
 		C854791D5F30DDD4885A84E8 /* MoodWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 71EA20DDFFCB0E55CE92CBE0 /* MoodWidget.swift */; };
 /* End PBXBuildFile section */
@@ -71,6 +72,7 @@
 		A1B2C3D40001000200010002 /* HomeWidgetPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeWidgetPlugin.swift; sourceTree = "<group>"; };
 		A1B2C3D40001000200010003 /* App.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = App.entitlements; sourceTree = "<group>"; };
 		A1B2C3D40001000200010004 /* MoodWidget.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = MoodWidget.entitlements; sourceTree = "<group>"; };
+		A1B2C3D40001000200010005 /* AppearancePlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppearancePlugin.swift; sourceTree = "<group>"; };
 		D01051A06EFA8EAF8ABFBEC5 /* bean3.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = bean3.png; sourceTree = "<group>"; };
 		D93097FC090964A6C62804F5 /* bean4.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = bean4.png; sourceTree = "<group>"; };
 		E63FD81FDD8AFB5FF0827700 /* bean5.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = bean5.png; sourceTree = "<group>"; };
@@ -136,6 +138,7 @@
 				9582B6822FE993A50072D4E8 /* SceneDelegate.swift */,
 				A1B2C3D40001000200010001 /* AppViewController.swift */,
 				A1B2C3D40001000200010002 /* HomeWidgetPlugin.swift */,
+				A1B2C3D40001000200010005 /* AppearancePlugin.swift */,
 				A1B2C3D40001000200010003 /* App.entitlements */,
 				50379B222058CBB4000EE86E /* capacitor.config.json */,
 				504EC3071FED79650016851F /* AppDelegate.swift */,
@@ -274,6 +277,7 @@
 				9582B6832FE993A70072D4E8 /* SceneDelegate.swift in Sources */,
 				A1B2C3D40001000100010001 /* AppViewController.swift in Sources */,
 				A1B2C3D40001000100010002 /* HomeWidgetPlugin.swift in Sources */,
+				A1B2C3D40001000100010003 /* AppearancePlugin.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

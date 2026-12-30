@@ -15,6 +15,6 @@
 <div class="no-print"><TabBar bind:open={logging} /></div>
 
 <style>
-	main { padding: env(safe-area-inset-top) 16px calc(112px + env(safe-area-inset-bottom)); }
+	main { padding: env(safe-area-inset-top) var(--pad-right) calc(112px + env(safe-area-inset-bottom)) var(--pad-left); }
 	@media print { main { padding: 0; } }
 </style>

@@ -246,7 +246,7 @@
 </Sheet>
 
 <style>
-	main { padding: env(safe-area-inset-top) 16px calc(24px + env(safe-area-inset-bottom)); }
+	main { padding: env(safe-area-inset-top) var(--pad-right) calc(24px + env(safe-area-inset-bottom)) var(--pad-left); }
 
 	.block { position: relative; padding-top: 22px; }
 	.grab { position: absolute; top: 0; left: calc(50% - 60px); width: 120px; height: 44px; }
