@@ -26,7 +26,8 @@ Without that file a release build stops. Debug builds don't need it.
 To make a new one:
 
 ```sh
-keytool -genkeypair -keystore upload.p12 -storetype PKCS12 -alias upload -keyalg RSA -keysize 4096 -validity 10950 -dname "CN=MoodTracker"
+mkdir -p ~/.mood-signing
+keytool -genkeypair -keystore ~/.mood-signing/upload.p12 -storetype PKCS12 -alias upload -keyalg RSA -keysize 4096 -validity 10950 -dname "CN=MoodTracker"
 ```
 
 ## First upload
