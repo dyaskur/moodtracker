@@ -1,0 +1,59 @@
+README.md
+  s_bfaa015b39861a::t_8b55167e9b47fc 28,53
+android/app/build.gradle
+  s_bfaa015b39861a::t_bdbbc99ca1fdca 10
+cloud/README.md
+  s_bfaa015b39861a::t_bbbb11b2bffba6 33-41,47
+cloud/src/auth.ts
+  s_bfaa015b39861a::t_99491438cf902b 2,20-55,57,65,67,69,81-82,84-85,91,96-97,106-107,114-116,119,124-129
+cloud/src/index.ts
+  s_bfaa015b39861a::t_8ae176e20f1bd4 1,19,43-47,163-164
+cloud/test/api.test.mjs
+  s_bfaa015b39861a::t_98f10312e4b5b7 88,353-426
+src/lib/DayCard.svelte
+  s_bfaa015b39861a::t_a3464ebeef76c8 26
+src/lib/GoalReminders.svelte
+  s_bfaa015b39861a::t_af6222a6159a16 1-64
+src/lib/backup.test.ts
+  s_bfaa015b39861a::t_20f998f41caed5 163,173,213
+src/lib/backup.ts
+  s_bfaa015b39861a::t_69c11ec7d5b31f 1-2,4,15,101,115,119,172,178,220
+src/lib/blocks/DailyGoals.svelte
+  s_bfaa015b39861a::t_0c793e3874afcb 1-119
+src/lib/cloud-contract.ts
+  s_bfaa015b39861a::t_0504b0fb8f97f5 26-30,35,39,41
+src/lib/daily-goals.test.ts
+  s_bfaa015b39861a::t_2fa507591ffed7 1-101
+src/lib/daily-goals.ts
+  s_bfaa015b39861a::t_e3b0cc476e25c7 1-56
+src/lib/db.ts
+  s_bfaa015b39861a::t_11e7f892dc9147 20,51,57,72-81
+src/lib/seed.ts
+  s_bfaa015b39861a::t_314f5680f3b300 32
+src/lib/store.svelte.ts
+  s_bfaa015b39861a::t_7e7856a9f023d9 66,198
+src/lib/text.id.ts
+  s_bfaa015b39861a::t_1f182c4d397d4d 276-290
+src/routes/+layout.svelte
+  s_bfaa015b39861a::t_9901ac34cd394c 7,83
+src/routes/entry/+page.svelte
+  s_bfaa015b39861a::t_8bad0d8453a344 9,93
+tests/offline.e2e.ts
+  s_bfaa015b39861a::t_55d63513329dbe 304-346
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "df2470a2ee49e7b63557748a4a258e369868faf811c1916592291a37bb1ea3e0",
+  "prompts": {},
+  "sessions": {
+    "s_bfaa015b39861a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4ab34325-7b54-485f-84e3-8ac176f4affb",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "unknown"
+    }
+  }
+}
