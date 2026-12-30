@@ -1,0 +1,129 @@
+import { SignJWT, importPKCS8 } from 'jose';
+import type { Env } from './index';
+
+const LIFE = 'cloud_lifetime';
+const YEAR = 'cloud_premium';
+const publisher = 'https://androidpublisher.googleapis.com/androidpublisher/v3/applications/lc.gj.moodtracker/purchases/';
+const oauth = 'https://oauth2.googleapis.com/token';
+const failure = (error: string, status: number) => Response.json({ error }, { status });
+const CHECK = 6 * 60 * 60; // how long a checked purchase is trusted
+const GRACE = 3 * 24 * 60 * 60; // and how long when Google Play can't be reached
+const now = () => Math.floor(Date.now() / 1000);
+const limits = { free: 0, lifetime: 500_000_000, premium: 5_000_000_000 };
+type Product = typeof LIFE | typeof YEAR;
+type Receipt = { token: string; product: Product; expires: number; checked: number; acknowledged: number };
+type Order = {
+	obfuscatedExternalAccountId?: string; acknowledgementState?: string;
+	purchaseStateContext?: { purchaseState: string }; productLineItem?: { productId: string; productOfferDetails?: { offerId?: string } }[];
+	externalAccountIdentifiers?: { obfuscatedExternalAccountId: string }; subscriptionState?: string;
+	lineItems?: { productId: string; expiryTime: string; offerDetails?: { basePlanId: string } }[];
+	testPurchase?: unknown; testPurchaseContext?: unknown;
+};
+
+let cached: { email: string; token: string; until: number } | undefined;
+async function authorization(env: Env) {
+	const key = JSON.parse(env.PLAY_SERVICE_ACCOUNT ?? '{}');
+	if (cached && cached.email === key.client_email && cached.until > now()) return cached.token;
+	const assertion = await new SignJWT({ scope: 'https://www.googleapis.com/auth/androidpublisher' })
+		.setProtectedHeader({ alg: 'RS256' }).setIssuer(key.client_email).setAudience(oauth)
+		.setIssuedAt().setExpirationTime('50m').sign(await importPKCS8(key.private_key, 'RS256'));
+	const res = await fetch(oauth, { method: 'POST', signal: AbortSignal.timeout(5000), body: new URLSearchParams({
+		grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion
+	}) });
+	if (!res.ok) throw new Error('play_auth');
+	const data = await res.json<{ access_token: string; expires_in: number }>();
+	cached = { email: key.client_email, token: data.access_token, until: now() + data.expires_in - 60 };
+	return data.access_token;
+}
+
+async function verify(env: Env, user: string, product: Product, token: string) {
+	const lifetime = product === LIFE;
+	const type = lifetime ? 'products' : 'subscriptions';
+	const id = encodeURIComponent(token);
+	const headers = { Authorization: 'Bearer ' + await authorization(env), 'Content-Type': 'application/json' };
+	const response = await fetch(publisher + type + 'v2/tokens/' + id, { headers, signal: AbortSignal.timeout(5000) });
+	if (response.status === 410 || response.status === 404) {
+		await env.DB.prepare('UPDATE play_purchases SET expires=0, checked=? WHERE user_id=? AND token=? AND product=?').bind(now(), user, token, product).run();
+		return false;
+	}
+	if (!response.ok) throw new Error('play_unavailable');
+	const order = await response.json<Order>();
+	const owner = lifetime ? order.obfuscatedExternalAccountId : order.externalAccountIdentifiers?.obfuscatedExternalAccountId;
+	if (owner !== user) return false;
+	const item = order.productLineItem?.find(line => line.productId === LIFE);
+	const subscription = order.lineItems?.find(line => line.productId === YEAR && line.offerDetails?.basePlanId === 'annual');
+	if (lifetime ? !item : !subscription) return false;
+	const valid = lifetime ? order.purchaseStateContext?.purchaseState === 'PURCHASED' :
+		['SUBSCRIPTION_STATE_ACTIVE', 'SUBSCRIPTION_STATE_IN_GRACE_PERIOD', 'SUBSCRIPTION_STATE_CANCELED'].includes(order.subscriptionState ?? '');
+	const expires = lifetime ? Number.MAX_SAFE_INTEGER : Math.floor(Date.parse(subscription!.expiryTime) / 1000);
+	const active = valid && expires > now();
+	if (!active) {
+		await env.DB.prepare('UPDATE play_purchases SET expires=0, checked=? WHERE user_id=? AND token=?').bind(now(), user, token).run();
+		return false;
+	}
+	const ack = order.acknowledgementState === 'ACKNOWLEDGEMENT_STATE_ACKNOWLEDGED';
+	// The original account owns this token. A retry may refresh it, never move it.
+	const saved = await env.DB.prepare(`INSERT INTO play_purchases(token,user_id,product,expires,checked,acknowledged) VALUES(?,?,?,?,?,?)
+		ON CONFLICT(token) DO UPDATE SET expires=excluded.expires,checked=excluded.checked,acknowledged=excluded.acknowledged
+		WHERE user_id=excluded.user_id AND product=excluded.product RETURNING user_id`)
+		.bind(token, user, product, expires, now(), Number(ack)).first();
+	if (!saved) return false;
+	if (item?.productOfferDetails?.offerId === 'launch' && !order.testPurchaseContext) {
+		await env.DB.prepare('INSERT INTO launch_slots VALUES(?,0,1) ON CONFLICT(user_id) DO UPDATE SET purchased=1').bind(user).run();
+	}
+	if (!ack) {
+		const result = await fetch(publisher + type + '/' + product + '/tokens/' + id + ':acknowledge', { method: 'POST', headers, body: '{}', signal: AbortSignal.timeout(5000) });
+		if (!result.ok) throw new Error('play_ack');
+		await env.DB.prepare('UPDATE play_purchases SET acknowledged=1 WHERE token=? AND user_id=?').bind(token, user).run();
+	}
+	return true;
+}
+
+let pause = 0; // after a failure, so an outage doesn't slow down every request
+
+// Revalidate on use, including from the web. A cancellation stays active through its paid period.
+// Avoid contacting Play on every operation in a sync batch.
+export async function access(env: Env, user: string) {
+	const { results } = await env.DB.prepare(`SELECT token,product,expires,checked,acknowledged FROM play_purchases
+		WHERE user_id=? AND expires>0 AND (checked<? OR (expires<=? AND checked<?) OR acknowledged=0)
+		ORDER BY checked LIMIT 4`).bind(user, now() - CHECK, now(), now() - 60).all<Receipt>();
+	let failed = results.length > 0 && pause > now();
+	if (!failed) for (const row of results) {
+		try { await verify(env, user, row.product, row.token); }
+		catch { failed = true; pause = now() + 60; break; }
+	}
+	const best = await env.DB.prepare(`SELECT product,expires FROM play_purchases WHERE user_id=? AND expires>? AND checked>=?
+		ORDER BY product=? DESC, expires DESC LIMIT 1`).bind(user, now(), now() - GRACE, YEAR).first<Receipt>();
+	const grant = await env.DB.prepare('SELECT plan FROM cloud_grants WHERE user_id=?').bind(user).first<'lifetime' | 'premium'>('plan');
+	const bought = best?.product === YEAR;
+	const plan = bought || grant === 'premium' ? 'premium' : best || grant ? 'lifetime' : 'free';
+	// Not knowing isn't the same as not having paid.
+	if (plan === 'free' && failed) throw new Error('play_unavailable');
+	return { plan, limit: limits[plan], expires: bought ? best!.expires : null } as const;
+}
+
+export async function billingStatus(env: Env, user: string) {
+	const entitlement = await access(env, user);
+	const usage = await env.DB.prepare('SELECT COALESCE(SUM(bytes),0) AS bytes FROM photo_uploads WHERE user_id=?').bind(user).first<number>('bytes');
+	const launch = await env.DB.prepare(`SELECT COUNT(*) < 1000 AS available FROM launch_slots
+		WHERE purchased=1 OR (reserved_until>? AND user_id<>?)`).bind(now(), user).first<number>('available');
+	return { ...entitlement, used: usage ?? 0, launch: !!launch };
+}
+
+export async function billingRequest(env: Env, user: string, path: string, bytes: Uint8Array) {
+	if (path === '/api/billing/reserve') {
+		// Reserve only when checkout starts. Abandoned checkouts release their slot.
+		const slot = await env.DB.prepare(`INSERT INTO launch_slots(user_id,reserved_until)
+			SELECT ?,? WHERE (SELECT COUNT(*) FROM launch_slots WHERE purchased=1 OR (reserved_until>? AND user_id<>?)) < 1000
+			ON CONFLICT(user_id) DO UPDATE SET reserved_until=excluded.reserved_until WHERE purchased=0 RETURNING user_id`)
+			.bind(user, now() + 1800, now(), user).first();
+		return Response.json({ launch: !!slot });
+	}
+	if (path !== '/api/billing/verify') return failure('not_found', 404);
+	let receipt;
+	try { receipt = JSON.parse(new TextDecoder().decode(bytes)); } catch { return failure('invalid_receipt', 400); }
+	const { product, token } = receipt ?? {};
+	if (![LIFE, YEAR].includes(product) || typeof token !== 'string' || !/^[a-zA-Z0-9._~-]{1,2048}$/.test(token) || token === '.' || token === '..') return failure('invalid_receipt', 400);
+	if (!await verify(env, user, product, token)) return failure('purchase_unverified', 403);
+	return Response.json(await billingStatus(env, user));
+}

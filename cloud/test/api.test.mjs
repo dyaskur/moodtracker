@@ -10,7 +10,7 @@ const base64 = (value) => Buffer.from(JSON.stringify(value)).toString('base64url
 const digest = (value) => createHash('sha256').update(value).digest('hex');
 const entry = (date, note, photos = []) => ({ date, mood: 3, note, photos, icons: [], scales: {}, updatedAt: 1 });
 
-async function app(t, configured = true, appOrigin = origin, bundle = 'dist/index.js') {
+async function app(t, configured = true, appOrigin = origin, bundle = 'dist/index.js', play, paidSchema = true) {
 	const origin = appOrigin;
 	let exchanges = 0;
 	const challenges = new Set();
@@ -27,11 +27,21 @@ async function app(t, configured = true, appOrigin = origin, bundle = 'dist/inde
 			manifest: { mainModule: 'index.js', modules: { 'index.js': { type: 'esm', contents: await readFile(bundle, 'utf8') } } },
 			env: {
 				DB: { type: 'd1', id: 'test-db' }, PHOTOS: { type: 'r2', name: 'test-photos' },
+				...(play && { PLAY_BILLING: { type: 'json', value: 'on' }, PLAY_SERVICE_ACCOUNT: { type: 'json', value: JSON.stringify({
+					client_email: 'service@example.test', private_key: privateKey.export({ type: 'pkcs8', format: 'pem' }).toString()
+				}) } }),
 				APP_ORIGIN: { type: 'json', value: origin },
 				...(configured ? { GOOGLE_CLIENT_ID: { type: 'json', value: 'test-client' }, GOOGLE_CLIENT_SECRET: { type: 'json', value: 'test-secret' } } : {})
 			}
 		}, dev: { outboundService: { type: 'fetcher', handler: async (request) => {
 			const url = new URL(request.url);
+			if (play && url.hostname === 'androidpublisher.googleapis.com') {
+				assert.equal(request.headers.get('Authorization'), 'Bearer test-publisher');
+				return play(url.pathname, request.method);
+			}
+			if (play && url.href === 'https://oauth2.googleapis.com/token' && (await request.clone().text()).includes('assertion=')) {
+				return Response.json({ access_token: 'test-publisher', expires_in: 3600 });
+			}
 			if (url.href === 'https://oauth2.googleapis.com/token') {
 				exchanges++;
 				const form = new URLSearchParams(await request.text());
@@ -60,9 +70,12 @@ async function app(t, configured = true, appOrigin = origin, bundle = 'dist/inde
 	t.after(() => mf.dispose());
 	const db = await mf.getD1Database('DB');
 	// D1 exec is line oriented; prepare each whole trigger as one statement.
-	const migration = await readFile('migrations/0001_sync.sql', 'utf8');
-	const statements = migration.match(/CREATE TRIGGER[\s\S]*?END;|CREATE (?:TABLE|INDEX)[\s\S]*?;|PRAGMA[^;]*;/g);
-	for (const sql of statements) await db.prepare(sql).run();
+	const migrate = async (file) => {
+		const migration = (await readFile(`migrations/${file}`, 'utf8')).replace(/--.*$/gm, '');
+		for (const sql of migration.match(/CREATE TRIGGER[\s\S]*?END;|(?:CREATE (?:TABLE|INDEX)|INSERT)[\s\S]*?;|PRAGMA[^;]*;/g)) await db.prepare(sql).run();
+	};
+	await migrate('0001_sync.sql');
+	if (paidSchema) await migrate('0002_play.sql');
 	const call = (path, cookie, options = {}) => mf.dispatchFetch(`${origin}${path}`, { ...options, redirect: 'manual', headers: { ...(cookie ? { Cookie: cookie } : {}), ...(options.method && options.method !== 'GET' ? { Origin: origin } : {}), ...options.headers } });
 	async function start() {
 		const response = await call('/api/auth/google');
@@ -85,7 +98,7 @@ async function app(t, configured = true, appOrigin = origin, bundle = 'dist/inde
 		return set.split(';')[0];
 	}
 	const push = (cookie, operationId, id, baseRevision, data, kind = 'entries') => call('/api/operations', cookie, { method: 'POST', body: JSON.stringify({ operationId, kind, id, baseRevision, data }) });
-	return { mf, db, call, challenges, start, login, push, delayExchange, exchanges: () => exchanges };
+	return { mf, db, migrate, call, challenges, start, login, push, delayExchange, exchanges: () => exchanges };
 }
 
 test('the production Pages bundle supports Google login and sync only under /api', async (t) => {
@@ -423,4 +436,134 @@ test('the phone app logs in through the browser and syncs with a bearer token', 
 	assert.equal((await post('/api/auth/logout', undefined, bearer)).status, 204);
 	assert.deepEqual(await (await a.call('/api/session', undefined, { headers: bearer })).json(), { account: null });
 	assert.deepEqual(await (await a.call('/api/session', web)).json(), { account });
+});
+
+test('Play receipts bind to one journal, survive retries and enforce expiry and quotas', async t => {
+	let owner, ack = 0, state = 'PURCHASED', sub = 'SUBSCRIPTION_STATE_ACTIVE';
+	const a = await app(t, true, origin, 'dist/index.js', (path, method) => {
+		if (method === 'POST' && path.endsWith(':acknowledge')) { ack++; return new Response(null, { status: 204 }); }
+		if (path.endsWith('/productsv2/tokens/one')) return Response.json({
+			obfuscatedExternalAccountId: owner, purchaseStateContext: { purchaseState: state },
+			productLineItem: [{ productId: 'cloud_lifetime', productOfferDetails: { offerId: 'launch' } }]
+		});
+		if (path.endsWith('/subscriptionsv2/tokens/year')) return Response.json({
+			externalAccountIdentifiers: { obfuscatedExternalAccountId: owner }, subscriptionState: sub,
+			lineItems: [{ productId: 'cloud_premium', offerDetails: { basePlanId: 'annual' }, expiryTime: new Date(Date.now() + 86400000).toISOString() }]
+		});
+		return new Response(null, { status: 404 });
+	});
+	const alice = await a.login('alice'), bob = await a.login('bob');
+	const session = async cookie => (await a.call('/api/session', cookie)).json();
+	owner = (await session(alice)).account.id;
+	const buy = async (cookie, product, token) => a.call('/api/billing/verify', cookie, { method: 'POST',
+		headers: { 'X-Moodtracker-Account': (await session(cookie)).account.id }, body: JSON.stringify({ product, token }) });
+	const date = '2026-12-18';
+	assert.equal((await a.call('/api/changes', alice)).status, 402);
+	assert.equal((await a.push(alice, 'test', date, 0, entry(date, 'offline'))).status, 402);
+	assert.equal((await a.call('/api/photos/id', alice)).status, 402);
+	assert.equal((await buy(bob, 'cloud_lifetime', 'one')).status, 403);
+	state = 'PENDING';
+	assert.equal((await buy(alice, 'cloud_lifetime', 'one')).status, 403);
+	assert.equal(ack, 0);
+	state = 'PURCHASED';
+	assert.equal((await (await buy(alice, 'cloud_lifetime', 'one')).json()).limit, 500000000);
+	assert.equal(ack, 1);
+	const image = new Uint8Array([255,216,255,19]);
+	const upload = () => a.call('/api/photos/test', alice, { method: 'PUT', headers: { 'Content-Type': 'image/jpeg' }, body: image });
+	await a.db.prepare("INSERT INTO photo_uploads VALUES (?, 'old', 499999999)").bind(owner).run();
+	assert.equal((await upload()).status, 413);
+	const first = await (await a.push(alice, 'test', date, 0, entry(date, 'note'))).json();
+	await a.push(alice, 'other', date, 1, entry(date, 'update'));
+	assert.deepEqual(await (await a.push(alice, 'test', date, 0, entry(date, 'note'))).json(), first);
+	assert.equal((await a.push(alice, 'test', date, 0, entry(date, 'altered'))).status, 409);
+	assert.equal((await a.db.prepare('SELECT COUNT(*) n FROM changes').first()).n, 1);
+	assert.equal((await (await buy(alice, 'cloud_premium', 'year')).json()).limit, 5000000000);
+	assert.equal((await upload()).status, 204);
+	sub = 'SUBSCRIPTION_STATE_CANCELED';
+	await a.db.prepare('UPDATE play_purchases SET checked=0').run();
+	assert.equal((await session(alice)).billing.plan, 'premium');
+	sub = 'SUBSCRIPTION_STATE_ON_HOLD';
+	await a.db.prepare('UPDATE play_purchases SET checked=0').run();
+	assert.equal((await session(alice)).billing.plan, 'lifetime');
+	state = 'CANCELLED';
+	await a.db.prepare('UPDATE play_purchases SET checked=0').run();
+	assert.equal((await session(alice)).billing.plan, 'free');
+	assert.equal((await a.call('/api/changes', alice)).status, 402);
+});
+
+test('launch checkouts reserve the final slot atomically', async t => {
+	const a = await app(t, true, origin, 'dist/index.js', () => { throw Error(); });
+	const cookies = await Promise.all([a.login('alice'), a.login('bob')]);
+	const ids = await Promise.all(cookies.map(async cookie => (await (await a.call('/api/session', cookie)).json()).account.id));
+	await a.db.prepare(`WITH RECURSIVE ids(n) AS (VALUES(1) UNION ALL SELECT n+1 FROM ids WHERE n<999)
+		INSERT INTO users SELECT 'seed-'||n,'sub-'||n,'test' FROM ids`).run();
+	await a.db.prepare("INSERT INTO launch_slots SELECT id,0,1 FROM users WHERE id LIKE 'seed-%'").run();
+	const reserve = async i => (await (await a.call('/api/billing/reserve', cookies[i], { method: 'POST', headers: { 'X-Moodtracker-Account': ids[i] } })).json()).launch;
+	const result = await Promise.all([reserve(0), reserve(1)]);
+	assert.equal(result.filter(Boolean).length, 1);
+	await a.db.prepare('UPDATE launch_slots SET reserved_until=0 WHERE purchased=0').run();
+	assert.equal(await reserve(result.indexOf(false)), true);
+});
+
+test('a Google Play outage, earlier users and unused photos', async t => {
+	let owner, down = false;
+	const a = await app(t, true, origin, 'dist/index.js', () => down ? new Response(null, { status: 500 }) : Response.json({
+		obfuscatedExternalAccountId: owner, purchaseStateContext: { purchaseState: 'PURCHASED' }, acknowledgementState: 'ACKNOWLEDGEMENT_STATE_ACKNOWLEDGED',
+		productLineItem: [{ productId: 'cloud_lifetime' }]
+	}));
+	const alice = await a.login('alice'), bob = await a.login('bob');
+	const session = async cookie => (await a.call('/api/session', cookie)).json();
+	const bobId = (await session(bob)).account.id;
+	owner = (await session(alice)).account.id;
+	assert.equal((await session(alice)).billing.plan, 'free');
+	assert.equal((await a.call('/api/billing/verify', alice, { method: 'POST', headers: { 'X-Moodtracker-Account': owner }, body: JSON.stringify({ product: 'cloud_lifetime', token: 'one' }) })).status, 200);
+
+	const hours = async n => a.db.prepare('UPDATE play_purchases SET checked = unixepoch() - ?').bind(n * 3600).run();
+	const day = '2026-12-18';
+	const photos = () => a.db.prepare('SELECT id FROM photo_uploads WHERE user_id = ? ORDER BY id').bind(owner).all().then(({ results }) => results.map(({ id }) => id));
+	const upload = (id) => a.call(`/api/photos/${id}`, alice, { method: 'PUT', headers: { 'Content-Type': 'image/jpeg' }, body: new Uint8Array([255, 216, 255, 1]) });
+	for (const id of ['kept', 'removed', 'never']) assert.equal((await upload(id)).status, 204);
+	assert.equal((await a.push(alice, 'one', day, 0, entry(day, '', ['kept', 'removed']))).status, 200);
+	assert.equal((await a.push(alice, 'two', day, 1, entry(day, '', ['kept']))).status, 200);
+	await upload('kept'); // sent again and not followed by a change: marked, but in use
+	await upload('again');
+	assert.deepEqual(await photos(), ['again', 'kept', 'never', 'removed']); // too early
+	await a.db.prepare("UPDATE photo_unused SET since = 0").run();
+	await upload('new');
+	assert.deepEqual(await photos(), ['kept', 'new']);
+	assert.equal((await a.call('/api/photos/kept', alice)).status, 200);
+	assert.equal((await a.call('/api/photos/removed', alice)).status, 404);
+	assert.equal((await a.push(alice, 'three', day, 2, entry(day, '', ['kept', 'removed']))).status, 409); // and the device uploads it again
+	assert.equal((await upload('removed')).status, 204);
+	assert.equal((await a.push(alice, 'four', day, 2, entry(day, '', ['kept', 'removed']))).status, 200);
+
+	down = true;
+	await hours(24);
+	assert.equal((await session(alice)).billing.plan, 'lifetime'); // paid, and Google can't confirm it today
+	await hours(24 * 4);
+	assert.equal((await a.call('/api/changes', alice)).status, 503); // unknown, so not "you must pay"
+	assert.equal((await session(bob)).billing.plan, 'free');
+	await a.db.prepare("INSERT INTO cloud_grants VALUES (?, 'lifetime')").bind(bobId).run();
+	assert.equal((await session(bob)).billing.limit, 500000000);
+	await a.db.prepare("UPDATE cloud_grants SET plan = 'premium'").run();
+	assert.equal((await session(bob)).billing.plan, 'premium');
+	assert.equal((await a.call('/api/changes', bob)).status, 200);
+});
+
+test('without billing the server works before the new tables exist, and the migration keeps synced days', async t => {
+	const a = await app(t, true, origin, 'dist/index.js', undefined, false);
+	const alice = await a.login('alice');
+	const day = '2026-12-18';
+	const upload = (id) => a.call(`/api/photos/${id}`, alice, { method: 'PUT', headers: { 'Content-Type': 'image/jpeg' }, body: new Uint8Array([255, 216, 255, 1]) });
+	assert.equal((await upload('old')).status, 204);
+	assert.equal((await a.push(alice, 'one', day, 0, entry(day, 'first', ['old']))).status, 200);
+	assert.equal((await a.push(alice, 'two', day, 1, entry(day, 'second', ['old']))).status, 200);
+	const before = await (await a.call('/api/changes', alice)).json();
+	assert.equal((await (await a.call('/api/session', alice)).json()).billing, undefined);
+	await a.migrate('0002_play.sql');
+	assert.deepEqual(await (await a.call('/api/changes', alice)).json(), before);
+	assert.equal((await a.push(alice, 'three', day, 2, entry(day, 'third', ['old']))).status, 200);
+	const { results } = await a.db.prepare('SELECT revision, data FROM changes').all();
+	assert.equal(results.length, 1);
+	assert.equal(JSON.parse(results[0].data).note, 'third'); // the version before this one reads the data here
 });

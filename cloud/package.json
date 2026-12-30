@@ -17,6 +17,7 @@
     "wrangler": "4.177.0"
   },
   "dependencies": {
+    "jose": "6.3.1",
     "openid-client": "6.9.1"
   }
 }
