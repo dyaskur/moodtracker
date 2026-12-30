@@ -8,7 +8,7 @@ the app to rebuild its schedule. Battery restrictions, a force stop, Do Not Dist
 can affect delivery. Use an independent backup for critical reminders.
 
 Android mirrors phone notifications to connected watches. In the watch companion app on the phone,
-allow notifications from MoodTracker. The watch does not run an independent alarm. The Wear OS
+allow notifications from StarMood. The watch does not run an independent alarm. The Wear OS
 journal sharing switch is separate from notification mirroring.
 
 ## Set a schedule

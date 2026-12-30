@@ -1,4 +1,4 @@
-package lc.gj.moodtracker.wear;
+package com.yaskur.moodtracker.wear;
 
 import androidx.wear.protolayout.ActionBuilders;
 import androidx.wear.protolayout.ColorBuilders;
@@ -24,7 +24,7 @@ public final class CheckinTile extends TileService {
                         .setWidth(DimensionBuilders.dp(68)).setHeight(DimensionBuilders.dp(68)).build())
                 .addContent(new LayoutElementBuilders.Text.Builder().setText(getString(R.string.checkin))
                         .setFontStyle(new LayoutElementBuilders.FontStyle.Builder().setSize(DimensionBuilders.sp(18))
-                                .setColor(ColorBuilders.argb(0xffa7dfcc)).build()).build()).build();
+                                .setColor(ColorBuilders.argb(0xffffd45c)).build()).build()).build();
         return Futures.immediateFuture(new TileBuilders.Tile.Builder().setResourcesVersion("1")
                 .setTileTimeline(TimelineBuilders.Timeline.fromLayoutElement(column)).build());
     }

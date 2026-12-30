@@ -32,7 +32,7 @@
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="lc.gj.moodtracker" android:host="auth" />
+                <data android:scheme="com.yaskur.moodtracker" android:host="auth" />
             </intent-filter>
 
         </activity>

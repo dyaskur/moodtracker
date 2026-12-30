@@ -30,7 +30,7 @@ test('an icon saved with an earlier picture shows the new one, and one picked by
 
 test('a theme from a newer version shows the beans, and a backup can still be made', async () => {
 	for (const name of ['rockets', 'constructor']) expect(themeOf(name)).toBe(THEMES.classic);
-	expect(Object.values(THEMES).filter(({ faces }) => faces)).toEqual([THEMES.classic, THEMES.sky, THEMES.garden]);
+	expect(Object.values(THEMES).filter(({ faces }) => faces)).toEqual([THEMES.stars, THEMES.classic, THEMES.sky, THEMES.garden]);
 	const file = await makeBackup({ theme: 'system', beans: 'rockets' as Theme, weekStart: 0, conditions: [], scales: [] });
 	expect((await readBackup(file)).settings.beans).toBe('classic');
 });

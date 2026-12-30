@@ -35,6 +35,11 @@ const round: Look = [{ d: 'M51 3c27 0 46 20 46 47 0 28-20 47-47 47C22 97 3 77 3 
 const middle: Place = { x: 50, y: 50, scale: 1 };
 const cloud = (top: number) => `M27 ${top + 70}C13 ${top + 70} 3 ${top + 60} 3 ${top + 47}C3 ${top + 35} 11 ${top + 26} 22 ${top + 25}C25 ${top + 10} 37 ${top} 51 ${top}C66 ${top} 77 ${top + 10} 80 ${top + 25}C90 ${top + 27} 97 ${top + 36} 97 ${top + 47}C97 ${top + 60} 87 ${top + 70} 74 ${top + 70}z`;
 
+const star: Look = [{ d: 'M50 12L61.5 36.5L88 40L68.5 58.5L73.5 85L50 72L26.5 85L31.5 58.5L12 40L38.5 36.5z', fill: 'bean', line: 'bean', width: 12 }];
+const onStar: Place = { x: 50, y: 53, scale: 0.7 };
+/** Four points, as stars twinkle. */
+const twinkle = (x: number, y: number, r: number) => `M${x} ${y - r}Q${x} ${y} ${x + r} ${y}Q${x} ${y} ${x} ${y + r}Q${x} ${y} ${x - r} ${y}Q${x} ${y} ${x} ${y - r}z`;
+
 function balloon(x: number, y: number, r: number, side: string, middle: string) {
 	const p = (dx: number, dy: number) => `${(x + dx * r).toFixed(1)} ${(y + dy * r).toFixed(1)}`;
 	return [
@@ -92,7 +97,21 @@ function tea(top: number, steam: number[], fill: Paint = 'bean'): Look {
 
 /** A theme is five looks and what is behind the calendar. Its colours are in app.css, under [data-beans].
  * One without `faces` says the mood with a thing, so where one is picked its name stands below it. */
-export const THEMES: Record<'classic' | 'sky' | 'garden' | 'plant' | 'lantern' | 'tea', { name: Text; faces?: Record<Mood, Place>; looks: Record<Mood, Look>; scenery?: Scenery }> = {
+export const THEMES: Record<'stars' | 'classic' | 'sky' | 'garden' | 'plant' | 'lantern' | 'tea', { name: Text; faces?: Record<Mood, Place>; looks: Record<Mood, Look>; scenery?: Scenery }> = {
+	stars: {
+		name: 'Stars',
+		faces: { 5: onStar, 4: onStar, 3: onStar, 2: onStar, 1: onStar },
+		looks: { 5: star, 4: star, 3: star, 2: star, 1: star },
+		scenery: {
+			sky: 'light-dark(#e3e6fb, #1a1d3c)',
+			shapes: [
+				{ d: [[44, 40, 5], [150, 84, 4], [262, 30, 5], [356, 92, 4], [440, 46, 6], [-80, 60, 5], [-230, 30, 4], [560, 70, 5], [700, 40, 4], [90, -90, 4], [330, -140, 5], [210, -260, 4], [30, -330, 5], [440, -300, 4]].map(([x, y, r]) => twinkle(x, y, r)).join(''), fill: 'light-dark(#f7cf63, #ffe08a)' },
+				{ d: 'M400 108A27 27 0 1 0 424 146A22 22 0 0 1 400 108z', fill: 'light-dark(#fbdc82, #ffd45c)' },
+				{ d: 'M-1400 240V172q140-50 280 0t280 0 280 0 280 0 280 0 280 0 280 0 280 0 280 0V240z', fill: 'light-dark(#cdd2f3, #252a52)' },
+				{ d: 'M-1500 240V198q170-46 340 0t340 0 340 0 340 0 340 0 340 0 340 0 340 0V240z', fill: 'light-dark(#b9c0ec, #2e3463)' }
+			]
+		}
+	},
 	classic: { name: 'Beans', faces: { 5: middle, 4: middle, 3: middle, 2: middle, 1: middle }, looks: { 5: round, 4: round, 3: round, 2: round, 1: round } },
 	sky: {
 		name: 'Sky',

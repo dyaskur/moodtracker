@@ -30,7 +30,7 @@
 	});
 </script>
 
-<div>{#if src}<img {src} alt={t('{month} in beans', { month: monthName(`${month}-01`) })} />{/if}</div>
+<div>{#if src}<img {src} alt={t('{month} in moods', { month: monthName(`${month}-01`) })} />{/if}</div>
 {#if picture}<FileButtons file={picture} />{:else if failed}<p role="alert">{t("That didn't work. Close other apps, then try again.")}</p>{/if}
 
 <style>

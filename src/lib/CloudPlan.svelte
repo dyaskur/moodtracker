@@ -42,7 +42,7 @@
 
 	const messages: Record<string, Text> = {
 		changed: 'The price changed. Check it and choose again.',
-		purchase_refused: 'This purchase belongs to another MoodTracker account, or it was refunded.',
+		purchase_refused: 'This purchase belongs to another StarMood account, or it was refunded.',
 		purchase_unfinished: "Your purchase couldn't be confirmed yet. Open the app again later: you won't be charged twice.",
 		store_unavailable: "Google Play isn't available right now. Try again later."
 	};
@@ -66,7 +66,7 @@
 	{#if billing.plan === 'unknown'}
 		<p class="problem" role="status">{t("Your plan can't be checked with Google Play right now. Your journal stays on this device, and changes wait here.")}</p>
 	{:else if billing.plan === 'free'}
-		<p>{t('Cloud sync keeps your journal and photos the same on all your devices. Everything else in MoodTracker stays free.')}</p>
+		<p>{t('Cloud sync keeps your journal and photos the same on all your devices. Everything else in StarMood stays free.')}</p>
 		{#if !hasPlay}<p>{t("This account doesn't have cloud sync yet. Your journal stays on this device.")}</p>{/if}
 	{:else}
 		<p><b>{t(billing.plan === 'premium' ? 'Premium' : 'Lifetime')}</b>{#if billing.expires}{' · '}{t('until {date}', { date: new Date(billing.expires * 1000).toLocaleDateString(locale(), { dateStyle: 'long' }) })}{/if}</p>
@@ -91,7 +91,7 @@
 		{#if billing.plan !== 'premium'}<button class="quiet" disabled={working || loading} onclick={() => act(() => restorePurchases(sync.session!.id))}>{t('Restore purchases')}</button>{/if}
 		{#if billing.expires || billing.held || billing.plan === 'unknown'}<button class="quiet" disabled={working} onclick={() => act(manageSubscription)}>{t('Manage subscription')}</button>{/if}
 	{:else if billing.plan === 'free' && Capacitor.getPlatform() === 'web'}
-		<p>{t('Get it in the MoodTracker app for Android, then sign in here with the same Google account.')}</p>
+		<p>{t('Get it in the StarMood app for Android, then sign in here with the same Google account.')}</p>
 	{/if}
 	{#if message}<p class="problem" role="alert">{t(message)}</p>{/if}
 </div>

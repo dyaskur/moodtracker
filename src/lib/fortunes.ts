@@ -60,7 +60,7 @@ Not everything needs an opinion today.
 There is still some afternoon left.
 A stranger's kindness is on its way.
 Clouds pass, and they don't need your help.
-The bean believes in you.
+Someone out there is glad you exist.
 A little patience will be paid back.
 You are allowed to enjoy it before it is finished.
 Good news likes to arrive in plain envelopes.
@@ -160,7 +160,7 @@ Tidak semua hal butuh pendapat hari ini.
 Masih ada sisa sore untukmu.
 Kebaikan dari orang asing sedang menuju kemari.
 Awan akan lewat tanpa perlu kamu bantu.
-Si kacang percaya padamu.
+Ada yang bersyukur kamu ada.
 Sedikit kesabaran akan terbayar.
 Kamu boleh menikmatinya sebelum selesai.
 Kabar baik suka datang dalam amplop polos.

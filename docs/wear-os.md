@@ -9,8 +9,8 @@ For a watch connected through wireless debugging, run
 
 ## Using the watch
 
-1. Open MoodTracker on the phone, finish onboarding and enable **Settings → Wear OS**.
-2. Open MoodTracker on the watch. Tap a bean and confirm, or tap a goal to change its check mark.
+1. Open StarMood on the phone, finish onboarding and enable **Settings → Wear OS**.
+2. Open StarMood on the watch. Tap a bean and confirm, or tap a goal to change its check mark.
 3. Open and unlock the phone app. It checks on foreground entry and every 15 seconds while active.
    The watch shows **Waiting for phone** while changes are queued. The phone handles optional cloud sync.
 4. The Tile and short-text complication open the app without displaying journal data.

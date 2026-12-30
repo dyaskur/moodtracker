@@ -26,14 +26,14 @@
 </section>
 
 <Sheet bind:open title={t('Home Screen widget')}>
-	<p>{t('Check in from your Home Screen by tapping a bean.')}</p>
+	<p>{t('Check in from your Home Screen by tapping a mood.')}</p>
 	<label>{t("Show today's mood")} <input type="checkbox" role="switch" checked={showsMood(settings)} onchange={(e) => { settings.widgetMood = e.currentTarget.checked; }} /></label>
 	<p class="note">{t(showsMood(settings) ? 'Anyone who sees your Home Screen can see it, even with a PIN lock.' : 'The widget only says that you logged today.')}</p>
 	<button class="primary" onclick={add}>{t('Add widget')}</button>
 	{#if result}
 		<p role="status">{t(result === 'asked'
 			? 'Confirm when your phone asks, then look on your Home Screen.'
-			: "Your Home Screen app doesn't let apps add widgets. Hold an empty area of the Home Screen, then choose Widgets and MoodTracker.")}</p>
+			: "Your Home Screen app doesn't let apps add widgets. Hold an empty area of the Home Screen, then choose Widgets and StarMood.")}</p>
 		{#if result === 'asked'}
 			<p>{t('Nothing happened? On Xiaomi, Redmi and POCO phones, open the app settings, choose Other permissions, allow Home screen shortcuts, then try again.')}</p>
 			<button class="quiet" onclick={() => HomeWidget.openSettings()}>{t('Open app settings')}</button>

@@ -30,7 +30,7 @@
 	a { position: relative; flex: 1; display: grid; justify-items: center; gap: 6px; min-width: 0; color: var(--muted); font-size: min(0.75rem, 5vw); text-decoration: none; }
 	i { z-index: 1; display: grid; place-items: center; width: 36px; height: 36px; border: 1.5px solid var(--faint); border-radius: 50%; background: var(--card); font-size: 1rem; font-style: normal; font-weight: 650; }
 	.today i { border-color: var(--accent); color: var(--accent-text); }
-	.on i { border-color: var(--accent-strong); background: var(--accent-strong); color: #fff; }
+	.on i { border-color: var(--accent-strong); background: var(--accent-strong); color: var(--on-accent); }
 	/* The line to the day before, green when both were logged. */
 	a + a::before { content: ''; position: absolute; top: 17px; right: 50%; width: 100%; height: 2px; background: var(--faint); }
 	a.joined::before { top: 16px; height: 4px; background: var(--accent-strong); }

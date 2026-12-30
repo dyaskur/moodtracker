@@ -31,7 +31,7 @@
 	<div class="language"><Languages /></div>
 	<div class="bean"><Bean mood={4} /></div>
 	{#if !choosing}
-		<h1>{t('Welcome to Moodtracker')}</h1>
+		<h1>{t('Welcome to StarMood')}</h1>
 		<p>{t('A little space for your mood and everyday moments.')}</p>
 		<div class="choices">
 			{#if cloudAvailable}

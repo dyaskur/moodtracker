@@ -1,4 +1,4 @@
-package lc.gj.moodtracker;
+package com.yaskur.moodtracker;
 
 import android.app.AlarmManager;
 import android.app.NotificationChannel;
@@ -28,7 +28,7 @@ import org.json.JSONObject;
 
 /** One phone alarm for the next batch. All changes, including WebView calls, serialize on this class. */
 public final class ReminderReceiver extends BroadcastReceiver {
-    private static final String FIRE = "lc.gj.moodtracker.FIRE";
+    private static final String FIRE = "com.yaskur.moodtracker.FIRE";
     private static final int NOTIFICATION = 7;
     private static final String[] MAPS = {"due", "active", "snoozed", "fired", "pending"};
 
@@ -223,7 +223,7 @@ public final class ReminderReceiver extends BroadcastReceiver {
                 if (start.compareTo(days.getString(i)) <= 0 && date.compareTo(days.getString(i)) >= 0) count++;
             body = labels.getString("summary").replace("#", Integer.toString(count));
         }
-        Intent open = new Intent(Intent.ACTION_VIEW, Uri.parse("moodtracker://reminder/" + kind + "/" + date), c, MainActivity.class);
+        Intent open = new Intent(Intent.ACTION_VIEW, Uri.parse("starmood://reminder/" + kind + "/" + date), c, MainActivity.class);
         long end = LocalDate.parse(date).plusDays(1).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli();
         NotificationCompat.Builder builder = new NotificationCompat.Builder(c, channel)
                 .setSmallIcon(R.drawable.ic_reminder).setContentTitle(title).setContentText(body)
@@ -280,6 +280,6 @@ public final class ReminderReceiver extends BroadcastReceiver {
                 && !Intent.ACTION_TIMEZONE_CHANGED.equals(action)
                 && !AlarmManager.ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED.equals(action)) return;
         try { receive(context, intent); }
-        catch (Exception e) { Log.e("MoodTracker", "Reminder update failed", e); }
+        catch (Exception e) { Log.e("StarMood", "Reminder update failed", e); }
     }
 }

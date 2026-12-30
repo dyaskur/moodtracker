@@ -3,7 +3,7 @@ import { finishLogin, loginAddress } from './app-login.ts';
 
 const code = 'c'.repeat(64);
 const token = 'd'.repeat(64);
-const link = `lc.gj.moodtracker://auth?code=${code}`;
+const link = `com.yaskur.moodtracker://auth?code=${code}`;
 let saved: Map<string, string>;
 const answer = vi.fn();
 beforeEach(() => {
@@ -29,7 +29,7 @@ test('a login sends the verifier behind its challenge, and works once', async ()
 test('links that nobody asked for, or that are not logins, do nothing', async () => {
 	expect(await finishLogin(link)).toBeUndefined();
 	await loginAddress();
-	for (const other of ['moodtracker://checkin/3', 'lc.gj.moodtracker://auth?code=1', `${link}&x=1`, `https://evil.test/?${link}`]) expect(await finishLogin(other)).toBeUndefined();
+	for (const other of ['starmood://checkin/3', 'com.yaskur.moodtracker://auth?code=1', `${link}&x=1`, `https://evil.test/?${link}`]) expect(await finishLogin(other)).toBeUndefined();
 	expect(answer).not.toHaveBeenCalled();
 	expect(await finishLogin(link)).toBe('connected'); // the login still waits
 });
@@ -41,6 +41,6 @@ test('a refused, offline or cancelled login keeps no token', async () => {
 		expect(await finishLogin(link)).toBe('login_failed');
 	}
 	await loginAddress();
-	expect(await finishLogin('lc.gj.moodtracker://auth?error=login_failed')).toBe('login_failed');
+	expect(await finishLogin('com.yaskur.moodtracker://auth?error=login_failed')).toBe('login_failed');
 	expect(saved.size).toBe(0);
 });

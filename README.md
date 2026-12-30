@@ -1,8 +1,8 @@
-# Moodtracker
+# StarMood
 
 A mood tracker and journal for people who live with bipolar disorder, depression, PTSD or anxiety, and for anyone who wants to see what their good and bad days have in common. Logging a day takes a few taps, and it works without internet.
 
-**Open it at [moodtracker.gj.lc](https://moodtracker.gj.lc)**, on a phone or a computer. There is no account to make, and Settings has "Install the app" where the browser allows it.
+**Open it at [starmood.gj.lc](https://starmood.gj.lc)**, on a phone or a computer. There is no account to make, and Settings has "Install the app" where the browser allows it.
 
 | Calendar | One day | Report |
 | --- | --- | --- |
@@ -40,7 +40,7 @@ A mood tracker and journal for people who live with bipolar disorder, depression
 
 - Choose what you track, and add, rename, hide or reorder blocks and icons
 - Add rows of your own to "Highs & lows", such as energy, and rename the ones that are there
-- Pick a bean theme (the classic beans, Sky or Garden) and light or dark mode
+- Pick a mood theme (stars, beans, Sky, Garden and more), an app color, and light or dark mode
 - Turn on a PIN lock
 - Use the app in English or Indonesian; it starts in the language of your phone
 
@@ -72,7 +72,7 @@ Optional cloud sync connects the PWA to [`cloud/`](cloud/README.md), using Worke
 
 ## Previews and releases
 
-The [CI workflow](.github/workflows/ci.yml) tests every pull request, puts it online at `https://pr-NUMBER.moodtracker-39h.pages.dev`, and comments with screenshots of every screen next to the ones of `main`. One from a fork is only tested, because GitHub gives forks no secrets. A push to `main` is tested the same way and then goes live at https://moodtracker.gj.lc.
+The [CI workflow](.github/workflows/ci.yml) tests every pull request, puts it online at `https://pr-NUMBER.moodtracker-39h.pages.dev`, and comments with screenshots of every screen next to the ones of `main`. One from a fork is only tested, because GitHub gives forks no secrets. A push to `main` is tested the same way and then goes live at https://starmood.gj.lc.
 
 It needs two repository secrets: `CLOUDFLARE_ACCOUNT_ID`, and `CLOUDFLARE_API_TOKEN` with the permission to edit Cloudflare Pages.
 

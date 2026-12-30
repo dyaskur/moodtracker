@@ -10,7 +10,7 @@ const base64 = (value) => Buffer.from(JSON.stringify(value)).toString('base64url
 const digest = (value) => createHash('sha256').update(value).digest('hex');
 const entry = (date, note, photos = []) => ({ date, mood: 3, note, photos, icons: [], scales: {}, updatedAt: 1 });
 
-async function app(t, configured = true, appOrigin = origin, bundle = 'dist/index.js', play, paidSchema = true) {
+async function app(t, configured = true, appOrigin = origin, bundle = 'dist/index.js', play, paidSchema = true, origins = appOrigin) {
 	const origin = appOrigin;
 	let exchanges = 0;
 	const challenges = new Set();
@@ -30,7 +30,7 @@ async function app(t, configured = true, appOrigin = origin, bundle = 'dist/inde
 				...(play && { PLAY_BILLING: { type: 'json', value: 'on' }, PLAY_SERVICE_ACCOUNT: { type: 'json', value: JSON.stringify({
 					client_email: 'service@example.test', private_key: privateKey.export({ type: 'pkcs8', format: 'pem' }).toString()
 				}) } }),
-				APP_ORIGIN: { type: 'json', value: origin },
+				APP_ORIGIN: { type: 'json', value: origins },
 				...(configured ? { GOOGLE_CLIENT_ID: { type: 'json', value: 'test-client' }, GOOGLE_CLIENT_SECRET: { type: 'json', value: 'test-secret' } } : {})
 			}
 		}, dev: { outboundService: { type: 'fetcher', handler: async (request) => {
@@ -364,6 +364,20 @@ test('invalid requests and oversized streams cannot create cloud records', async
 	assert.deepEqual(repaired.changes.map(({ revision, data }) => ({ revision, note: data.note })), [{ revision: 2, note: 'Corrected legacy record' }]);
 });
 
+test('while the website moves, both addresses work and keep their own login', async (t) => {
+	const old = 'https://old.moodtracker.test';
+	const a = await app(t, true, origin, undefined, undefined, true, `${origin} ${old}`);
+	const alice = await a.login('alice');
+	const at = (address, path, options = {}) => a.mf.dispatchFetch(address + path, { ...options, redirect: 'manual' });
+	for (const address of [origin, old]) {
+		assert.equal(new URL((await at(address, '/api/auth/google')).headers.get('Location')).searchParams.get('redirect_uri'), `${address}/api/auth/callback`);
+		assert.equal((await (await at(address, '/api/session', { headers: { Cookie: alice } })).json()).account.email, 'alice@example.test');
+	}
+	assert.equal((await at('https://evil.test', '/api/session')).status, 403);
+	assert.equal((await at(old, '/api/auth/logout', { method: 'POST', headers: { Cookie: alice, Origin: origin } })).status, 403); // one can't act for the other
+	assert.equal((await at(old, '/api/auth/logout', { method: 'POST', headers: { Cookie: alice, Origin: old } })).status, 204);
+});
+
 test('the phone app logs in through the browser and syncs with a bearer token', async (t) => {
 	const a = await app(t);
 	const phone = 'https://localhost';
@@ -381,8 +395,8 @@ test('the phone app logs in through the browser and syncs with a bearer token', 
 		assert.equal(response.status, 200);
 		assert.ok(!response.headers.getSetCookie().some((value) => value.includes('session=')));
 		const html = await response.text();
-		assert.equal(html.split('lc.gj.moodtracker://auth?').length, 3); // the redirect and the button
-		return /lc\.gj\.moodtracker:\/\/auth\?([^"]+)"/.exec(html)[1];
+		assert.equal(html.split('com.yaskur.moodtracker://auth?').length, 3); // the redirect and the button
+		return /com\.yaskur\.moodtracker:\/\/auth\?([^"]+)"/.exec(html)[1];
 	};
 	const code = async (sub) => (await finish(sub, await begin())).replace('code=', '');
 	const post = (path, body, headers = {}) => a.call(path, undefined, { method: 'POST', body, headers: { Origin: phone, ...headers } });

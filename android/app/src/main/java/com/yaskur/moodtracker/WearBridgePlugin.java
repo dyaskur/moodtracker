@@ -1,4 +1,4 @@
-package lc.gj.moodtracker;
+package com.yaskur.moodtracker;
 
 import android.net.Uri;
 import com.getcapacitor.JSArray;

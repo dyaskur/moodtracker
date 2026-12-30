@@ -8,7 +8,7 @@ import { MAX_RECORD, validCloudData } from '../../src/lib/cloud-contract';
 export interface Env {
 	DB: D1Database;
 	PHOTOS: R2Bucket;
-	APP_ORIGIN: string;
+	APP_ORIGIN: string; // the website's address, or a few with spaces between them while it moves
 	PLAY_BILLING?: string;
 	PLAY_SERVICE_ACCOUNT?: string;
 	GOOGLE_CLIENT_ID?: string;
@@ -43,9 +43,10 @@ export async function body(request: Request, maximum: number) {
 	return bytes;
 }
 
-async function route(request: Request, env: Env): Promise<Response> {
+async function route(request: Request, settings: Env): Promise<Response> {
 	const url = new URL(request.url);
-	if (url.origin !== env.APP_ORIGIN) return error('wrong_origin', 403);
+	if (!settings.APP_ORIGIN.split(' ').includes(url.origin)) return error('wrong_origin', 403);
+	const env = { ...settings, APP_ORIGIN: url.origin }; // each address has its own cookies and its own way back from Google
 	if (request.method === 'OPTIONS' && fromApp(request)) return new Response(null, { status: 204, headers: {
 		'Access-Control-Allow-Methods': 'GET, POST, PUT', 'Access-Control-Allow-Headers': 'Authorization, Content-Type, X-Moodtracker-Account', 'Access-Control-Max-Age': '86400'
 	} });

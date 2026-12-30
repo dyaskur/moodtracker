@@ -31,7 +31,7 @@
 	<Header back>{t('Notifications')}</Header>
 	{#if androidAlerts}
 		<section class="card">
-			<p>{t('On this phone and paired watches. Open and unlock MoodTracker to import notification actions.')}</p>
+			<p>{t('On this phone and paired watches. Open and unlock StarMood to import notification actions.')}</p>
 			{#if error}<p role="alert">{t('Could not open notification settings.')}</p>{/if}
 			{#if access && !access.enabled}
 				<button class="primary" onclick={allow}>{t('Allow notifications')}</button>

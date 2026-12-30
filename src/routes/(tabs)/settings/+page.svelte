@@ -150,7 +150,7 @@
 	.themes label:has(:checked) { box-shadow: 0 0 0 2.5px var(--accent-strong); }
 	.themes label:has(:focus-visible) { outline: 2.5px solid var(--accent-text); outline-offset: 4px; }
 	.themes b { display: flex; justify-content: space-between; min-height: 24px; font-size: 0.906rem; font-weight: 600; }
-	.themes b i { display: none; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--accent-strong); color: #fff; }
+	.themes b i { display: none; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--accent-strong); color: var(--on-accent); }
 	.themes :checked + b i { display: grid; }
 	.themes span { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin: 8px 0 0; }
 	.legal { margin: 18px 0 0; text-align: center; font-size: 0.875rem; }

@@ -6,10 +6,10 @@ android {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
     }
-    namespace 'lc.gj.moodtracker.wear'
+    namespace 'com.yaskur.moodtracker.wear'
     compileSdk rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId 'lc.gj.moodtracker'
+        applicationId 'com.yaskur.moodtracker'
         minSdk 30
         targetSdk rootProject.ext.targetSdkVersion
         versionCode 10000 + rootProject.ext.appVersionCode // one Play listing, so it can't be the phone's

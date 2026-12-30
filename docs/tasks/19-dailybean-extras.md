@@ -17,10 +17,11 @@ New blocks on the entry page are only added to the list in `src/lib/seed.ts`. `l
 
 ## 2 Themes
 
-A theme is five looks and maybe something behind the calendar, as in [dailybean-themes.jpg](../ref/dailybean-themes.jpg). Besides the beans there are five, all our own drawings. Beans, Sky and Garden have faces, the other three don't:
+A theme is five looks and maybe something behind the calendar, as in [dailybean-themes.jpg](../ref/dailybean-themes.jpg). The stars are the default. Besides them and the beans there are five, all our own drawings. Stars, Beans, Sky and Garden have faces, the other three don't:
 
 | Theme | Great to awful | Behind the calendar |
 | --- | --- | --- |
+| Stars | bright gold to grey | hills under a crescent moon and small stars |
 | Sky | sun, sun behind a cloud, cloud, rain, thunder | hills and two balloons, with stars in the dark |
 | Garden | sunflower, blossom, leaf, bellflower, acorn | a meadow with flowers |
 | Growing plant | in bloom, bud, leaves, drooping, dry | |
@@ -35,9 +36,9 @@ A theme is five looks and maybe something behind the calendar, as in [dailybean-
 - The colours are in `app.css` under `[data-beans]`, and the root element carries the chosen name. The charts use the same `--mood` variables, so they follow the theme. The marks for taken medications are `--taken`, a green that no theme or app color changes.
 - To add a theme, add it to `THEMES` and give it colours and a `--notch`, the colour of its ground.
 
-**App color** in Settings is separate from the beans: seven ready colors, and one the person mixes with a hue and a strength.
+**App color** in Settings is separate from the beans: eight ready colors, and one the person mixes with a hue and a strength.
 
-- "Leaf" is the design's own green, written by hand in `app.css`. Every other color comes from `--hue` and `--strength` under `[data-colour]`, in `oklch()`. The lightness of each shade is fixed there, so text can be read in every hue, light and dark. A browser test measures that.
+- "Starlight" (the default: night blue by day, gold by night) and "Leaf" (the first design's green) are written by hand in `app.css`. Every other color comes from `--hue` and `--strength` under `[data-colour]`, in `oklch()`. The lightness of each shade is fixed there, so text can be read in every hue, light and dark. A browser test measures that.
 - Beans, levels, sleep, medications and warnings keep their colors, because those mean something.
 - `settings.colour` has the two numbers, so `app.html` can set them before the first paint. To add a ready color, add it to `COLOURS` in `src/lib/colours.ts`.
 - The choice stays on the device. An older version of the app refuses synced settings that it doesn't know, and its sync would stop.

@@ -18,5 +18,5 @@
 	i { display: grid; place-items: center; width: 26px; height: 26px; border: 2px solid var(--faint); border-radius: 50%; color: transparent; }
 	i :global(svg) { stroke-width: 3; }
 	[aria-pressed='true'] { background: var(--soft); color: var(--soft-text); }
-	[aria-pressed='true'] i { border-color: var(--accent-strong); background: var(--accent-strong); color: #fff; }
+	[aria-pressed='true'] i { border-color: var(--accent-strong); background: var(--accent-strong); color: var(--on-accent); }
 </style>

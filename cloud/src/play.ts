@@ -4,7 +4,7 @@ import { cleanPhotos } from './photo-cleanup';
 
 const LIFE = 'cloud_lifetime';
 const YEAR = 'cloud_premium';
-const publisher = 'https://androidpublisher.googleapis.com/androidpublisher/v3/applications/lc.gj.moodtracker/purchases/';
+const publisher = 'https://androidpublisher.googleapis.com/androidpublisher/v3/applications/com.yaskur.moodtracker/purchases/';
 const oauth = 'https://oauth2.googleapis.com/token';
 const failure = (error: string, status: number) => Response.json({ error }, { status });
 const CHECK = 6 * 60 * 60; // how long a checked purchase is trusted

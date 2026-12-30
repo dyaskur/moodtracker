@@ -395,10 +395,10 @@ test('the report counts days in a row, and its mood graph opens and marks days',
 test('the app takes a ready or a mixed color, keeps it, and stays readable in every one', async ({ page, browser }) => {
 	const accent = () => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--accent-strong') + getComputedStyle(document.body).backgroundColor);
 	await page.goto('/settings');
-	const leaf = await accent();
+	const starlight = await accent();
 	await page.getByRole('button', { name: /App color/ }).click();
 	await page.getByText('Ocean', { exact: true }).click();
-	await expect.poll(accent).not.toBe(leaf);
+	await expect.poll(accent).not.toBe(starlight);
 	await expect(page.getByRole('slider')).toHaveCount(0);
 	await page.getByText('Your own', { exact: true }).last().click();
 	await page.getByRole('slider', { name: 'Color', exact: true }).fill('320');
@@ -444,16 +444,18 @@ test('the app takes a ready or a mixed color, keeps it, and stays readable in ev
 			const [r, g, b] = [...context.getImageData(0, 0, 1, 1).data].map((n) => (n / 255 <= 0.04045 ? n / 255 / 12.92 : ((n / 255 + 0.055) / 1.055) ** 2.4));
 			return 0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05;
 		};
-		const pairs = [['#fff', '--accent-strong'], ['--soft-text', '--soft'], ['--soft-text', '--paper'], ...['--bg', '--card', '--inset'].flatMap((back) => [['--accent-text', back], ['--muted', back], ['--text', back]]), ['--muted', '--tile']];
+		const pairs = [['--on-accent', '--accent-strong'], ['--soft-text', '--soft'], ['--soft-text', '--paper'], ...['--bg', '--card', '--inset'].flatMap((back) => [['--accent-text', back], ['--muted', back], ['--text', back]]), ['--muted', '--tile']];
 		let worst = { contrast: 99, where: '' };
-		for (const theme of ['light', 'dark']) for (let hue = 0; hue < 360; hue += 15) for (const strength of [0, 0.7, 1.4]) {
+		const colours = [['starlight', 0, 0], ['leaf', 0, 0], ...Array.from({ length: 24 }, (_, i) => [0, 0.7, 1.4].map((strength) => ['own', i * 15, strength])).flat()] as [string, number, number][];
+		for (const theme of ['light', 'dark']) for (const [colour, hue, strength] of colours) {
 			root.dataset.theme = theme;
+			root.dataset.colour = colour;
 			root.style.setProperty('--hue', `${hue}`);
 			root.style.setProperty('--strength', `${strength}`);
 			for (const [text, back] of pairs) {
 				const [a, b] = [light(text), light(back)];
 				const contrast = Math.max(a, b) / Math.min(a, b);
-				if (contrast < worst.contrast) worst = { contrast, where: `${text} on ${back}, ${theme}, hue ${hue}, strength ${strength}` };
+				if (contrast < worst.contrast) worst = { contrast, where: `${text} on ${back}, ${colour}, ${theme}, hue ${hue}, strength ${strength}` };
 			}
 		}
 		return worst;
@@ -465,7 +467,7 @@ test('a mood theme without faces names the moods, also in the picture of the mon
 	await page.goto('/settings');
 	await page.getByRole('button', { name: /Mood theme/ }).click();
 	const themes = page.getByRole('dialog');
-	for (const name of ['Beans', 'Sky', 'Garden', 'Growing plant', 'Lantern', 'Cup of tea']) await expect(themes.getByText(name, { exact: true })).toBeAttached();
+	for (const name of ['Stars', 'Beans', 'Sky', 'Garden', 'Growing plant', 'Lantern', 'Cup of tea']) await expect(themes.getByText(name, { exact: true })).toBeAttached();
 	await themes.getByText('Cup of tea', { exact: true }).click();
 	await page.goto('/entry');
 	await expect(page.locator('.beans')).toContainText('awful');

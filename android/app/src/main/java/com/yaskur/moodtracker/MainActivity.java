@@ -1,4 +1,4 @@
-package lc.gj.moodtracker;
+package com.yaskur.moodtracker;
 
 import android.os.Bundle;
 import com.getcapacitor.BridgeActivity;

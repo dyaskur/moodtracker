@@ -27,7 +27,7 @@ To make a new one:
 
 ```sh
 mkdir -p -m 700 ~/.mood-signing
-keytool -genkeypair -keystore ~/.mood-signing/upload.p12 -storetype PKCS12 -alias upload -keyalg RSA -keysize 4096 -validity 10950 -dname "CN=MoodTracker"
+keytool -genkeypair -keystore ~/.mood-signing/upload.p12 -storetype PKCS12 -alias upload -keyalg RSA -keysize 4096 -validity 10950 -dname "CN=StarMood"
 ```
 
 ## First upload
@@ -43,7 +43,7 @@ keytool -genkeypair -keystore ~/.mood-signing/upload.p12 -storetype PKCS12 -alia
 ## Before the public release
 
 - The Data safety and Health apps forms, described below
-- The browser's way back into the app through verified App Links instead of `lc.gj.moodtracker://`. They need the SHA-256 of Google's app signing key, shown in Play Console after the first upload
+- The browser's way back into the app through verified App Links instead of `com.yaskur.moodtracker://`. They need the SHA-256 of Google's app signing key, shown in Play Console after the first upload
 - The login token kept out of Android backups
 - The checks on real devices in [Home Screen check-in](home-widgets.md), [Wear OS](wear-os.md) and [Android notifications](android-notifications.md)
 
@@ -53,8 +53,8 @@ Both pages are plain files in `static/`, in English and Indonesian, and go live 
 
 | Play Console asks for | Address |
 | --- | --- |
-| Privacy policy | `https://moodtracker.gj.lc/privacy` |
-| Account deletion | `https://moodtracker.gj.lc/delete-account` |
+| Privacy policy | `https://starmood.gj.lc/privacy` |
+| Account deletion | `https://starmood.gj.lc/delete-account` |
 
 For the Data safety form, everything below is collected only with cloud sync, so it is optional, and it is used for app functionality and account management. Nothing is used for ads or analytics.
 

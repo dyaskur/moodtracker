@@ -11,7 +11,7 @@
 </script>
 
 <section class="card">
-	<div class="title"><h2>{t('Year in Beans')}</h2></div>
+	<div class="title"><h2>{t('Year in Moods')}</h2></div>
 	<div class="year" role="group" aria-label={t('{year}: {text} days', { year: months[0].slice(0, 4), text })}>
 		<div aria-hidden="true">{#each [1, 5, 10, 15, 20, 25, 30] as n (n)}<span style:grid-row={n + 1}>{n}</span>{/each}</div>
 		{#each months as month (month)}

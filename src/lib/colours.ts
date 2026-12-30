@@ -3,8 +3,9 @@ import type { Text } from './text.ts';
 /** What the app's colour is made of: a hue in degrees, and how strong it is, where 1 is normal and 0 is grey. app.css turns the two into every shade. */
 export interface Tint { hue: number; strength: number }
 
-/** 'leaf' is the design's own green, which app.css has by hand; its numbers here only draw its sample. 'own' is `settings.ownColour`. */
+/** 'starlight' and 'leaf' are written by hand in app.css, so their numbers here do nothing. 'own' is `settings.ownColour`. */
 export const COLOURS = {
+	starlight: { name: 'Starlight', hue: 278, strength: 1 },
 	leaf: { name: 'Leaf', hue: 150, strength: 1 },
 	lagoon: { name: 'Lagoon', hue: 195, strength: 0.9 },
 	ocean: { name: 'Ocean', hue: 250, strength: 1 },
@@ -18,7 +19,7 @@ export type Colour = keyof typeof COLOURS | 'own';
 /** The app's colour on the page. app.html does the same before the first paint. */
 export function applyColour({ id, hue, strength }: { id: Colour } & Tint) {
 	const root = document.documentElement;
-	root.toggleAttribute('data-colour', id !== 'leaf');
+	root.dataset.colour = id;
 	root.style.setProperty('--hue', `${hue}`);
 	root.style.setProperty('--strength', `${strength}`);
 }

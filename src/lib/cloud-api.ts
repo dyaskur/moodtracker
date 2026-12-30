@@ -2,7 +2,7 @@ import { Capacitor } from '@capacitor/core';
 
 /** The website calls its own origin with a cookie. The phone app has another origin, and sends a token instead. */
 export const native = Capacitor.isNativePlatform();
-export const API = native ? 'https://moodtracker.gj.lc/api/' : '/api/';
+export const API = native ? 'https://starmood.gj.lc/api/' : '/api/';
 const TOKEN = 'cloud-token';
 
 export async function callApi(path: string, options?: RequestInit) {

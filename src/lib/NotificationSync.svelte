@@ -59,7 +59,7 @@
 	onMount(() => {
 		let received = false;
 		function follow(url: string) {
-			const match = /^moodtracker:\/\/reminder\/(meds|goals|mood|journal|weekly)\/(\d{4}-\d\d-\d\d)$/.exec(url);
+			const match = /^starmood:\/\/reminder\/(meds|goals|mood|journal|weekly)\/(\d{4}-\d\d-\d\d)$/.exec(url);
 			if (!match) return;
 			received = true;
 			const [, kind, date] = match;
@@ -79,4 +79,4 @@
 </script>
 
 <svelte:document onvisibilitychange={() => { visible = !document.hidden; }} />
-{#if failed && ready}<p role="alert">{t('Could not update reminders. Reopen MoodTracker to retry.')}</p>{/if}
+{#if failed && ready}<p role="alert">{t('Could not update reminders. Reopen StarMood to retry.')}</p>{/if}

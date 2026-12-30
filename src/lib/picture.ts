@@ -21,7 +21,7 @@ function readColours() {
 	return { colour, done: () => probe.remove() };
 }
 
-/** The month as beans, to share. Only moods are on it, no icons and no notes. */
+/** The month in moods, to share. Only moods are on it, no icons and no notes. */
 export async function monthPicture(month: string) {
 	const canvas = Object.assign(document.createElement('canvas'), { width: WIDTH * SCALE, height: HEIGHT * SCALE });
 	const context = canvas.getContext('2d')!;
@@ -110,5 +110,5 @@ export async function monthPicture(month: string) {
 
 	const png = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve));
 	if (!png) throw new Error('The browser could not make the picture.');
-	return new File([png], `moodtracker-${month}.png`, { type: 'image/png' });
+	return new File([png], `starmood-${month}.png`, { type: 'image/png' });
 }
