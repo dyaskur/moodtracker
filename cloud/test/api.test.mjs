@@ -523,6 +523,7 @@ test('a hold or a missing answer is not the end, and subscribing again in the Pl
 	asked = 0;
 	assert.equal(await plan(), 'free');
 	assert.equal(asked, 0); // not at every request
+	assert.equal((await session(alice)).billing.held, true);
 	sub = 'SUBSCRIPTION_STATE_ACTIVE'; // paid again
 	await wait(601);
 	assert.equal(await plan(), 'premium');
@@ -555,6 +556,13 @@ test('a hold or a missing answer is not the end, and subscribing again in the Pl
 	missing = false;
 	await wait(601);
 	assert.equal(await plan(), 'lifetime');
+
+	await a.db.prepare("UPDATE verify_attempts SET count = 60").run();
+	asked = 0;
+	assert.equal(await buy(alice, 'cloud_lifetime', 'life'), 429);
+	assert.equal(asked, 0);
+	await a.db.prepare("UPDATE verify_attempts SET since = since - 3601").run();
+	assert.equal(await buy(alice, 'cloud_lifetime', 'life'), 200);
 });
 
 test('launch checkouts reserve the final slot atomically', async t => {
@@ -628,6 +636,7 @@ test('a Google Play outage, earlier users and unused photos', async t => {
 	assert.equal((await session(alice)).billing.plan, 'lifetime'); // paid, and Google can't confirm it today
 	await hours(24 * 4);
 	assert.equal((await a.call('/api/changes', alice)).status, 503); // unknown, so not "you must pay"
+	assert.equal((await session(alice)).billing.plan, 'unknown'); // and the app can say so
 	assert.equal((await session(bob)).billing.plan, 'free');
 	await a.db.prepare("INSERT INTO cloud_grants VALUES (?, 'lifetime')").bind(bobId).run();
 	assert.equal((await session(bob)).billing.limit, 500000000);

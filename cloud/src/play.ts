@@ -116,14 +116,19 @@ export async function access(env: Env, user: string) {
 }
 
 export async function billingStatus(env: Env, user: string) {
-	const entitlement = await access(env, user);
+	// The app still has to show the account, and a way to restore or manage the plan, while Google can't be asked.
+	const entitlement = await access(env, user).catch((e) => {
+		if (e instanceof Error && e.message === 'play_unavailable') return { plan: 'unknown', limit: 0, expires: null } as const;
+		throw e;
+	});
+	const held = entitlement.plan !== 'premium' && !!await env.DB.prepare('SELECT 1 FROM play_purchases WHERE user_id=? AND product=? AND expires=0 AND final=0 LIMIT 1').bind(user, YEAR).first();
 	// Also here: a full account uploads nothing, so it would never get its space back.
 	await cleanPhotos(env, user).catch(() => {});
 	const usage = await env.DB.prepare('SELECT COALESCE(SUM(bytes),0) AS bytes FROM photo_uploads WHERE user_id=?').bind(user).first<number>('bytes');
 	// One launch price per person, also after a refund. The same rule as when a checkout reserves it.
 	const launch = await env.DB.prepare(`SELECT COUNT(*) < 1000 AND NOT EXISTS (SELECT 1 FROM launch_slots WHERE purchased=1 AND user_id=?) AS available
 		FROM launch_slots WHERE purchased=1 OR (reserved_until>? AND user_id<>?)`).bind(user, now(), user).first<number>('available');
-	return { ...entitlement, used: usage ?? 0, launch: !!launch };
+	return { ...entitlement, held, used: usage ?? 0, launch: !!launch };
 }
 
 export async function billingRequest(env: Env, user: string, path: string, bytes: Uint8Array) {
@@ -140,6 +145,10 @@ export async function billingRequest(env: Env, user: string, path: string, bytes
 	try { receipt = JSON.parse(new TextDecoder().decode(bytes)); } catch { return failure('invalid_receipt', 400); }
 	const { product, token } = receipt ?? {};
 	if (![LIFE, YEAR].includes(product) || typeof token !== 'string' || !/^[a-zA-Z0-9._~-]{1,2048}$/.test(token) || token === '.' || token === '..') return failure('invalid_receipt', 400);
+	const attempts = await env.DB.prepare(`INSERT INTO verify_attempts VALUES(?,?,1) ON CONFLICT(user_id) DO UPDATE SET
+		count=CASE WHEN since<? THEN 1 ELSE count+1 END, since=CASE WHEN since<? THEN excluded.since ELSE since END RETURNING count`)
+		.bind(user, now(), now() - 3600, now() - 3600).first<number>('count');
+	if (attempts! > 60) return failure('too_many_requests', 429);
 	const active = await verify(env, user, product, token);
 	if (active === undefined) return failure('temporarily_unavailable', 503); // perhaps too new, so the app tries again
 	if (!active) return failure('purchase_unverified', 403);

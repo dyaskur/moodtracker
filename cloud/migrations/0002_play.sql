@@ -10,6 +10,12 @@ CREATE TABLE play_purchases (
   final INTEGER NOT NULL DEFAULT 0 -- ended for good: a hold or a pause isn't
 );
 CREATE INDEX purchases_account ON play_purchases(user_id, checked);
+-- Each check asks Google, so one account can't ask without end.
+CREATE TABLE verify_attempts (
+  user_id TEXT PRIMARY KEY REFERENCES users(id),
+  since INTEGER NOT NULL,
+  count INTEGER NOT NULL
+);
 CREATE TABLE launch_slots (
   user_id TEXT PRIMARY KEY REFERENCES users(id),
   reserved_until INTEGER NOT NULL,

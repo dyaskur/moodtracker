@@ -748,6 +748,8 @@ export const ID = {
 	'This journal belongs to another account. Sign in with the original account, or use a separate browser profile.': 'Jurnal ini terhubung dengan akun lain. Masuk dengan akun semula, atau gunakan profil browser terpisah.',
 	'Sign in again to continue syncing. Your local journal is safe.': 'Masuk kembali untuk melanjutkan sinkronisasi. Jurnal lokalmu tetap tersimpan.',
 	'This account no longer has cloud sync. Your journal stays on this device, and changes wait here.': 'Akun ini tidak lagi memiliki sinkronisasi cloud. Jurnalmu tetap ada di perangkat ini, dan perubahannya menunggu di sini.',
+	"Your plan can't be checked with Google Play right now. Your journal stays on this device, and changes wait here.": 'Paketmu sedang tidak bisa diperiksa di Google Play. Jurnalmu tetap di perangkat ini, dan perubahannya menunggu di sini.',
+	'Your Premium subscription is on hold or paused. Fix the payment or resume it in Google Play, and sync comes back by itself.': 'Langganan Premium-mu sedang ditangguhkan atau dijeda. Perbaiki pembayarannya atau lanjutkan di Google Play, lalu sinkronisasi akan kembali sendiri.',
 	'Your photo storage is full. This day stays on this device and syncs when there is room.': 'Penyimpanan fotomu penuh. Catatan hari itu tetap ada di perangkat ini dan disinkronkan saat ada ruang.',
 	'Cloud sync keeps your journal and photos the same on all your devices. Everything else in MoodTracker stays free.': 'Sinkronisasi cloud menjaga jurnal dan fotomu tetap sama di semua perangkat. Fitur lain di MoodTracker tetap gratis.',
 	"This account doesn't have cloud sync yet. Your journal stays on this device.": 'Akun ini belum memiliki sinkronisasi cloud. Jurnalmu tetap ada di perangkat ini.',
