@@ -38,7 +38,7 @@ export async function importAction(a: Action) {
 	if (store.restoring || store.reloadRequired || store.saveFailed) return false;
 	if (a.channel !== settings.wearChannel) return true;
 	if (!('mood' in a) && !goals(a.date).some(g => g.id === a.goal)) return true;
-	const key = 'wear:' + JSON.stringify([a.date, 'mood' in a ? null : a.goal]);
+	const key = 'wear:' + JSON.stringify([a.channel, a.date, 'mood' in a ? null : a.goal]);
 	if (Number(localStorage.getItem(key)) >= a.at) return true;
 	const saved = await saveEntry(a.date, entry => {
 		if ('mood' in a) entry.mood = a.mood;
