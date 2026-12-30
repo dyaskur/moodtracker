@@ -1,0 +1,91 @@
+docs/tasks/19-dailybean-extras.md
+  s_bfaa015b39861a::t_0da1ae4b97c203 20,24,26-28,30,32-34
+src/app.css
+  s_bfaa015b39861a::t_340148ff423b18 130-150
+src/lib/Backdrop.svelte
+  s_bfaa015b39861a::t_d70dedd6334ad2 3,5
+src/lib/Bean.svelte
+  s_bfaa015b39861a::t_474f509cdf9b29 4,7-8,12,15-18,22-24
+src/lib/Colours.svelte
+  s_bfaa015b39861a::t_434e6dd531087e 37
+src/lib/TabBar.svelte
+  s_bfaa015b39861a::t_1f36a83bd721a9 7-8,44,75-76
+src/lib/blocks/DailyGoals.svelte
+  s_bfaa015b39861a::t_84d232caa6ddea 84
+src/lib/cloud-contract.ts
+  s_bfaa015b39861a::t_d2f1e273a5a9ca 48-49
+src/lib/exercise.ts
+  s_bfaa015b39861a::t_c976ea4a45b74c 8
+src/lib/picture.ts
+  s_bfaa015b39861a::t_32a9f3c84c002f 5,14,30,43-44,47,49,56-57
+src/lib/seed.test.ts
+  s_bfaa015b39861a::t_3f0e19512bc1f6 1-28
+src/lib/seed.ts
+  s_bfaa015b39861a::t_4b1f9d321e67f4 5-6,8-9,11,51,53-60
+src/lib/store.svelte.ts
+  s_bfaa015b39861a::t_3d4fd4b68d3985 5,22
+src/lib/text.id.ts
+  s_bfaa015b39861a::t_c1d53402a1b67c 148,437-438,441-443
+src/lib/themes.ts
+  s_bfaa015b39861a::t_833b3c8e009c8b 10,12-13,33,51-94,96,98-102,120-124,137-160,163-164
+src/routes/(tabs)/settings/+page.svelte
+  s_bfaa015b39861a::t_87d3112a2e836c 21,80,123-124
+src/routes/entry/+page.svelte
+  s_bfaa015b39861a::t_7b93995df52639 25-26,132,171-173
+static/icons/anger-symbol.svg
+  s_bfaa015b39861a::t_a2c7a987de6450 1
+static/icons/balance-scale.svg
+  s_bfaa015b39861a::t_807b32c83f21e2 1
+static/icons/bone.svg
+  s_bfaa015b39861a::t_14ca76b8eb5aca 1
+static/icons/chair.svg
+  s_bfaa015b39861a::t_3a076e5c39eb1b 1
+static/icons/cloud-with-snow.svg
+  s_bfaa015b39861a::t_e687c9f216a6bf 1
+static/icons/crescent-moon.svg
+  s_bfaa015b39861a::t_8d7d2b9c3efd04 1
+static/icons/dizzy.svg
+  s_bfaa015b39861a::t_f331ceb2a837c2 1
+static/icons/feather.svg
+  s_bfaa015b39861a::t_379d7433a9e41c 1
+static/icons/goggles.svg
+  s_bfaa015b39861a::t_45547f9ae2a7f6 1
+static/icons/handshake.svg
+  s_bfaa015b39861a::t_2a8f3340e67571 1
+static/icons/leaf-fluttering-in-wind.svg
+  s_bfaa015b39861a::t_f6fee73a70e457 1
+static/icons/magnifying-glass-tilted-left.svg
+  s_bfaa015b39861a::t_9adefa98d9cdad 1
+static/icons/mantelpiece-clock.svg
+  s_bfaa015b39861a::t_338af78021b87b 1
+static/icons/megaphone.svg
+  s_bfaa015b39861a::t_4e271460c8f975 1
+static/icons/microbe.svg
+  s_bfaa015b39861a::t_adcdab19d302be 1
+static/icons/spider-web.svg
+  s_bfaa015b39861a::t_4457ba4bc4dbf1 1
+static/icons/spiral-shell.svg
+  s_bfaa015b39861a::t_2edbab117d1e50 1
+static/icons/sweat-droplets.svg
+  s_bfaa015b39861a::t_265beb82b89863 1
+static/icons/toilet.svg
+  s_bfaa015b39861a::t_3732671e8fec6b 1
+tests/offline.e2e.ts
+  s_bfaa015b39861a::t_cebca98d382e0f 445-474
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "70b04c917664cfe98908687ea11ebf560aa2254e00fa375c7eb3f989f6fc5346",
+  "prompts": {},
+  "sessions": {
+    "s_bfaa015b39861a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4ab34325-7b54-485f-84e3-8ac176f4affb",
+        "model": "unknown"
+      },
+      "human_author": "unknown"
+    }
+  }
+}
