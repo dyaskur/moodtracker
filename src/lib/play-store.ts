@@ -1,0 +1,63 @@
+import { Capacitor, registerPlugin } from '@capacitor/core';
+import { callApi } from './cloud-api.ts';
+
+export type Product = 'cloud_lifetime' | 'cloud_premium';
+export interface Offer { price: string; launch: boolean }
+interface Receipt { product: Product; token: string; pending: boolean; acknowledged: boolean }
+
+/** Our own Android code. Prices come from Google Play, in the person's currency. */
+const Play = registerPlugin<{
+	offers(options: { product: Product; launch: boolean }): Promise<Offer>;
+	buy(options: { product: Product; launch: boolean; price: string; account: string }): Promise<{ receipts: Receipt[] }>;
+	restore(): Promise<{ receipts: Receipt[] }>;
+	manage(): Promise<void>;
+}>('PlayStore');
+export const hasPlay = Capacitor.getPlatform() === 'android';
+export const findOffer = (product: Product, launch: boolean) => Play.offers({ product, launch: product === 'cloud_lifetime' && launch });
+export const manageSubscription = () => Play.manage();
+
+// Google refunds a purchase that our server doesn't confirm within three days, so an unfinished one is tried again at the next start.
+const UNFINISHED = 'play-unfinished';
+export const unfinished = () => hasPlay && localStorage.getItem(UNFINISHED) !== null;
+
+const post = (path: string, account: string, body: object = {}) => callApi(`billing/${path}`, {
+	method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Moodtracker-Account': account }, body: JSON.stringify(body), signal: AbortSignal.timeout(30_000)
+});
+
+/** Only the server decides what a purchase is worth. */
+async function redeem(receipts: Receipt[], account: string): Promise<'done' | 'pending' | 'none'> {
+	let done = false;
+	let refused = false;
+	for (const { product, token, pending } of receipts) {
+		if (pending) continue;
+		const response = await post('verify', account, { product, token });
+		if (response.status === 403) { refused = true; continue; } // bought with another MoodTracker account, or refunded
+		if (!response.ok) throw new Error('purchase_unfinished');
+		done = true;
+	}
+	const pending = receipts.some((receipt) => receipt.pending);
+	if (!pending) localStorage.removeItem(UNFINISHED);
+	if (done) return 'done';
+	if (pending) return 'pending';
+	if (refused) throw new Error('purchase_refused');
+	return 'none';
+}
+
+export const restorePurchases = async (account: string) => redeem((await Play.restore()).receipts, account);
+
+export async function buy(product: Product, offer: Offer, account: string) {
+	if (offer.launch) {
+		const response = await post('reserve', account);
+		if (!response.ok) throw new Error('store_unavailable');
+		if (!(await response.json()).launch) throw new Error('changed');
+	}
+	localStorage.setItem(UNFINISHED, product);
+	let receipts: Receipt[];
+	try { ({ receipts } = await Play.buy({ product, ...offer, account })); }
+	catch (error) {
+		const code = error instanceof Error ? error.message : '';
+		if (code === 'cancelled' || code === 'changed') localStorage.removeItem(UNFINISHED);
+		throw new Error(['cancelled', 'changed'].includes(code) ? code : 'store_unavailable');
+	}
+	return redeem(receipts, account);
+}

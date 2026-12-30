@@ -11,7 +11,7 @@ export const preferencesOf = (value: Preferences): Preferences => Object.fromEnt
 export type Data = Entry | Block | Med | Goal | PlanStep | Preferences | null;
 export interface CloudAccount { id: 'account'; accountId: string; email: string; enabled: boolean; cursor: number; synced?: number }
 export interface CloudRecord { key: string; kind: Kind; id: string; revision: number; data: Data }
-export interface Pending extends CloudRecord { operationId: string; next?: Data; conflict?: CloudRecord; rejected?: 'too_large' | 'invalid_record' }
+export interface Pending extends CloudRecord { operationId: string; next?: Data; conflict?: CloudRecord; rejected?: 'too_large' | 'invalid_record' | 'storage_full' }
 export const keyOf = (account: string, kind: Kind, id: string) => JSON.stringify([account, kind, id]);
 export const equal = (a: unknown, b: unknown): boolean => {
 	if (a === b) return true;

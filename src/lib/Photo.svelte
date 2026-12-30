@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { imageType } from './image-type.ts';
 	import { liveQuery } from 'dexie';
 	import { db } from '#lib/db.ts';
 	import { t } from '#lib/text.ts';
@@ -10,7 +11,7 @@
 		let url = '';
 		// A new photo is on the day a moment before it is on the disk, so this waits for it.
 		const reading = liveQuery(() => db.photos.get(id)).subscribe((photo) => {
-			if (photo && !url) src = url = URL.createObjectURL(new Blob([photo.jpeg], { type: 'image/jpeg' }));
+			if (photo && !url) src = url = URL.createObjectURL(new Blob([photo.jpeg], { type: imageType(new Uint8Array(photo.jpeg)) }));
 		});
 		return () => {
 			reading.unsubscribe();
