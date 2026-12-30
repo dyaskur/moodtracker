@@ -1,0 +1,19 @@
+static/privacy.html
+  s_bfaa015b39861a::t_461e8cba50d353 25,76
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "7cbc370325a0f0656aa55027acb84a187cdeffc02eb0a170dbc7de7d33df0d5e",
+  "prompts": {},
+  "sessions": {
+    "s_bfaa015b39861a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4ab34325-7b54-485f-84e3-8ac176f4affb",
+        "model": "unknown"
+      },
+      "human_author": "unknown"
+    }
+  }
+}
