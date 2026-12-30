@@ -1,7 +1,8 @@
 import { access, billingRequest, billingStatus } from './play';
 import { cleanPhotos, markUnused } from './photo-cleanup';
 import { imageType } from '../../src/lib/image-type';
-import { auth, fromApp, session } from './auth';
+import { deleteAccount } from './account';
+import { auth, fromApp, session, signedOut } from './auth';
 import { MAX_RECORD, validCloudData } from '../../src/lib/cloud-contract';
 
 export interface Env {
@@ -59,6 +60,11 @@ async function route(request: Request, env: Env): Promise<Response> {
 	// A session can change in another tab between checking it and sending an operation.
 	const expected = request.headers.get('X-Moodtracker-Account');
 	if (expected && expected !== account.id) return error('account_mismatch', 403);
+	if (url.pathname === '/api/account/delete' && request.method === 'POST') {
+		if (!expected) return error('account_required', 400);
+		await deleteAccount(env, account.id);
+		return signedOut(request, env);
+	}
 	const paid = env.PLAY_BILLING === 'on';
 	if (url.pathname === '/api/session' && request.method === 'GET') {
 		return Response.json({ account, ...(paid && { billing: await billingStatus(env, account.id) }) });

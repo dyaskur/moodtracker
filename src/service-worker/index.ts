@@ -4,7 +4,8 @@ import { immutable, assets, prerendered } from '$app/manifest';
 import { resolve } from '$app/paths';
 
 const CACHE = `app-${version}`;
-const FILES = [...immutable, ...assets, ...prerendered].map(({ path }) => resolve(path as '/'));
+const FILES = [...immutable, ...assets, ...prerendered].map(({ path }) => resolve(path as '/'))
+	.filter((path) => !path.endsWith('.html')); // the privacy pages are only online, and the host redirects these names
 
 self.addEventListener('install', (event) => {
 	event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(FILES)));

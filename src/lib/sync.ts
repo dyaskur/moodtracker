@@ -6,7 +6,7 @@ import { restorePurchases, unfinished } from './play-store.ts';
 import { db, newId, type Entry } from './db.ts';
 import { applyCloudPreferences, preferenceSave, savePreferences, settings } from './settings.svelte.ts';
 import { changeEverything, store } from './store.svelte.ts';
-import { bindAccount, chooseVersion, equal, KINDS, keyOf, preferencesOf, putRecord, type CloudAccount, type CloudRecord, type Pending } from './sync-db.ts';
+import { bindAccount, chooseVersion, equal, KINDS, keyOf, preferencesOf, putRecord, releaseAccount, replaced, type CloudAccount, type CloudRecord, type Pending } from './sync-db.ts';
 import { sync } from './sync-state.svelte.ts';
 export { sync } from './sync-state.svelte.ts';
 
@@ -175,7 +175,7 @@ export async function synchronize() {
 			if (store.saveFailed || preferenceSave.failed) throw new Error('local_save_failed');
 			await checkSession();
 			if (!sync.session) throw new Error('login_required');
-			if (sync.session.id !== account.accountId) throw new Error('account_mismatch');
+			if (sync.session.id !== account.accountId) throw new Error(replaced(account, sync.session) ? 'account_replaced' : 'account_mismatch');
 			const { billing } = sync.session;
 			if (billing?.plan === 'free') throw new Error('payment_required');
 			await pull(account);
@@ -215,6 +215,22 @@ export async function disconnectCloud() {
 		forgetToken();
 		sync.session = undefined;
 		sync.error = '';
+	});
+}
+
+/** Deletes the account and everything synced with it. The journal on this device stays. */
+export async function deleteCloudAccount(expected: string) {
+	await navigator.locks.request('moodtracker-sync', async () => {
+		await checkSession();
+		if (!sync.session) throw new Error('login_required');
+		if (sync.session.id !== expected) throw new Error('account_changed');
+		const response = await request('account/delete', { method: 'POST' }, expected);
+		if (!response.ok) throw new Error('connection_failed');
+		forgetToken();
+		sync.session = undefined;
+		sync.error = '';
+		// A journal that belongs to another account keeps its own tie.
+		if ((await db.cloud.get('account'))?.accountId === expected) await releaseAccount();
 	});
 }
 

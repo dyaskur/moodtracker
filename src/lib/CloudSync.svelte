@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
+	import DeleteAccount from './DeleteAccount.svelte';
+	import PrivacyLink from './PrivacyLink.svelte';
 	import CloudPlan from './CloudPlan.svelte';
 	import GoogleButton from './GoogleButton.svelte';
 	import Sheet from './Sheet.svelte';
@@ -12,6 +14,7 @@
 	let confirmedAccount = $state<{ id: string; email: string }>();
 	let working = $state(false);
 	let error = $state('');
+	let deleted = $state(false);
 	async function act(action: () => Promise<unknown>) {
 		working = true;
 		error = '';
@@ -21,6 +24,7 @@
 	onMount(() => { void act(checkSession); });
 	const message = (code: string) => t(code === 'account_mismatch'
 		? 'This journal belongs to another account. Sign in with the original account, or use a separate browser profile.'
+		: code === 'account_replaced' ? 'Your earlier account was deleted. Connect this journal again to sync it with your new one.'
 		: code === 'account_changed' ? 'The signed-in account changed. Close this sheet and confirm the account again.'
 		: code === 'conflict_changed' ? 'These versions changed in another window. Review them again before choosing.'
 		: code === 'login_required' ? 'Sign in again to continue syncing. Your local journal is safe.'
@@ -40,6 +44,7 @@
 		<p role="status">{sync.busy ? t('Syncing…') : !sync.account.enabled ? t('Sync paused') : sync.pending ? t('{count} changes waiting', { count: sync.pending }) : sync.account.synced ? t('Up to date') : t('Ready to sync')}</p>
 		{#if sync.account.synced}<p class="muted">{t('Last synced')}: {new Date(sync.account.synced).toLocaleString(settings.language)}</p>{/if}
 	{/if}
+	{#if deleted && !sync.session}<p role="status">{t('Your account was deleted.')}</p>{/if}
 	{#if error || sync.error}<p class="problem" role="alert">{message(error || sync.error)}</p>{/if}
 	{#if page.url.searchParams.get('sync') === 'login_failed'}<p class="problem" role="alert">{t('Google sign-in was cancelled or could not finish. Try again.')}</p>{/if}
 	{#if sync.session?.billing}<CloudPlan />{/if}
@@ -53,6 +58,7 @@
 			<button class="soft" disabled={working || sync.busy} onclick={() => act(synchronize)}>{t('Sync now')}</button>
 		{/if}
 		{#if sync.session || sync.account?.enabled}<button class="quiet" disabled={working || sync.busy} onclick={() => act(disconnectCloud)}>{t('Disconnect')}</button>{/if}
+		{#if sync.session}<DeleteAccount ondeleted={() => (deleted = true)} />{/if}
 	</div>
 	{#each sync.rejected as item (item.key)}
 		<p class="problem" role="alert">{item.kind} · {item.id}: {t(item.rejected === 'too_large' ? 'This record is too large to sync. It is safe on this device. Shorten it or delete it to retry; other records can still sync.'
@@ -84,6 +90,7 @@
 	<p>{confirmedAccount?.email}</p>
 	<p>{t('Existing days, photos, custom blocks, medications, goals, safety plan and preferences will sync with this account. Your PIN stays on this device.')}</p>
 	<p>{t('Use this same account on your other devices. This journal cannot be switched to a different account.')}</p>
+	<p><PrivacyLink /></p>
 	<button class="primary" disabled={working} onclick={() => act(async () => { await connectCloud(confirmedAccount!.id); settings.welcomed = true; confirming = false; })}>{t('Confirm and sync')}</button>
 	<button class="quiet" onclick={() => (confirming = false)}>{t('Cancel')}</button>
 	{#if error}<p role="alert">{message(error)}</p>{/if}

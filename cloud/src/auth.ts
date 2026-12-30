@@ -53,6 +53,9 @@ async function exchange(request: Request, env: Env) {
 	return Response.json({ token });
 }
 
+/** The website's cookie goes too. The app forgets its own token. */
+export const signedOut = (request: Request, env: Env) => new Response(null, { status: 204, headers: fromApp(request) ? {} : { 'Set-Cookie': cookie(env, 'session', '', 0) } });
+
 export async function session(request: Request, env: Env) {
 	const token = sessionToken(request, env);
 	if (!token || !/^[a-f0-9]{64}$/.test(token)) return null;
@@ -64,7 +67,7 @@ export async function auth(request: Request, env: Env, path: string): Promise<Re
 	if (path === '/api/auth/logout' && request.method === 'POST') {
 		const token = sessionToken(request, env);
 		if (token) await env.DB.prepare('DELETE FROM sessions WHERE token_hash = ?').bind(await hash(token)).run();
-		return new Response(null, { status: 204, headers: fromApp(request) ? {} : { 'Set-Cookie': cookie(env, 'session', '', 0) } });
+		return signedOut(request, env);
 	}
 	if (path === '/api/auth/app' && request.method === 'POST') return exchange(request, env);
 	if (request.method !== 'GET' || !['/api/auth/google', '/api/auth/callback'].includes(path)) return;

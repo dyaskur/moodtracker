@@ -80,9 +80,20 @@ export async function trackedRestore(save: () => Promise<void>) {
 	}
 }
 
+/** Ends the tie with an account that no longer exists. The journal itself stays. */
+export const releaseAccount = () => db.transaction('rw', db.tables, async () => {
+	await Promise.all([db.cloud, db.cloudRecords, db.outbox, db.cloudPhotos].map((table) => table.clear()));
+	await deleteUnusedPhotos(await db.photos.toCollection().primaryKeys()); // those of a cloud version that was waiting for a choice
+});
+
+/** The same person with a new account: the earlier one was deleted, from here or from another device. */
+export const replaced = (previous: { accountId: string; email: string }, account: { id: string; email: string }) =>
+	previous.accountId !== account.id && previous.email.toLowerCase() === account.email.toLowerCase();
+
 export async function bindAccount(account: { id: string; email: string }, preferences: Preferences) {
 	await db.transaction('rw', db.tables, async () => {
-		const previous = await db.cloud.get('account');
+		let previous = await db.cloud.get('account');
+		if (previous && replaced(previous, account)) { await releaseAccount(); previous = undefined; }
 		if (previous && previous.accountId !== account.id) throw new Error('account_mismatch');
 		const next: CloudAccount = { id: 'account', accountId: account.id, email: account.email, enabled: true, cursor: previous?.cursor ?? 0, synced: previous?.synced };
 		await db.cloud.put(next);
