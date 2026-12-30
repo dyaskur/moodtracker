@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
+	import GoogleButton from './GoogleButton.svelte';
 	import Sheet from './Sheet.svelte';
 	import { checkSession, connectCloud, disconnectCloud, resolveCloud, sync, synchronize } from './sync.ts';
 	import { settings } from './settings.svelte.ts';
@@ -41,7 +42,7 @@
 	{#if page.url.searchParams.get('sync') === 'login_failed'}<p class="problem" role="alert">{t('Google sign-in was cancelled or could not finish. Try again.')}</p>{/if}
 	<div class="actions">
 		{#if !sync.session}
-			<a class="soft" href="/api/auth/google">{t('Continue with Google')}</a>
+			<GoogleButton look="soft" />
 		{:else if !sync.account?.enabled || sync.session.id !== sync.account.accountId}
 			<button class="soft" disabled={working || sync.busy} onclick={() => { confirmedAccount = { ...sync.session! }; confirming = true; }}>{t('Connect this journal')}</button>
 		{:else}
@@ -95,7 +96,6 @@
 	.badge { border-radius: 20px; padding: 3px 9px; background: var(--inset); }
 	.account { font-weight: 600; overflow-wrap: anywhere; }
 	.actions { margin-top: 12px; }
-	a.soft { text-decoration: none; display: inline-flex; align-items: center; justify-content: center; }
 	article { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line); }
 	summary { padding: 10px 0; cursor: pointer; }
 	.preview { max-height: 160px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; padding: 12px; background: var(--inset); border-radius: 10px; font-size: 0.875rem; }

@@ -6,6 +6,9 @@
 	import '../app.css';
 	import GoalReminders from '#lib/GoalReminders.svelte';
 	import InstallSheet from '#lib/InstallSheet.svelte';
+	import { Capacitor } from '@capacitor/core';
+	import AppLogin from '#lib/AppLogin.svelte';
+	import WidgetCheckin from '#lib/WidgetCheckin.svelte';
 	import Lock from '#lib/Lock.svelte';
 	import { checkLock } from '#lib/lock.svelte.ts';
 	import Restoring from '#lib/Restoring.svelte';
@@ -78,7 +81,7 @@
 		{@render children()}
 	</fieldset>
 	<GoalReminders />
-	<InstallSheet />
+	{#if Capacitor.isNativePlatform()}<WidgetCheckin />{#if cloudAvailable}<AppLogin />{/if}{:else}<InstallSheet />{/if}
 	<Lock />
 	<Restoring />
 {:catch}

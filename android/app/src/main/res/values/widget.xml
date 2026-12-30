@@ -1,0 +1,14 @@
+<resources>
+    <string name="widget_0">How was your day?</string>
+    <string name="widget_1">awful</string>
+    <string name="widget_2">bad</string>
+    <string name="widget_3">okay</string>
+    <string name="widget_4">good</string>
+    <string name="widget_5">great</string>
+    <string name="widget_logged">Logged today ✓</string>
+    <string name="widget_today_1">Today: awful</string>
+    <string name="widget_today_2">Today: bad</string>
+    <string name="widget_today_3">Today: okay</string>
+    <string name="widget_today_4">Today: good</string>
+    <string name="widget_today_5">Today: great</string>
+</resources>

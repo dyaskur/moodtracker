@@ -11,6 +11,7 @@ export default defineConfig({
 				runes: ({ filename }) =>
 					filename.split(/[/\\]/).includes('node_modules') ? undefined : true
 			},
+			serviceWorker: { register: process.env.NATIVE_BUILD !== '1' },
 			adapter: adapter()
 		})
 	],

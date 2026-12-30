@@ -2,6 +2,7 @@
 	import { goto } from '$app/navigation';
 	import Bean from '#lib/Bean.svelte';
 	import Conditions from '#lib/Conditions.svelte';
+	import GoogleButton from '#lib/GoogleButton.svelte';
 	import { iPhone } from '#lib/install.svelte.ts';
 	import InstallCard from '#lib/InstallCard.svelte';
 	import { startWith } from '#lib/presets.ts';
@@ -34,7 +35,7 @@
 		<p>{t('A little space for your mood and everyday moments.')}</p>
 		<div class="choices">
 			{#if cloudAvailable}
-				<a class="primary" href="/api/auth/google">{t('Continue with Google')}</a>
+				<GoogleButton look="primary" />
 				<p>{t('Sign in to bring your synced journal to this device.')}</p>
 			{/if}
 			<button class="soft" onclick={() => choosing = true}>{t('Continue without an account')}</button>
@@ -59,7 +60,7 @@
 	.language { margin: 8px auto 0; }
 	.bean { flex: none; width: 96px; margin: min(9dvh, 88px) auto 26px; }
 	.choices { width: 100%; max-width: 380px; margin: 26px auto; }
-	.choices a, .choices button { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 52px; text-decoration: none; }
+	.choices :global(:is(a, button)) { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 52px; text-decoration: none; }
 	.choices p { margin: 8px 10px 22px; }
 	.back { margin: 12px auto 0; display: block; }
 	h1 { margin: 0; font-size: 1.44rem; line-height: 1.25; text-align: center; text-wrap: balance; }
