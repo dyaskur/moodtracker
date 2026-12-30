@@ -1,6 +1,6 @@
 # Release for Google Play
 
-`npm run android:release` runs the Android tests and builds the two signed bundles that Play asks for. It needs JDK 21, Android SDK 36 (`ANDROID_HOME`) and the upload key.
+`npm run android:release` runs the Android tests and, only if they pass, builds the two signed bundles that Play asks for. It removes the earlier bundles first. It needs JDK 21, Android SDK 36 (`ANDROID_HOME`) and the upload key.
 
 | Bundle | Upload to |
 | --- | --- |
@@ -19,14 +19,14 @@ storePassword=…
 keyAlias=upload
 ```
 
-Without that file a release build stops. Debug builds don't need it.
+In the password, write a backslash before each `\`: the file would drop a single one. Without that file a release build stops. Debug builds don't need it.
 
 **Keep a copy of the whole folder in a password manager or another safe place.** Anyone who has both files can sign uploads for this app, though they also need access to Play Console to publish them. Turn on Play App Signing when you create the app: Google then keeps the key that phones check, and the account owner can ask for a new upload key if this one is lost.
 
 To make a new one:
 
 ```sh
-mkdir -p ~/.mood-signing
+mkdir -p -m 700 ~/.mood-signing
 keytool -genkeypair -keystore ~/.mood-signing/upload.p12 -storetype PKCS12 -alias upload -keyalg RSA -keysize 4096 -validity 10950 -dname "CN=MoodTracker"
 ```
 
