@@ -1,0 +1,45 @@
+cloud/README.md
+  s_bfaa015b39861a::t_fb778fa93d140a 52-55,85,91-92
+cloud/migrations/0002_play.sql
+  s_bfaa015b39861a::t_a4d0fb05406ee2 1-48
+cloud/package-lock.json
+  s_853035fd1867fa::t_aa859bce9e1031 9
+cloud/package.json
+  s_853035fd1867fa::t_aa00b13bdd9dec 20
+cloud/src/index.ts
+  s_bfaa015b39861a::t_c0e343fe5b660f 1-3,11-12,62-71,77,110-113,131-134,137-140,151,155-156,159-167,179
+cloud/src/photo-cleanup.ts
+  s_bfaa015b39861a::t_492b3a5f7cbfcf 1-25
+cloud/src/play.ts
+  s_bfaa015b39861a::t_1e9276fcac80cb 1-129
+cloud/test/api.test.mjs
+  s_bfaa015b39861a::t_57bb1e1d73f059 13,30-32,38-44,73-78,101,440-569
+docs/paid-sync.md
+  s_bfaa015b39861a::t_bca511c9678081 1-39
+src/lib/image-type.ts
+  s_853035fd1867fa::t_160ed0fc739f2e 1-6
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "d7d38535aa0f867a25325c2caae282fe21bb19b0d48ca76b08748eca5adbc4b8",
+  "prompts": {},
+  "sessions": {
+    "s_853035fd1867fa": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c4bd-8ae1-7c11-8c1b-537424cbb05b",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "unknown"
+    },
+    "s_bfaa015b39861a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4ab34325-7b54-485f-84e3-8ac176f4affb",
+        "model": "unknown"
+      },
+      "human_author": "unknown"
+    }
+  }
+}
