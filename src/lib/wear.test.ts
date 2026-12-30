@@ -54,6 +54,13 @@ test('duplicate and out-of-order events are ignored per field, even after a phon
 	expect(entries.get(date)?.mood).toBe(5);
 });
 
+test('a watch paired again starts afresh, even with a slower clock', async () => {
+	await importAction({ ...action, mood: 3 });
+	settings.wearChannel = 'new';
+	await importAction({ ...action, channel: 'new', at: 99, mood: 4 });
+	expect(entries.get(date)?.mood).toBe(4);
+});
+
 test('revoked pairings and unavailable goals cannot write entries', async () => {
 	await importAction({ ...action, channel: 'old', mood: 2 });
 	await importAction({ ...action, goal: 'gone', done: true });

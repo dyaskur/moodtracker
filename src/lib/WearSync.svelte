@@ -18,6 +18,7 @@
 	let published = '';
 	let running = false;
 	let again = false;
+	let settled = false; // the last pass got through
 
 	async function publish() {
 		const state = snapshot;
@@ -43,6 +44,7 @@
 				await publish();
 				await bridge.acknowledge({ uri });
 			}
+			settled = true;
 		} catch {
 			// Play services can be unavailable. Leave unacknowledged items queued for the next pass.
 		} finally {
@@ -54,9 +56,10 @@
 	$effect(() => {
 		if (!ready || settings.wearChannel === null) return;
 		void snapshot;
+		settled = false;
 		untrack(() => { void sync(); });
-		if (!settings.wearChannel) return;
-		const timer = setInterval(sync, 15000);
+		// Turned off, it only goes on until the watch has been told.
+		const timer = setInterval(() => { if (settings.wearChannel || !settled) void sync(); else clearInterval(timer); }, 15000);
 		return () => clearInterval(timer);
 	});
 </script>
