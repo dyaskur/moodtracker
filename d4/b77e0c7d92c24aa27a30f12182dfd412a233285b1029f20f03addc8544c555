@@ -1,0 +1,23 @@
+.gitignore
+  s_bfaa015b39861a::t_020a424538d7e1 28-33
+android/signing.gradle
+  s_bfaa015b39861a::t_8e2851578227bb 2,4-6,8,12,24
+docs/play-release.md
+  s_bfaa015b39861a::t_e2ff470e4c9c48 29-30
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "d4b77e0c7d92c24aa27a30f12182dfd412a233285b1029f20f03addc8544c555",
+  "prompts": {},
+  "sessions": {
+    "s_bfaa015b39861a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4ab34325-7b54-485f-84e3-8ac176f4affb",
+        "model": "unknown"
+      },
+      "human_author": "unknown"
+    }
+  }
+}
