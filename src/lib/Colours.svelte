@@ -19,7 +19,7 @@
 	{#each list as { id, name, hue, strength } (id)}
 		<label>
 			<input class="visually-hidden" type="radio" name="colour" checked={settings.colour.id === id} onchange={() => (settings.colour = { id, hue, strength })} />
-			<span data-colour style:--hue={hue} style:--strength={strength} aria-hidden="true"><i><b></b><b></b></i><em>{#if settings.colour.id === id}<Glyph name="tick" size={18} />{/if}</em></span>
+			<span data-colour={id} style:--hue={hue} style:--strength={strength} aria-hidden="true"><i><b></b><b></b></i><em>{#if settings.colour.id === id}<Glyph name="tick" size={18} />{/if}</em></span>
 			{name}
 		</label>
 	{/each}
@@ -44,7 +44,7 @@
 	i { display: grid; gap: 5px; padding: 8px; border-radius: 8px; background: var(--card); }
 	b { height: 5px; border-radius: 3px; background: var(--accent); }
 	b + b { width: 60%; background: var(--faint); }
-	em { display: grid; place-items: center; height: 24px; border-radius: 8px; background: var(--accent-strong); color: #fff; }
+	em { display: grid; place-items: center; height: 24px; border-radius: 8px; background: var(--accent-strong); color: var(--on-accent); }
 	:checked + span { outline: 2.5px solid var(--accent-strong); outline-offset: 2px; }
 	:focus-visible + span { outline: 2.5px solid var(--accent-text); outline-offset: 4px; }
 	.slider { display: grid; gap: 4px; margin-top: 16px; font-size: 0.875rem; }

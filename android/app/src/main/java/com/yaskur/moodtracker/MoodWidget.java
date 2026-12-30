@@ -1,4 +1,4 @@
-package lc.gj.moodtracker;
+package com.yaskur.moodtracker;
 
 import android.app.AlarmManager;
 import android.app.PendingIntent;
@@ -61,7 +61,7 @@ public final class MoodWidget extends AppWidgetProvider {
         for (int i = 0; i < BEANS.length; i++) {
             int mood = i + 1;
             views.setInt(BEANS[i], "setImageAlpha", shown == 0 || shown == mood ? 255 : 70);
-            Intent open = new Intent(Intent.ACTION_VIEW, Uri.parse("moodtracker://checkin/" + mood),
+            Intent open = new Intent(Intent.ACTION_VIEW, Uri.parse("starmood://checkin/" + mood),
                     context, MainActivity.class);
             views.setOnClickPendingIntent(BEANS[i], PendingIntent.getActivity(context, mood,
                     open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));

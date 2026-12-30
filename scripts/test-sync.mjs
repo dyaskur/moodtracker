@@ -878,7 +878,7 @@ test('two local devices sync through Workers, D1 and R2 without losing offline e
 		assert.equal((await stored()).note, 'Only the note changed');
 		await b.page.goto(`${origin}/settings`);
 		await expect(b.page.locator('.cloud')).toContainText('This account no longer has cloud sync');
-		await expect(b.page.locator('.cloud')).toContainText('MoodTracker app for Android');
+		await expect(b.page.locator('.cloud')).toContainText('StarMood app for Android');
 
 		billing = { plan: 'lifetime', limit: 500_000_000, used: 499_900_000, expires: null, launch: false };
 		await b.context.route('**/api/photos/**', (route) => route.request().method() === 'PUT' ? route.fulfill({ status: 413, json: { error: 'photo_storage_limit' } }) : route.fallback());

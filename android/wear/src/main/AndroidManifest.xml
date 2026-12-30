@@ -1,9 +1,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-feature android:name="android.hardware.type.watch" />
-    <application android:allowBackup="false" android:label="MoodTracker" android:icon="@drawable/bean5"
+    <application android:allowBackup="false" android:label="StarMood" android:icon="@drawable/bean5"
         android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
         <meta-data android:name="com.google.android.wearable.standalone" android:value="false" />
-        <activity android:name=".WatchActivity" android:taskAffinity="lc.gj.moodtracker.wear.checkin" android:exported="true" android:launchMode="singleTop">
+        <activity android:name=".WatchActivity" android:taskAffinity="com.yaskur.moodtracker.wear.checkin" android:exported="true" android:launchMode="singleTop">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />

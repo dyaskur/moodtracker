@@ -112,7 +112,7 @@
 </div>
 <button bind:this={when} class="when" onclick={choose}>{name} <Glyph name="down" size={16} /></button>
 </div>
-<h1>Moodtracker <span>{name}, {t(days.length === 1 ? '{n} logged day' : '{n} logged days', { n: days.length })}</span></h1>
+<h1>StarMood <span>{name}, {t(days.length === 1 ? '{n} logged day' : '{n} logged days', { n: days.length })}</span></h1>
 
 {#if settings.streak && entries.size}<Streak />{/if}
 {#if days.length}

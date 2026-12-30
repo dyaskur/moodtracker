@@ -35,7 +35,7 @@ The website uses the API from its own origin. `APP_ORIGIN` has no trailing slash
 The phone app's web view has the origin `https://localhost` (Android) or `capacitor://localhost` (iOS). Only these two get CORS, without credentials. Their cookies are ignored: they send the session as `Authorization: Bearer <token>`. Google refuses to sign in inside a web view, so the app logs in through the phone's browser:
 
 1. The app makes a random 64-digit hex verifier and opens `/api/auth/google?app=<SHA-256 of the verifier, in hex>`. Google always asks which account to use.
-2. The callback opens `lc.gj.moodtracker://auth?code=<code>`, or `?error=login_failed`. It sets no session in the browser.
+2. The callback opens `com.yaskur.moodtracker://auth?code=<code>`, or `?error=login_failed`. It sets no session in the browser.
 3. The app posts `{ "code", "verifier" }` to `/api/auth/app` and gets `{ "token" }`. The code works once, for two minutes, and only with the verifier, so another app that catches the link can't use it.
 
 This needs no migration and no change to the Google client.
@@ -101,18 +101,28 @@ The Android app shows Google's own account picker (Credential Manager) instead o
 
 Only the app's origins may call these. If the picker can't be used, for example without Google Play services, the app opens the browser login. Closing the picker does nothing.
 
-Google only answers apps it knows. In the Google Cloud project of the web client, make one **Android** OAuth client per signing key, with package name `lc.gj.moodtracker` and the key's SHA-1. Nothing from them goes into the app or the server.
+Google only answers apps it knows. In the Google Cloud project of the web client, make one **Android** OAuth client per signing key, with package name `com.yaskur.moodtracker` and the key's SHA-1. Nothing from them goes into the app or the server.
 
 | Key | SHA-1 from |
 | --- | --- |
 | Test APKs | `keytool -list -v -keystore ~/.android/debug.keystore -storepass android` |
 | Google Play | Play Console, under app signing, after the first upload |
 
+## Moving the website to another address
+
+`APP_ORIGIN` can hold more than one address, with a space between them. Each has its own cookies and its own way back from Google, and all lead to the same accounts. To move from `moodtracker.gj.lc` to `starmood.gj.lc`:
+
+1. Add `starmood.gj.lc` as a custom domain of the Pages project, and point its DNS record (CNAME) at `moodtracker-39h.pages.dev`.
+2. Add `https://starmood.gj.lc/api/auth/callback` to the Google web OAuth client, and keep the old one.
+3. Set production `APP_ORIGIN` to `https://starmood.gj.lc https://moodtracker.gj.lc` and deploy again.
+
+The phone apps call `starmood.gj.lc`, so do this before anyone installs them. A browser keeps a separate journal for each address: without sync, someone who used the old one needs a backup to bring their days along.
+
 ## Before production activation
 
 1. Confirm the Cloudflare account before changing resources. The intended account is `dyas@yaskur.com`. Keep other machines' logins unchanged.
 2. Create a D1 database with `migrations/0001_sync.sql` and a private Standard-class R2 bucket. Cloudflare requires Dashboard activation of R2 first. Configure the Pages project's **production** bindings as `DB` (D1) and `PHOTOS` (R2). Leave preview bindings empty. Do not point pull-request code at production data.
-3. Set production `APP_ORIGIN=https://moodtracker.gj.lc` and the `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` secrets in Pages. Register `https://moodtracker.gj.lc/api/auth/callback` on the Google web OAuth client. Never put secrets in frontend environment variables, issues or PRs.
+3. Set production `APP_ORIGIN=https://starmood.gj.lc` and the `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` secrets in Pages. Register `https://starmood.gj.lc/api/auth/callback` on the Google web OAuth client. Never put secrets in frontend environment variables, issues or PRs.
 4. Set repository variable `CLOUD_SYNC_ENABLED=true` only after bindings and credentials are ready. Main CI builds the PWA with `VITE_CLOUD_SYNC=true`, bundles `cloud/functions`, and deploys its Worker plus generated `_routes.json` with the app. Only `/api/*` invokes the function; static app assets stay on Pages. Screenshot fixtures use an explicitly signed-out session and never access account data. To disable the integration again, unset the repository variable and redeploy main. Offline logging remains available without an account.
 5. Verify real Google login, two physical devices, offline/restart/reconnect, account switching and free-plan CPU limits before exposing a sync switch.
 6. Confirm the pre-release photo budgets before exposure: 100 MiB or 1,000 photos per account, 1 GiB or 10,000 photos across this deployment. D1 reserves bytes and an object slot atomically before every new R2 ID, including unreferenced uploads. Interrupted uploads keep their reservation; retries of the same ID reuse it even at the limit. Reservations are not automatically reclaimed because an R2 write may have completed despite an uncertain response. These limits bound stored photos, not request charges, other projects, or a Cloudflare billing account. This never-deployed prototype adds the ledger to its initial schema; recreate disposable local databases made before it.

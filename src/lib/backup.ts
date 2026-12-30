@@ -13,6 +13,7 @@ import { keyOf, trackedRestore } from './sync-db.ts';
 export { validCloudData } from './cloud-contract.ts';
 
 const VERSION = 5; // 5 adds Daily Goals. 4 adds the safety plan; older apps would silently drop it. 3 added note titles/tags; 2 added custom scales and sleep hours.
+// The app's first name. It stays, so older backups and older versions keep working.
 const START = '{"app":"moodtracker",';
 
 /** The settings that belong to the person. The PIN and what this device was told or asked stay out. */
@@ -58,7 +59,7 @@ export async function makeBackup({ theme, beans, weekStart, conditions, scales }
 		parts.push(new Blob([`${comma}${JSON.stringify({ id, jpeg: toBase64(new Uint8Array(photo.jpeg)) })}`])); // a Blob, so the browser can move it out of memory
 		comma = ',\n';
 	}
-	return new File([...parts, '\n]}\n'], `moodtracker-${saved}.json`, { type: 'application/json' });
+	return new File([...parts, '\n]}\n'], `starmood-${saved}.json`, { type: 'application/json' });
 }
 
 // What a file must look like. One wrong value could keep a screen from opening, so a file with one is refused as a whole.
@@ -138,7 +139,7 @@ async function* linesOf(file: Blob) {
 
 /** Reads and checks a whole file. It changes nothing, and throws an error whose message is for the person. */
 export async function readBackup(file: Blob): Promise<Backup> {
-	if ((await file.slice(0, START.length).text()) !== START) throw new Error(t("That isn't a Moodtracker backup. Its name starts with 'moodtracker' and ends with '.json'."));
+	if ((await file.slice(0, START.length).text()) !== START) throw new Error(t("That isn't a StarMood backup. Its name starts with 'starmood' or 'moodtracker' and ends with '.json'."));
 	let head: Omit<Backup, 'photos'> & { version: number };
 	const photos: Backup['photos'] = new Map();
 	let complete = false;

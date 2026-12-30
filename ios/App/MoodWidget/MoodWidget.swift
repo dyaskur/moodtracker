@@ -23,17 +23,17 @@ struct CheckinView: View {
     private let labels = indonesian
         ? ["sangat buruk", "buruk", "biasa saja", "baik", "sangat baik"]
         : ["awful", "bad", "okay", "good", "great"]
-    private let paper = Color(red: 0.95, green: 0.96, blue: 0.93)
+    private let paper = Color(red: 0.957, green: 0.957, blue: 0.984)
 
     private var content: some View {
         VStack(spacing: 12) {
             Text(indonesian ? "Bagaimana harimu?" : "How was your day?")
                 .font(.headline)
-                .foregroundColor(Color(red: 0.15, green: 0.22, blue: 0.15))
+                .foregroundColor(Color(red: 0.173, green: 0.184, blue: 0.388))
                 .lineLimit(1).minimumScaleFactor(0.7)
             HStack(spacing: 4) {
                 ForEach([5, 4, 3, 2, 1], id: \.self) { mood in
-                    Link(destination: URL(string: "moodtracker://checkin/\(mood)")!) {
+                    Link(destination: URL(string: "starmood://checkin/\(mood)")!) {
                         Image("bean\(mood)")
                             .resizable().scaledToFit()
                             .frame(maxWidth: .infinity, maxHeight: 60)
@@ -57,7 +57,7 @@ struct CheckinView: View {
 struct MoodWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "MoodWidget", provider: Provider()) { _ in CheckinView() }
-            .configurationDisplayName("MoodTracker")
+            .configurationDisplayName("StarMood")
             .description(Text(indonesian ? "Pilih mood hari ini." : "Choose today’s mood."))
             .supportedFamilies([.systemMedium])
     }

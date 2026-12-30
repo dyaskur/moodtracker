@@ -1,4 +1,4 @@
-package lc.gj.moodtracker;
+package com.yaskur.moodtracker;
 
 import android.Manifest;
 import android.app.ActivityManager;

@@ -167,7 +167,7 @@ test('a file with anything wrong in it is refused', async () => {
 	};
 	for (const [what, text] of Object.entries(broken)) {
 		expect(text, what).not.toBe(good);
-		await expect(readBackup(new Blob([text])), what).rejects.toThrow(what === 'another file' ? "isn't a Moodtracker" : what === 'a newer version' ? 'newer version' : 'damaged');
+		await expect(readBackup(new Blob([text])), what).rejects.toThrow(what === 'another file' ? "isn't a StarMood" : what === 'a newer version' ? 'newer version' : 'damaged');
 	}
 	expect((await readBackup(new Blob([good]))).entries.length).toBe(2);
 	for (const old of [1, 2, 3, 4]) expect((await readBackup(new Blob([good.replace('"version":5', `"version":${old}`)]))).entries.length).toBe(2); // files from before stay good

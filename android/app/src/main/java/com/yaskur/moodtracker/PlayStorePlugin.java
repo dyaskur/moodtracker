@@ -1,4 +1,4 @@
-package lc.gj.moodtracker;
+package com.yaskur.moodtracker;
 
 import android.content.Intent;
 import android.net.Uri;

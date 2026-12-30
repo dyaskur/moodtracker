@@ -5,14 +5,14 @@
 	<key>CFBundleURLTypes</key>
 	<array><dict>
 		<key>CFBundleURLSchemes</key>
-		<array><string>moodtracker</string><string>lc.gj.moodtracker</string></array>
+		<array><string>starmood</string><string>com.yaskur.moodtracker</string></array>
 	</dict></array>
   <key>CAPACITOR_DEBUG</key>
 	<string>$(CAPACITOR_DEBUG)</string>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleDisplayName</key>
-        <string>MoodTracker</string>
+        <string>StarMood</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>

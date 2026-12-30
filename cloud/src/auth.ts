@@ -29,10 +29,10 @@ const HEX = /^[a-f0-9]{64}$/;
 
 /** Ends an app login in the phone's browser. The button is for browsers that only open apps after a tap. */
 function backToApp(request: Request, result: string, headers: HeadersInit) {
-	const link = `lc.gj.moodtracker://auth?${result}`; // callers only pass fixed text and hex
+	const link = `com.yaskur.moodtracker://auth?${result}`; // callers only pass fixed text and hex
 	const indonesian = /^(id|in)\b/i.test(request.headers.get('Accept-Language') ?? '');
-	const response = new Response(`<!doctype html><html lang="${indonesian ? 'id' : 'en'}"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta name="color-scheme" content="light dark"><meta http-equiv="refresh" content="0;url=${link}"><title>MoodTracker</title>
-<body style="font:1.1rem system-ui;text-align:center;padding:30vh 24px 0"><a href="${link}" style="display:inline-block;padding:16px 28px;border-radius:16px;background:#3d5a45;color:#fff;text-decoration:none">${indonesian ? 'Kembali ke MoodTracker' : 'Return to MoodTracker'}</a></body></html>`, { headers });
+	const response = new Response(`<!doctype html><html lang="${indonesian ? 'id' : 'en'}"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta name="color-scheme" content="light dark"><meta http-equiv="refresh" content="0;url=${link}"><title>StarMood</title>
+<body style="font:1.1rem system-ui;text-align:center;padding:30vh 24px 0"><a href="${link}" style="display:inline-block;padding:16px 28px;border-radius:16px;background:#474b9b;color:#fff;text-decoration:none">${indonesian ? 'Kembali ke StarMood' : 'Return to StarMood'}</a></body></html>`, { headers });
 	response.headers.set('Content-Type', 'text/html; charset=utf-8');
 	response.headers.set('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'");
 	return response;

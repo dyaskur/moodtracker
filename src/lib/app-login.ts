@@ -15,7 +15,7 @@ export async function loginAddress() {
 
 /** Any app or page can open these links, so one counts only while this app waits for a login. Undefined: not for us. */
 export async function finishLogin(link: string): Promise<'connected' | 'login_failed' | undefined> {
-	const match = /^lc\.gj\.moodtracker:\/\/auth\/?\?(?:code=([a-f0-9]{64})|error=login_failed)$/.exec(link);
+	const match = /^com\.yaskur\.moodtracker:\/\/auth\/?\?(?:code=([a-f0-9]{64})|error=login_failed)$/.exec(link);
 	const verifier = localStorage.getItem(VERIFIER);
 	if (!match || !verifier) return;
 	localStorage.removeItem(VERIFIER);

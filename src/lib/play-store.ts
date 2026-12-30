@@ -34,7 +34,7 @@ async function redeem(receipts: Receipt[], account: string, all: boolean): Promi
 	for (const { product, token, pending } of receipts) {
 		if (pending) continue;
 		const response = await post('verify', account, { product, token }).catch(() => { throw new Error('purchase_unfinished'); });
-		if (response.status === 403) { refused = true; continue; } // bought with another MoodTracker account, or refunded
+		if (response.status === 403) { refused = true; continue; } // bought with another StarMood account, or refunded
 		if (!response.ok) throw new Error('purchase_unfinished');
 		done = true;
 	}

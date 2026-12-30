@@ -2,21 +2,10 @@
 	color-scheme: light dark;
 
 	/* Surfaces and text */
-	--bg: light-dark(#f2f3ed, #1c1c1c);
-	--card: light-dark(#ffffff, #282828);
 	--text: light-dark(#333632, #edeeea);
 	--muted: light-dark(#6a6e67, #a3a69f);
-	--faint: light-dark(#d9dbd4, #4a4b48);
-	--line: light-dark(#edeee8, #3a3b39);
-	--inset: light-dark(#f7f8f4, #313330); /* fields and hints inside a card */
 
-	/* Green. --accent is for shapes only; white text needs --accent-strong. */
-	--accent: #55ac68;
-	--accent-strong: #37844c;
-	--accent-text: light-dark(#2e7d46, #7ccb8d);
-	--soft: light-dark(#e5f2d6, #3c5744);
-	--soft-text: light-dark(#2c7944, #b9e3c1);
-	--paper: light-dark(#dff0c4, #3d5640); /* of the fortune cookie */
+	/* What the app's colour changes is below, under [data-colour]. --accent is for shapes only; text on a colour needs --on-accent on --accent-strong. */
 	--taken: #55ac68;
 	--taken-strong: #37844c; /* a taken dose stays green in every app colour */
 
@@ -24,13 +13,9 @@
 	--ink: #1e1e1e; /* faces, and marks on coloured circles */
 	--bean-off: light-dark(#f6f6f4, #3a3b39);
 	--bean-off-ink: light-dark(#d4d6d0, #777777);
-	--day-empty: light-dark(#e8eae6, #313234);
 
 	/* Icon tiles */
-	--tile: light-dark(#f0f0f0, #3a3b39);
 	--tile-off: light-dark(#f0f0f0, #a9aca6);
-	--tile-on: light-dark(#eef3e6, #e4eade);
-	--tile-ring: light-dark(#dde8cc, transparent);
 
 	/* Highs & lows: 1 mild, 2 moderate, 3 severe */
 	--elevated-1: #fbd98a;
@@ -78,9 +63,47 @@
 [data-theme='light'] { color-scheme: light; }
 [data-theme='dark'] { color-scheme: dark; }
 
+/* The app's own colour: night blue by day, and gold by night. */
+:root, [data-colour='starlight'] {
+	--bg: light-dark(#f4f4fb, #171930);
+	--card: light-dark(#ffffff, #212445);
+	--faint: light-dark(#d8d9ea, #474c75);
+	--line: light-dark(#ecedf6, #343a60);
+	--inset: light-dark(#f7f7fd, #2a2e53);
+	--accent: light-dark(#6f74c9, #ffd45c);
+	--accent-strong: light-dark(#474b9b, #ffd45c);
+	--on-accent: light-dark(#ffffff, #24264a);
+	--accent-text: light-dark(#43479a, #ffd45c);
+	--soft: light-dark(#e6e7fa, #3a3f70);
+	--soft-text: light-dark(#3f4392, #ffe08a);
+	--paper: light-dark(#fdefc2, #4b4530);
+	--day-empty: light-dark(#e7e8f4, #2a2f54);
+	--tile: light-dark(#f0f0f7, #30355b);
+	--tile-on: light-dark(#eeeffb, #e3e5f7);
+	--tile-ring: light-dark(#d9dbf3, transparent);
+}
+[data-colour='leaf'] {
+	--on-accent: #fff;
+	--bg: light-dark(#f2f3ed, #1c1c1c);
+	--card: light-dark(#ffffff, #282828);
+	--faint: light-dark(#d9dbd4, #4a4b48);
+	--line: light-dark(#edeee8, #3a3b39);
+	--inset: light-dark(#f7f8f4, #313330); /* fields and hints inside a card */
+	--accent: #55ac68;
+	--accent-strong: #37844c;
+	--accent-text: light-dark(#2e7d46, #7ccb8d);
+	--soft: light-dark(#e5f2d6, #3c5744);
+	--soft-text: light-dark(#29723f, #b9e3c1);
+	--paper: light-dark(#dff0c4, #3d5640); /* of the fortune cookie */
+	--day-empty: light-dark(#e8eae6, #313234);
+	--tile: light-dark(#f0f0f0, #3a3b39);
+	--tile-on: light-dark(#eef3e6, #e4eade);
+	--tile-ring: light-dark(#dde8cc, transparent);
+}
 /* Any other colour for the app, from a --hue and a --strength. Only those two differ, and lightness decides what can be read, so every hue is as readable as the next.
    Also on a sample in Settings. What means something keeps its colour: beans, levels, sleep, medications and warnings. */
-[data-colour] {
+[data-colour]:not([data-colour='starlight'], [data-colour='leaf']) {
+	--on-accent: #fff;
 	--bg: light-dark(oklch(0.962 calc(0.014 * var(--strength)) var(--hue)), oklch(0.215 calc(0.012 * var(--strength)) var(--hue)));
 	--card: light-dark(#ffffff, oklch(0.27 calc(0.015 * var(--strength)) var(--hue)));
 	--faint: light-dark(oklch(0.885 calc(0.016 * var(--strength)) var(--hue)), oklch(0.41 calc(0.018 * var(--strength)) var(--hue)));
@@ -105,6 +128,13 @@
 	--mood-3: #60ae72;
 	--mood-2: #3b7751;
 	--mood-1: #6b7773;
+}
+[data-beans='stars'] {
+	--mood-5: #ffc93c;
+	--mood-4: #ffe28c;
+	--mood-3: #b4c0f1;
+	--mood-2: #7f8dd6;
+	--mood-1: #85869f;
 }
 [data-beans='sky'] {
 	--mood-5: #ffd968;
@@ -152,6 +182,7 @@
 }
 /* The calendar with something drawn behind it: grey text gets darker or lighter, and the space around the tab bar's bean takes the colour of the ground. */
 :root:has(.backdrop) { --muted: light-dark(#4c514a, #b9bcb5); --day-empty: light-dark(#ffffff9c, #ffffff17); }
+[data-beans='stars']:has(.backdrop) { --notch: light-dark(#b9c0ec, #2e3463); }
 [data-beans='sky']:has(.backdrop) { --notch: light-dark(#b3d8bd, #20382f); }
 [data-beans='garden']:has(.backdrop) { --notch: light-dark(#bfdca4, #2c4630); }
 
@@ -181,7 +212,7 @@ button { cursor: pointer; touch-action: manipulation; }
 :focus-visible { outline: 2.5px solid var(--accent-text); outline-offset: 2px; }
 
 .card { margin-top: 12px; padding: 16px; border-radius: 18px; background: var(--card); }
-.primary { width: 100%; min-height: 50px; border: 0; border-radius: 14px; background: var(--accent-strong); color: #fff; font-weight: 650; }
+.primary { width: 100%; min-height: 50px; border: 0; border-radius: 14px; background: var(--accent-strong); color: var(--on-accent); font-weight: 650; }
 .danger { background: var(--irritable-3); }
 .soft { display: grid; place-items: center; width: 100%; min-height: 46px; margin-top: 12px; border: 0; border-radius: 12px; background: var(--soft); color: var(--soft-text); font-size: 0.94rem; font-weight: 600; text-decoration: none; }
 .quiet { width: 100%; min-height: 44px; margin-top: 12px; border: 0; background: none; color: var(--muted); font-size: 0.9rem; }
@@ -248,5 +279,6 @@ button.clear svg { padding: 3px; border-radius: 50%; background: var(--faint); c
 [role='switch'] { flex: none; width: 46px; height: 28px; margin: 0 0 0 auto; border-radius: 14px; background: var(--faint); appearance: none; cursor: pointer; transition: background 0.15s; }
 [role='switch']::before { content: ''; display: block; width: 22px; height: 22px; margin: 3px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px #0003; transition: translate 0.15s; }
 [role='switch']:checked { background: var(--accent-strong); }
+[role='switch']:checked::before { background: var(--on-accent); }
 [role='switch']:checked::before { translate: 18px; }
 [role='switch']:disabled { opacity: 0.5; cursor: default; }

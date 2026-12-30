@@ -4,10 +4,10 @@ android {
     testOptions.unitTests.includeAndroidResources = true
     compileOptions { coreLibraryDesugaringEnabled true }
     sourceSets.main.res.srcDir '../shared/res'
-    namespace = "lc.gj.moodtracker"
+    namespace = "com.yaskur.moodtracker"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "lc.gj.moodtracker"
+        applicationId "com.yaskur.moodtracker"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode rootProject.ext.appVersionCode

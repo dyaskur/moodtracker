@@ -28,7 +28,7 @@
 <button class="quiet" disabled={sync.busy} onclick={() => { account = { id: sync.session!.id, email: sync.session!.email }; billing = sync.session!.billing; failed = undefined; asking = true; }}>{t('Delete account')}</button>
 
 <Sheet bind:open={asking} title={t('Delete this account?')}>
-	<p>{t("This deletes {email} from MoodTracker, with its synced journal, photos and plan. It can't be undone.", { email: account!.email })}</p>
+	<p>{t("This deletes {email} from StarMood, with its synced journal, photos and plan. It can't be undone.", { email: account!.email })}</p>
 	<p>{t('The journal on this device stays, and so do copies on your other devices.')}</p>
 	{#if billing?.expires}
 		<p><b>{t("Cancel your subscription in Google Play first. Deleting your account doesn't stop the payments.")}</b></p>

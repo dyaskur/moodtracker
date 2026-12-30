@@ -1,4 +1,4 @@
-package lc.gj.moodtracker.wear;
+package com.yaskur.moodtracker.wear;
 
 import android.app.PendingIntent;
 import android.content.Intent;

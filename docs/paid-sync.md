@@ -1,6 +1,6 @@
 # Paid cloud sync
 
-Everything on the device stays free. Cloud sync needs a plan, bought in the Android app through Google Play. The plan belongs to the MoodTracker account, so it also works on the website. It is **off** until `PLAY_BILLING` is `on`; until then the server and the apps behave as before.
+Everything on the device stays free. Cloud sync needs a plan, bought in the Android app through Google Play. The plan belongs to the StarMood account, so it also works on the website. It is **off** until `PLAY_BILLING` is `on`; until then the server and the apps behave as before.
 
 | Plan | Product in Play | Price | Photos |
 | --- | --- | --- | --- |

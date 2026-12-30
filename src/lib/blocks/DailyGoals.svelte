@@ -109,7 +109,7 @@
 	.name :global(svg) { color: var(--muted); flex-shrink: 0; }
 	.check { justify-content: center; width: 44px; height: 44px; margin-right: -5px; }
 	i { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; border: 2px solid var(--faint); color: transparent; }
-	.check[aria-pressed='true'] i { border-color: var(--accent-strong); background: var(--accent-strong); color: white; }
+	.check[aria-pressed='true'] i { border-color: var(--accent-strong); background: var(--accent-strong); color: var(--on-accent); }
 	form { display: grid; gap: 12px; }
 	.field input { width: 100%; min-width: 0; }
 	.choices { display: flex; flex-wrap: wrap; gap: 4px; }

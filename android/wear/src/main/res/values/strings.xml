@@ -1,5 +1,5 @@
 <resources>
-    <string name="connect">On your phone, open MoodTracker → Settings and turn on Wear OS.</string>
+    <string name="connect">On your phone, open StarMood → Settings and turn on Wear OS.</string>
     <string name="checkin">Check in</string>
     <string name="shortcut">Mood</string>
     <string name="goals">Daily goals</string>

@@ -1,5 +1,5 @@
 <resources>
-    <string name="connect">Di ponsel, buka MoodTracker → Pengaturan dan aktifkan Wear OS.</string>
+    <string name="connect">Di ponsel, buka StarMood → Pengaturan dan aktifkan Wear OS.</string>
     <string name="checkin">Catat</string>
     <string name="shortcut">Mood</string>
     <string name="goals">Target harian</string>

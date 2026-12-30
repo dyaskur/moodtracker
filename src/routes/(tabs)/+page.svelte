@@ -148,7 +148,7 @@
 	</svg>
 	<DayCard {entry} />
 {:else}
-	<p class="empty">{t(entries.size ? 'Nothing logged this month.' : 'Tap the bean to log your first day.')}</p>
+	<p class="empty">{t(entries.size ? 'Nothing logged this month.' : 'Tap the picture below to log your first day.')}</p>
 {/if}
 </div>
 </div>
@@ -201,7 +201,7 @@
 	.today .blank { background: var(--card); box-shadow: inset 0 0 0 2.5px var(--accent); }
 	.blank.logged::after { content: ''; width: 10px; height: 10px; border-radius: 50%; background: var(--accent); }
 	.picked span { background: var(--faint); color: var(--text); }
-	.today span { background: var(--accent-strong); color: #fff; font-weight: 650; }
+	.today span { background: var(--accent-strong); color: var(--on-accent); font-weight: 650; }
 
 	.tally { margin: 14px 0 0; color: var(--muted); font-size: 0.81rem; text-align: center; }
 	.sprout { display: block; width: 28px; margin: 16px 0 -12px 28px; }

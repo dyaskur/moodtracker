@@ -1,4 +1,4 @@
-package lc.gj.moodtracker.wear;
+package com.yaskur.moodtracker.wear;
 
 import android.app.Activity;
 import android.graphics.Color;
@@ -145,7 +145,7 @@ public final class WatchActivity extends Activity implements DataClient.OnDataCh
         label(getString(logged && mood >= 0 && mood <= 5 ? TODAY[mood] : R.string.widget_0));
         row(5, 3, mood);
         row(2, 1, mood);
-        if (pending) label(getString(R.string.pending)).setTextColor(0xffa7dfcc);
+        if (pending) label(getString(R.string.pending)).setTextColor(0xffffd45c);
         if (goals != null && goals.length() > 0) {
             label(getString(R.string.goals));
             for (int i = 0; i < goals.length(); i++) {
@@ -153,7 +153,7 @@ public final class WatchActivity extends Activity implements DataClient.OnDataCh
                 boolean done = goal.getBoolean("done");
                 String id = goal.getString("id");
                 button((done ? "✓ " : "○ ") + goal.optString("emoji") + " " + goal.getString("name"),
-                        v -> queue(0, id, !done)).setTextColor(done ? 0xffa7dfcc : Color.WHITE);
+                        v -> queue(0, id, !done)).setTextColor(done ? 0xffffd45c : Color.WHITE);
             }
         }
     }
@@ -200,7 +200,7 @@ public final class WatchActivity extends Activity implements DataClient.OnDataCh
                 selected = value;
                 content.removeAllViews();
                 label(getString(LABELS[value]));
-                button(getString(R.string.save), b -> queue(value, null, false)).setTextColor(0xffa7dfcc);
+                button(getString(R.string.save), b -> queue(value, null, false)).setTextColor(0xffffd45c);
                 button(getString(R.string.cancel), b -> { selected = 0; refresh(); });
                 scroll.scrollTo(0, 0);
             });
@@ -233,7 +233,7 @@ public final class WatchActivity extends Activity implements DataClient.OnDataCh
         view.setMinHeight(dp(48));
         GradientDrawable bg = new GradientDrawable();
         bg.setCornerRadius(dp(24));
-        bg.setColor(0xff223033);
+        bg.setColor(0xff2c2f63);
         view.setBackground(bg);
         ((LinearLayout.LayoutParams) view.getLayoutParams()).topMargin = dp(5);
         view.setOnClickListener(listener);

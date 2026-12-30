@@ -1,4 +1,4 @@
-package lc.gj.moodtracker;
+package com.yaskur.moodtracker;
 
 import static org.junit.Assert.*;
 import static org.robolectric.Shadows.shadowOf;
@@ -51,7 +51,7 @@ public class ReminderReceiverTest {
         JSONObject state = state();
         state.getJSONObject("due").put(ID, System.currentTimeMillis());
         Files.write(file.toPath(), state.toString().getBytes());
-        new ReminderReceiver().onReceive(context, new Intent("lc.gj.moodtracker.FIRE"));
+        new ReminderReceiver().onReceive(context, new Intent("com.yaskur.moodtracker.FIRE"));
         return shadowOf(manager).getNotification(ID, 7);
     }
 
@@ -187,7 +187,7 @@ public class ReminderReceiverTest {
         for (String id : new String[]{ID, "weekly", "journal", "goals", "mood"})
             state.getJSONObject("due").put(id, System.currentTimeMillis());
         Files.write(file.toPath(), state.toString().getBytes());
-        new ReminderReceiver().onReceive(context, new Intent("lc.gj.moodtracker.FIRE"));
+        new ReminderReceiver().onReceive(context, new Intent("com.yaskur.moodtracker.FIRE"));
         assertEquals(5, shadowOf(manager).getAllNotifications().size());
         Notification weekly = shadowOf(manager).getNotification("weekly", 7);
         assertEquals("Logged 2 days", weekly.extras.getString(Notification.EXTRA_TEXT));
@@ -204,7 +204,7 @@ public class ReminderReceiverTest {
         JSONObject state = state();
         state.getJSONObject("snoozed").put(ID, System.currentTimeMillis());
         Files.write(file.toPath(), state.toString().getBytes());
-        receiver.onReceive(context, new Intent("lc.gj.moodtracker.FIRE"));
+        receiver.onReceive(context, new Intent("com.yaskur.moodtracker.FIRE"));
         assertNotNull(shadowOf(manager).getNotification(ID, 7));
         assertEquals(0, ReminderReceiver.pending(context).length());
     }
