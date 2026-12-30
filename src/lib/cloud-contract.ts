@@ -45,7 +45,8 @@ const checks: Record<Kind, Check> = {
 		from: maybe((v) => typeof v === 'string' && /^\d{4,6}-\d\d-\d\d$/.test(v)), until: maybe(date), pauses: maybe(list(shape({ from: date, until: date }))) }),
 	goals: (v) => ['week', 'month'].some((period) => shape({ id: text, order, period: oneOf([period]), times: whole(1, period === 'week' ? 7 : 28) })(v)),
 	plan: shape({ id: text, value: text }),
-	settings: (v) => shape({ language: oneOf(['en', 'id']), theme: oneOf(['system', 'light', 'dark']), beans: oneOf(['classic', 'sky', 'garden']),
+	settings: (v) => shape({ language: oneOf(['en', 'id']), theme: oneOf(['system', 'light', 'dark']), beans: (v) => typeof v === 'string' && /^[a-z]{1,20}$/.test(v), // any name: a version without that theme shows the beans, and its sync goes on
+		
 		weekStart: whole(0, 1), conditions: list(oneOf(['Bipolar I', 'Bipolar II', 'Depression', 'PTSD', 'Anxiety'])),
 		scales: list(oneOf(['elevated', 'depressed', 'irritable', 'anxious'])), sleepTimes: oneOf([true, false]), noteFont: oneOf(['sans', 'serif']) })(v)
 		&& object(v) && Object.keys(v).every((key) => (preferenceKeys as readonly string[]).includes(key))

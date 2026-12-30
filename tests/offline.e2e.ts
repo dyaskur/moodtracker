@@ -442,3 +442,33 @@ test('the app takes a ready or a mixed color, keeps it, and stays readable in ev
 	});
 	expect(worst.contrast, worst.where).toBeGreaterThanOrEqual(4.5);
 });
+
+test('a mood theme without faces names the moods, also in the picture of the month', async ({ page }) => {
+	await page.goto('/settings');
+	await page.getByRole('button', { name: /Mood theme/ }).click();
+	const themes = page.getByRole('dialog');
+	for (const name of ['Beans', 'Weather', 'Garden', 'Growing plant', 'Lantern', 'Cup of tea']) await expect(themes.getByText(name, { exact: true })).toBeAttached();
+	await themes.getByText('Cup of tea', { exact: true }).click();
+	await page.goto('/entry');
+	await expect(page.locator('.beans')).toContainText('awful');
+	await page.getByRole('button', { name: 'good', exact: true }).click();
+	await expect.poll(() => page.evaluate(() => new Promise<number>((done) => {
+		const open = indexedDB.open('moodtracker');
+		open.onsuccess = () => {
+			const count = open.result.transaction('entries').objectStore('entries').count();
+			count.onsuccess = () => { open.result.close(); done(count.result); };
+		};
+	}))).toBe(1); // a reload can overtake the save
+	await page.reload();
+	await expect(page.getByRole('button', { name: 'good', exact: true })).toHaveAttribute('aria-pressed', 'true');
+	await expect(page.locator('.beans')).toContainText('awful');
+	await page.goto('/report');
+	await page.getByRole('button', { name: 'Share this month' }).click();
+	const picture = page.getByRole('dialog').locator('img');
+	await expect.poll(() => picture.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBe(1080);
+	await page.goto('/settings');
+	await page.getByRole('button', { name: /Mood theme/ }).click();
+	await themes.getByText('Beans', { exact: true }).click();
+	await page.goto('/entry');
+	await expect(page.locator('.beans')).not.toContainText('awful');
+});

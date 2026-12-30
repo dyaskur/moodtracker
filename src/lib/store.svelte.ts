@@ -2,7 +2,7 @@ import { SvelteMap } from 'svelte/reactivity';
 import { toKey } from './dates.ts';
 import { db, newId, type Block, type Entry, type Goal, type Med, type Scale, type PlanField } from './db.ts';
 import { ANY_HINTS, SCALES } from './levels.ts';
-import { seedBlocks } from './seed.ts';
+import { FACELESS, seedBlocks } from './seed.ts';
 import { settings } from './settings.svelte.ts';
 import { named, t } from './text.ts';
 import { deleteUnusedPhotos, trackedWrite } from './sync-db.ts';
@@ -19,7 +19,7 @@ const rename = (list: Block[], change: (name: string, ours: string, id: string) 
 };
 
 let savedBlocks = $state.raw<Block[]>([]);
-const blocks = $derived(rename(savedBlocks, (name, ours) => (name === ours ? named(name) : name)));
+const blocks = $derived(rename(savedBlocks, (name, ours) => (name === ours ? named(name) : name)).map((block) => ({ ...block, icons: block.icons.map((icon) => ({ ...icon, image: FACELESS[icon.image] ?? icon.image })) })));
 const icons = $derived(new Map(blocks.flatMap((block) => block.icons).map((icon) => [icon.id, icon]))); // hidden ones too: past days use them
 const scales = $derived.by(() => {
 	const rows = blocks.find(({ kind }) => kind === 'scales')?.rows ?? [];

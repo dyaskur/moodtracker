@@ -18,7 +18,7 @@
 	import { settings } from '#lib/settings.svelte.ts';
 	import Sheet from '#lib/Sheet.svelte';
 	import WidgetSetup from '#lib/WidgetSetup.svelte';
-	import { THEMES, type Theme } from '#lib/themes.ts';
+	import { THEMES, themeOf, type Theme } from '#lib/themes.ts';
 	import { store } from '#lib/store.svelte.ts';
 	import { named, t } from '#lib/text.ts';
 
@@ -77,7 +77,7 @@
 		</div>
 	</div>
 	<button onclick={() => (colouring = true)}>{t('App color')} <span>{t(settings.colour.id === 'own' ? 'Your own' : COLOURS[settings.colour.id].name)}<Glyph name="right" size={18} /></span></button>
-	<button onclick={() => (decorating = true)}>{t('Bean theme')} <span>{t(THEMES[settings.beans].name)}<Glyph name="right" size={18} /></span></button>
+	<button onclick={() => (decorating = true)}>{t('Mood theme')} <span>{t(themeOf(settings.beans).name)}<Glyph name="right" size={18} /></span></button>
 	<div role="radiogroup" aria-label={t('Week starts on')}>
 		{t('Week starts on')}
 		<div class="segments">
@@ -120,8 +120,8 @@
 
 <Sheet bind:open={colouring} title={t('App color')}><Colours /></Sheet>
 
-<Sheet bind:open={decorating} title={t('Bean theme')}>
-	<div class="themes" role="radiogroup" aria-label={t('Bean theme')}>
+<Sheet bind:open={decorating} title={t('Mood theme')}>
+	<div class="themes" role="radiogroup" aria-label={t('Mood theme')}>
 		{#each Object.keys(THEMES) as Theme[] as theme (theme)}
 			<label data-beans={theme} style:--sky={THEMES[theme].scenery?.sky ?? 'var(--inset)'}>
 				<input class="visually-hidden" type="radio" name="beans" bind:group={settings.beans} value={theme} />

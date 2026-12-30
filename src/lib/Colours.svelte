@@ -34,7 +34,7 @@
 			style:--track="linear-gradient(90deg, oklch(0.67 0 0), oklch(0.67 0.182 {settings.ownColour.hue}))" />
 	</label>
 {/if}
-<p class="note">{t('Beans keep their colors, which you choose under "Bean theme". This color is for this device only.')}</p>
+<p class="note">{t('Moods keep their colors, which you choose under "Mood theme". This color is for this device only.')}</p>
 
 <style>
 	.colours { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(4.6rem, 100%), 1fr)); gap: 12px 8px; }

@@ -127,6 +127,27 @@
 	--extra-2: #6ba35a;
 	--extra-1: #7d6354;
 }
+[data-beans='plant'] {
+	--mood-5: #f58fa9;
+	--mood-4: #a9d67f;
+	--mood-3: #5fae62;
+	--mood-2: #b3a04f;
+	--mood-1: #94755a;
+}
+[data-beans='lantern'] {
+	--mood-5: #ffd24f;
+	--mood-4: #f3ab45;
+	--mood-3: #cf8049;
+	--mood-2: #9c7362;
+	--mood-1: #6f7685;
+}
+[data-beans='tea'] {
+	--mood-5: #b8602a;
+	--mood-4: #cf8240;
+	--mood-3: #dfa468;
+	--mood-2: #a9b9b4;
+	--mood-1: #7f9aa6;
+}
 /* The calendar with something drawn behind it: grey text gets darker or lighter, and the space around the tab bar's bean takes the colour of the ground. */
 :root:has(.backdrop) { --muted: light-dark(#4c514a, #b9bcb5); --day-empty: light-dark(#ffffff9c, #ffffff17); }
 [data-beans='sky']:has(.backdrop) { --notch: light-dark(#b3d8bd, #20382f); }

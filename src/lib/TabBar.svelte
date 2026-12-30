@@ -4,6 +4,8 @@
 	import Bean from '#lib/Bean.svelte';
 	import { MOODS, type Mood } from '#lib/db.ts';
 	import { entries, saveEntry, store } from '#lib/store.svelte.ts';
+	import { settings } from '#lib/settings.svelte.ts';
+	import { themeOf } from '#lib/themes.ts';
 	import { t } from '#lib/text.ts';
 
 	let { open = $bindable(false) }: { open?: boolean } = $props();
@@ -39,7 +41,7 @@
 		<h2 tabindex="-1" {@attach (h2) => h2.focus()}>{t('How was your day?')}</h2>
 		<div class="beans">
 			{#each [5, 4, 3, 2, 1] as const as mood (mood)}
-				<button aria-label={t(MOODS[mood])} onclick={() => pick(mood)}><Bean {mood} /></button>
+				<button aria-label={t(MOODS[mood])} onclick={() => pick(mood)}><Bean {mood} />{#if !themeOf(settings.beans).faces}<small>{t(MOODS[mood])}</small>{/if}</button>
 			{/each}
 		</div>
 	</div>
@@ -70,6 +72,8 @@
 	.pop::after { content: ''; position: absolute; left: 50%; bottom: -9px; width: 20px; height: 20px; border-radius: 3px; background: var(--card); transform: translateX(-50%) rotate(45deg); }
 	h2 { margin: 0 0 14px; outline: none; font-size: 1rem; font-weight: 600; }
 	.beans { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; }
+	.beans button { display: grid; align-content: start; gap: 6px; min-width: 0; }
+	small { color: var(--muted); font-size: 0.72rem; line-height: 1.15; }
 	@keyframes fade { from { opacity: 0; } }
 	@keyframes rise { from { opacity: 0; transform: translateY(12px) scale(0.96); } }
 </style>

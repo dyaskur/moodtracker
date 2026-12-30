@@ -81,7 +81,7 @@
 			<label>{t('Name')}<span class="field"><input required maxlength="100" bind:value={name} /></span></label>
 			<div class="choices">
 				<label class="field"><input aria-label={t('Emoji')} maxlength="12" bind:value={emoji} /></label>
-				{#each ['🌱', '💧', '🚶', '📖', '🧘', '☀️'] as icon}
+				{#each ['🌱', '💧', '👟', '📖', '🍃', '☀️'] as icon}
 					<button type="button" class="text" aria-pressed={emoji === icon} onclick={() => emoji = icon}>{icon}</button>
 				{/each}
 			</div>

@@ -2,7 +2,7 @@ import { daysOf, monthName, weekdays } from './dates.ts';
 import type { Mood } from './db.ts';
 import { settings } from './settings.svelte.ts';
 import { entries, store } from './store.svelte.ts';
-import { FACES, THEMES, type Shape } from './themes.ts';
+import { FACES, themeOf, type Shape } from './themes.ts';
 
 const WIDTH = 480;
 const HEIGHT = 660;
@@ -11,7 +11,7 @@ const SCALE = 2.25; // 1080 by 1485 pixels
 /** Reads colours the way the page shows them now, dark mode and theme included: a canvas knows neither var() nor light-dark(). */
 function readColours() {
 	const probe = document.createElement('i');
-	if (THEMES[settings.beans].scenery) probe.className = 'backdrop'; // app.css has other greys in front of a scenery
+	if (themeOf(settings.beans).scenery) probe.className = 'backdrop'; // app.css has other greys in front of a scenery
 	probe.style.transition = 'none'; // with 'reduce motion' everything has a tiny transition, and the colour read would be the one before
 	document.body.append(probe);
 	const colour = (css: string) => {
@@ -27,7 +27,7 @@ export async function monthPicture(month: string) {
 	const context = canvas.getContext('2d')!;
 	context.scale(SCALE, SCALE);
 	const { colour, done } = readColours();
-	const { looks, scenery } = THEMES[settings.beans];
+	const { looks, faces, scenery } = themeOf(settings.beans);
 
 	const fill = (css: string, path: Path2D) => {
 		context.fillStyle = colour(css);
@@ -40,24 +40,21 @@ export async function monthPicture(month: string) {
 		context.fillText(words, x, y);
 	};
 	const bean = (mood: Mood, x: number, y: number, width: number) => {
-		const paint = { bean: `var(--mood-${mood})`, extra: `var(--extra-${mood})`, ink: 'var(--ink)', tear: '#cfe6f7' };
+		const paints: Record<string, string> = { bean: `var(--mood-${mood})`, extra: `var(--extra-${mood})`, ink: 'var(--ink)', tear: '#cfe6f7' };
+		const paint = (name: string) => paints[name] ?? name;
 		const draw = (shapes: Shape[]) => {
 			for (const shape of shapes) {
-				if (shape.fill) fill(paint[shape.fill], new Path2D(shape.d));
+				if (shape.fill) fill(paint(shape.fill), new Path2D(shape.d));
 				if (!shape.line) continue;
-				Object.assign(context, { strokeStyle: colour(paint[shape.line]), lineWidth: 4.5, lineCap: 'round', lineJoin: 'round' });
+				Object.assign(context, { strokeStyle: colour(paint(shape.line)), lineWidth: shape.width ?? 4.5, lineCap: 'round', lineJoin: 'round' });
 				context.stroke(new Path2D(shape.d));
 			}
 		};
-		const { body, face = { x: 50, y: 50, scale: 1 } } = looks[mood];
 		context.save();
 		context.translate(x - width / 2, y - width / 2);
 		context.scale(width / 100, width / 100);
-		draw(body);
-		context.translate(face.x, face.y);
-		context.scale(face.scale, face.scale);
-		context.translate(-50, -50);
-		draw(FACES[mood]);
+		draw(looks[mood]);
+		if (faces) draw(FACES[mood]);
 		context.restore();
 	};
 
