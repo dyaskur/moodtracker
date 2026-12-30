@@ -2,25 +2,30 @@
 	import { hasPlay, manageSubscription } from './play-store.ts';
 	import Sheet from './Sheet.svelte';
 	import { deleteCloudAccount, sync } from './sync.ts';
-	import { t } from './text.ts';
+	import { t, type Text } from './text.ts';
 
-	let { ondeleted }: { ondeleted: () => void } = $props();
+	let { ondeleted, onsignedout }: { ondeleted: () => void; onsignedout: () => void } = $props();
 	let account = $state<{ id: string; email: string }>(); // the one that was shown, even if the login changes
 	let asking = $state(false);
 	let working = $state(false);
-	let failed = $state(false);
-	const billing = $derived(sync.session?.billing);
+	let failed = $state<Text>();
+	let billing = $state<NonNullable<typeof sync.session>['billing']>();
 
 	async function remove() {
 		working = true;
-		failed = false;
+		failed = undefined;
 		try { await deleteCloudAccount(account!.id); ondeleted(); }
-		catch { failed = true; }
+		catch (error) {
+			const code = error instanceof Error ? error.message : '';
+			if (code === 'login_required') onsignedout();
+			else failed = code === 'account_changed' || code === 'account_mismatch' ? 'The signed-in account changed. Close this sheet and confirm the account again.'
+				: "Your account couldn't be deleted. Check your connection and try again.";
+		}
 		finally { working = false; }
 	}
 </script>
 
-<button class="quiet" disabled={sync.busy} onclick={() => { account = { id: sync.session!.id, email: sync.session!.email }; failed = false; asking = true; }}>{t('Delete account')}</button>
+<button class="quiet" disabled={sync.busy} onclick={() => { account = { id: sync.session!.id, email: sync.session!.email }; billing = sync.session!.billing; failed = undefined; asking = true; }}>{t('Delete account')}</button>
 
 <Sheet bind:open={asking} title={t('Delete this account?')}>
 	<p>{t("This deletes {email} from MoodTracker, with its synced journal, photos and plan. It can't be undone.", { email: account!.email })}</p>
@@ -31,7 +36,7 @@
 	{:else if billing?.plan === 'lifetime'}
 		<p><b>{t("Your lifetime plan ends too, and can't be moved to a new account.")}</b></p>
 	{/if}
-	{#if failed}<p role="alert">{t("Your account couldn't be deleted. Check your connection and try again.")}</p>{/if}
+	{#if failed}<p role="alert">{t(failed)}</p>{/if}
 	<button class="primary" disabled={working} onclick={remove}>{t('Delete account')}</button>
 	<button class="quiet" disabled={working} onclick={() => (asking = false)}>{t('Cancel')}</button>
 </Sheet>

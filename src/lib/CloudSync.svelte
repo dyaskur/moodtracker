@@ -58,7 +58,7 @@
 			<button class="soft" disabled={working || sync.busy} onclick={() => act(synchronize)}>{t('Sync now')}</button>
 		{/if}
 		{#if sync.session || sync.account?.enabled}<button class="quiet" disabled={working || sync.busy} onclick={() => act(disconnectCloud)}>{t('Disconnect')}</button>{/if}
-		{#if sync.session}<DeleteAccount ondeleted={() => (deleted = true)} />{/if}
+		{#if sync.session}<DeleteAccount ondeleted={() => { deleted = true; error = ''; }} onsignedout={() => (error = 'login_required')} />{/if}
 	</div>
 	{#each sync.rejected as item (item.key)}
 		<p class="problem" role="alert">{item.kind} · {item.id}: {t(item.rejected === 'too_large' ? 'This record is too large to sync. It is safe on this device. Shorten it or delete it to retry; other records can still sync.'

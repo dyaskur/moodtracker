@@ -20,5 +20,7 @@ export async function deleteAccount(env: Env, user: string) {
 		env.DB.prepare("DELETE FROM oauth_attempts WHERE verifier LIKE '% ' || ?").bind(user), // an app login that is not finished
 		env.DB.prepare('DELETE FROM users WHERE id = ?').bind(user)
 	]);
-	await deletePhotos(env, user); // another device may have been uploading. From here on it can't: its login is gone
+	// Another device may have been uploading. From here on it can't: its login is gone, and an upload on the way removes itself.
+	// The account is deleted by now, so this can't fail the request: nobody could sign in to repeat it.
+	await deletePhotos(env, user).catch(() => deletePhotos(env, user)).catch((e) => console.error('photos left after account deletion', e));
 }

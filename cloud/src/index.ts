@@ -194,6 +194,11 @@ async function route(request: Request, env: Env): Promise<Response> {
 				const existing = previous?.checksums.sha256;
 				if (!existing || !new Uint8Array(checksum).every((x, i) => x === new Uint8Array(existing)[i])) return error('photo_id_reused', 409);
 			}
+			// The account can be deleted while its photo is on the way. Then nothing refers to the file, so it may not stay.
+			if (!await env.DB.prepare('SELECT 1 FROM photo_uploads WHERE user_id = ? AND id = ?').bind(account.id, photo[1]).first()) {
+				await env.PHOTOS.delete(key);
+				return error('login_required', 401);
+			}
 			return new Response(null, { status: 204 });
 		}
 	}

@@ -2,7 +2,7 @@ import { liveQuery } from 'dexie';
 import { callApi, forgetToken } from './cloud-api.ts';
 import { MAX_RECORD, validCloudData } from './cloud-contract.ts';
 import { imageType } from './image-type.ts';
-import { restorePurchases, unfinished } from './play-store.ts';
+import { forgetPurchase, restorePurchases, unfinished } from './play-store.ts';
 import { db, newId, type Entry } from './db.ts';
 import { applyCloudPreferences, preferenceSave, savePreferences, settings } from './settings.svelte.ts';
 import { changeEverything, store } from './store.svelte.ts';
@@ -218,19 +218,33 @@ export async function disconnectCloud() {
 	});
 }
 
+let deleting: string | undefined; // the account whose deletion was sent without an answer
+
 /** Deletes the account and everything synced with it. The journal on this device stays. */
 export async function deleteCloudAccount(expected: string) {
 	await navigator.locks.request('moodtracker-sync', async () => {
 		await checkSession();
-		if (!sync.session) throw new Error('login_required');
-		if (sync.session.id !== expected) throw new Error('account_changed');
-		const response = await request('account/delete', { method: 'POST' }, expected);
-		if (!response.ok) throw new Error('connection_failed');
+		const account = sync.session;
+		// Its login is gone since the last attempt, so that one did arrive.
+		if (!account && deleting !== expected) throw new Error('login_required');
+		if (account) {
+			if (account.id !== expected) throw new Error('account_changed');
+			try { await request('account/delete', { method: 'POST' }, expected); }
+			catch (error) {
+				if (error instanceof Error && ['login_required', 'account_mismatch'].includes(error.message)) throw error;
+				deleting = expected;
+				await checkSession();
+				if (sync.session) throw new Error('connection_failed');
+			}
+		}
+		deleting = undefined;
 		forgetToken();
+		forgetPurchase();
 		sync.session = undefined;
 		sync.error = '';
 		// A journal that belongs to another account keeps its own tie.
-		if ((await db.cloud.get('account'))?.accountId === expected) await releaseAccount();
+		const local = await db.cloud.get('account');
+		if (local && (local.accountId === expected || (account && replaced(local, account)))) await releaseAccount();
 	});
 }
 

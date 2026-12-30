@@ -18,6 +18,7 @@ export const manageSubscription = () => Play.manage();
 
 // Google refunds a purchase that our server doesn't confirm within three days, so an unfinished one is tried again at the next start.
 const UNFINISHED = 'play-unfinished';
+export const forgetPurchase = () => localStorage.removeItem(UNFINISHED);
 export const unfinished = () => hasPlay && localStorage.getItem(UNFINISHED) !== null;
 
 const post = (path: string, account: string, body: object = {}) => callApi(`billing/${path}`, {

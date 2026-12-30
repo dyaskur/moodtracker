@@ -907,6 +907,8 @@ test('two local devices sync through Workers, D1 and R2 without losing offline e
 		const sheet = b.page.getByRole('dialog', { name: 'Delete this account?' });
 		await expect(sheet).toContainText('alice@example.test');
 		await shot(b.page, 'delete-account', sheet);
+		// The server deletes it, but the answer is lost on the way.
+		await b.page.route('**/api/account/delete', async (route) => { await route.fetch(); await route.abort(); });
 		await sheet.getByRole('button', { name: 'Delete account' }).click();
 		await expect(b.page.locator('.cloud')).toContainText('Your account was deleted.');
 		await expect(b.page.getByRole('link', { name: 'Continue with Google' })).toBeVisible();
@@ -922,6 +924,13 @@ test('two local devices sync through Workers, D1 and R2 without losing offline e
 		await connect(other.page);
 		assert.deepEqual(await days(other.page), before);
 		assert.equal((await db.prepare("SELECT COUNT(*) AS n FROM records WHERE user_id = 'alice-again' AND kind = 'entries' AND data IS NOT NULL").first()).n, before.length);
+		// The ordinary way, with an answer.
+		await other.page.getByRole('button', { name: 'Delete account' }).click();
+		await other.page.getByRole('dialog', { name: 'Delete this account?' }).getByRole('button', { name: 'Delete account' }).click();
+		await expect(other.page.locator('.cloud')).toContainText('Your account was deleted.');
+		assert.equal(await db.prepare("SELECT 1 FROM users WHERE id = 'alice-again'").first(), null);
+		assert.equal(await other.page.evaluate(async () => (await import('/src/lib/db.ts')).db.cloud.count()), 0);
+		assert.deepEqual(await days(other.page), before);
 		await other.context.close();
 	});
 	if (process.env.SYNC_SHOTS) {

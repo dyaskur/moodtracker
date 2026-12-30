@@ -634,3 +634,21 @@ for (const paidSchema of [false, true]) test(`deleting an account removes everyt
 	const again = (await (await a.call('/api/session', await a.login('alice'))).json()).account;
 	assert.notEqual(again.id, ids.alice);
 });
+
+test('a photo that arrives just after its account was deleted does not stay behind', async t => {
+	const a = await app(t);
+	const cookie = await a.login('alice');
+	const { id } = (await (await a.call('/api/session', cookie)).json()).account;
+	const bucket = await a.mf.getR2Bucket('PHOTOS');
+	const { default: worker } = await import('../dist/index.js');
+	const env = { DB: a.db, APP_ORIGIN: origin, PHOTOS: {
+		head: (key) => bucket.head(key), delete: (key) => bucket.delete(key),
+		async put(...file) {
+			assert.equal((await a.call('/api/account/delete', cookie, { method: 'POST', headers: { 'X-Moodtracker-Account': id } })).status, 204);
+			return bucket.put(...file);
+		}
+	} };
+	const response = await worker.fetch(new Request(`${origin}/api/photos/late`, { method: 'PUT', headers: { Cookie: cookie, Origin: origin, 'Content-Type': 'image/jpeg' }, body: new Uint8Array([255, 216, 255, 1]) }), env);
+	assert.equal(response.status, 401);
+	assert.deepEqual((await bucket.list()).objects, []);
+});
