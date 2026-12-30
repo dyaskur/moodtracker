@@ -32,7 +32,8 @@
 		running = true;
 		try {
 			await publish();
-			if (!ready || !settings.wearChannel) return;
+			if (!ready) return;
+			// Also after turning it off: those actions belong to no channel, so they are only removed.
 			const { actions } = await bridge.pending();
 			for (const { uri, payload } of actions) {
 				if (!ready || settings.wearChannel === null) return;
@@ -54,6 +55,7 @@
 		if (!ready || settings.wearChannel === null) return;
 		void snapshot;
 		untrack(() => { void sync(); });
+		if (!settings.wearChannel) return;
 		const timer = setInterval(sync, 15000);
 		return () => clearInterval(timer);
 	});

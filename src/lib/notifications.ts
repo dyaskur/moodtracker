@@ -21,6 +21,12 @@ export const validTime = (time: string) => /^([01]\d|2[0-3]):[0-5]\d$/.test(time
 export const validTimes = (times: string[], count: number) =>
 	times.length === count && times.every((time, i) => validTime(time) && (!i || time > times[i - 1]));
 
+/** A dose that a medication no longer has can leave a time behind. */
+export const doseTimes = (med: { id: string; perDay: number }) => {
+	const times = settings.notifications.doses[med.id];
+	return Array.isArray(times) ? times.slice(0, med.perDay) : undefined;
+};
+
 interface Rule {
 	id: string; kind: string; time: string; body: string; done?: boolean; from?: string; until?: string;
 	med?: string; slot?: number; count?: number; weekday?: number;
@@ -32,8 +38,8 @@ export function reminderPlan() {
 	const day = entries.get(date);
 	const rules: Rule[] = [];
 	if (n.meds) for (const med of store.meds) {
-		const times = n.doses[med.id];
-		if (!med.perDay || med.until || (med.from && med.from.length !== 10) || !Array.isArray(times) || !validTimes(times, med.perDay)) continue;
+		const times = doseTimes(med);
+		if (!med.perDay || med.until || (med.from && med.from.length !== 10) || !times || !validTimes(times, med.perDay)) continue;
 		const row = day?.meds?.[med.id];
 		times.forEach((time, slot) => {
 			const detail = n.details ? [med.name, med.dose].filter(Boolean).join(' · ') + ' · ' : t('Medication {n}', { n: med.order + 1 }) + ' · ';

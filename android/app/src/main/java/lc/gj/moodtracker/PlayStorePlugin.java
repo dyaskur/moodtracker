@@ -9,8 +9,10 @@ import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.function.Consumer;
 
 /** Play supplies all prices. Only the server verifies, grants and acknowledges purchases. */
 @CapacitorPlugin(name = "PlayStore")
@@ -21,7 +23,7 @@ public final class PlayStorePlugin extends Plugin {
     private static final String SUBS = BillingClient.ProductType.SUBS;
     private BillingClient client;
     private PluginCall checkout;
-    private boolean connecting;
+    private final List<Consumer<BillingResult>> waiting = new ArrayList<>(); // for the connection, on the main thread only
 
     private static boolean ok(BillingResult result) {
         return result.getResponseCode() == BillingClient.BillingResponseCode.OK;
@@ -35,19 +37,21 @@ public final class PlayStorePlugin extends Plugin {
                         .enablePendingPurchases(PendingPurchasesParams.newBuilder().enableOneTimeProducts().build()).build();
             }
             if (client.isReady()) { task.run(); return; }
-            if (connecting) { call.reject("busy"); return; }
-            connecting = true;
+            waiting.add(result -> { if (result != null && ok(result)) task.run(); else call.reject("unavailable"); });
+            if (waiting.size() > 1) return; // already connecting
             client.startConnection(new BillingClientStateListener() {
-                private boolean answered; // a later reconnection must not start a second checkout
-
-                @Override public void onBillingSetupFinished(BillingResult result) {
-                    connecting = false;
-                    if (answered) return;
-                    answered = true;
-                    if (ok(result)) task.run(); else call.reject("unavailable");
-                }
-                @Override public void onBillingServiceDisconnected() { connecting = false; }
+                @Override public void onBillingSetupFinished(BillingResult result) { connected(result); }
+                @Override public void onBillingServiceDisconnected() { connected(null); }
             });
+        });
+    }
+
+    /** Everything that waits is answered once, so a later reconnection can't start a second checkout. */
+    private void connected(BillingResult result) {
+        getActivity().runOnUiThread(() -> {
+            List<Consumer<BillingResult>> tasks = new ArrayList<>(waiting);
+            waiting.clear();
+            for (Consumer<BillingResult> task : tasks) task.accept(result);
         });
     }
 

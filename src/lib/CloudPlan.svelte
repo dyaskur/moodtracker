@@ -19,18 +19,23 @@
 
 	async function prices() {
 		loading = true;
-		// One after the other: the store connection handles one question at a time.
 		for (const { id } of PRODUCTS) offers[id] = await findOffer(id, billing.launch).catch(() => undefined);
 		loading = false;
 	}
 	async function open() {
 		// Also finds a purchase from another phone, or one that Google Play confirmed since.
 		if (billing.plan === 'free') try {
-			if (await restorePurchases(sync.session!.id) === 'done') { await checkSession(); void synchronize(); }
+			if (await restorePurchases(sync.session!.id) === 'done') await activate();
 		} catch { /* the button tells why */ }
 		await prices();
 	}
 	if (hasPlay) void open();
+
+	/** The purchase is safe by now, whatever happens to the connection. */
+	async function activate() {
+		await checkSession().catch(() => { throw new Error('purchase_unfinished'); });
+		void synchronize();
+	}
 
 	const messages: Record<string, Text> = {
 		changed: 'The price changed. Check it and choose again.',
@@ -45,7 +50,7 @@
 			const result = await action();
 			if (result === 'pending') message = 'Your payment is still pending. Sync starts once Google Play confirms it.';
 			if (result === 'none') message = 'No purchase was found in this Google Play account.';
-			if (result === 'done') { await checkSession(); void synchronize(); }
+			if (result === 'done') await activate();
 		} catch (error) {
 			const code = error instanceof Error ? error.message : '';
 			if (code !== 'cancelled') message = messages[code] ?? messages.store_unavailable;

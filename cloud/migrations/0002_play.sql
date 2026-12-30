@@ -33,6 +33,7 @@ CREATE TABLE photo_unused (
   user_id TEXT NOT NULL REFERENCES users(id),
   id TEXT NOT NULL,
   since INTEGER NOT NULL,
+  deleting INTEGER NOT NULL DEFAULT 0, -- when its file started to be deleted
   PRIMARY KEY (user_id, id)
 );
 CREATE INDEX photo_unused_age ON photo_unused(user_id, since);

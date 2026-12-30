@@ -118,7 +118,12 @@ async function route(request: Request, env: Env): Promise<Response> {
 		const fingerprint = 'sha256:' + Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(serialized))),
 			(b) => b.toString(16).padStart(2, '0')).join('');
 		const statements = await env.DB.batch([
-			env.DB.prepare('INSERT INTO operations(user_id, id, request) VALUES (?, ?, ?) ON CONFLICT DO NOTHING').bind(account.id, operationId, serialized),
+			// With cleanup, a photo can go between the check above and this. Then nothing is saved.
+			paid ? env.DB.prepare(`INSERT INTO operations(user_id, id, request) SELECT ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM json_each(?) p
+				WHERE NOT EXISTS (SELECT 1 FROM photo_uploads WHERE user_id = ? AND id = p.value)
+				OR EXISTS (SELECT 1 FROM photo_unused WHERE user_id = ? AND id = p.value AND deleting > 0)) ON CONFLICT DO NOTHING`)
+				.bind(account.id, operationId, serialized, JSON.stringify(kind === 'entries' && data !== null ? data.photos : []), account.id, account.id)
+				: env.DB.prepare('INSERT INTO operations(user_id, id, request) VALUES (?, ?, ?) ON CONFLICT DO NOTHING').bind(account.id, operationId, serialized),
 			env.DB.prepare(`INSERT INTO records(user_id, kind, id, revision, data, operation_id)
 				SELECT ?, ?, ?, 1, ?, ? WHERE ? = 0
 				AND EXISTS (SELECT 1 FROM operations WHERE user_id = ? AND id = ? AND result IS NULL AND request = ?)
@@ -139,7 +144,8 @@ async function route(request: Request, env: Env): Promise<Response> {
 				WHERE user_id=? AND id=? AND request=? AND json_extract(result,'$.status')='applied'`)
 				.bind(fingerprint, account.id, operationId, serialized)] : [])
 		]);
-		const saved = statements[4].results[0] as { request: string; result: string };
+		const saved = statements[4].results[0] as { request: string; result: string } | undefined;
+		if (!saved) return error('photo_not_uploaded', 409);
 		if (saved.request.startsWith('sha256:')) {
 			if (saved.request !== fingerprint) return error('operation_id_reused', 409);
 			return Response.json({ status: 'applied', record: { kind, id, revision: (baseRevision as number) + 1, data } });
@@ -164,12 +170,12 @@ async function route(request: Request, env: Env): Promise<Response> {
 			// Pre-release limits: 100 MiB/1,000 photos per account, 1 GiB/10,000 for the deployment.
 			if (entitlement) {
 				await cleanPhotos(env, account.id);
+				if (!await markUnused(env, account.id, photo[1])) return error('temporarily_unavailable', 503);
 				await env.DB.prepare(`INSERT INTO photo_uploads(user_id,id,bytes)
 					SELECT ?,?,? WHERE (SELECT COALESCE(SUM(bytes),0) FROM photo_uploads WHERE user_id=?) + ? <= ?
 					AND (SELECT COUNT(*) FROM photo_uploads WHERE user_id=?) < 50000
 					ON CONFLICT(user_id,id) DO NOTHING`)
 					.bind(account.id, photo[1], bytes.byteLength, account.id, bytes.byteLength, entitlement.limit, account.id).run();
-				await markUnused(env, account.id, photo[1]);
 			} else await env.DB.prepare(`INSERT INTO photo_uploads (user_id, id, bytes)
 				SELECT ?, ?, ? WHERE
 				(SELECT COALESCE(SUM(bytes), 0) FROM photo_uploads WHERE user_id = ?) + ? <= 104857600

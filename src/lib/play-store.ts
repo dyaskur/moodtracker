@@ -25,25 +25,25 @@ const post = (path: string, account: string, body: object = {}) => callApi(`bill
 });
 
 /** Only the server decides what a purchase is worth. */
-async function redeem(receipts: Receipt[], account: string): Promise<'done' | 'pending' | 'none'> {
+async function redeem(receipts: Receipt[], account: string, all: boolean): Promise<'done' | 'pending' | 'none'> {
 	let done = false;
 	let refused = false;
 	for (const { product, token, pending } of receipts) {
 		if (pending) continue;
-		const response = await post('verify', account, { product, token });
+		const response = await post('verify', account, { product, token }).catch(() => { throw new Error('purchase_unfinished'); });
 		if (response.status === 403) { refused = true; continue; } // bought with another MoodTracker account, or refunded
 		if (!response.ok) throw new Error('purchase_unfinished');
 		done = true;
 	}
 	const pending = receipts.some((receipt) => receipt.pending);
-	if (!pending) localStorage.removeItem(UNFINISHED);
+	if (all && !pending) localStorage.removeItem(UNFINISHED);
 	if (done) return 'done';
 	if (pending) return 'pending';
 	if (refused) throw new Error('purchase_refused');
 	return 'none';
 }
 
-export const restorePurchases = async (account: string) => redeem((await Play.restore()).receipts, account);
+export const restorePurchases = async (account: string) => redeem((await Play.restore()).receipts, account, true);
 
 export async function buy(product: Product, offer: Offer, account: string) {
 	if (offer.launch) {
@@ -51,13 +51,15 @@ export async function buy(product: Product, offer: Offer, account: string) {
 		if (!response.ok) throw new Error('store_unavailable');
 		if (!(await response.json()).launch) throw new Error('changed');
 	}
+	// An earlier purchase can still be waiting. Only a restore sees them all, so only that settles it.
+	const waiting = unfinished();
 	localStorage.setItem(UNFINISHED, product);
 	let receipts: Receipt[];
 	try { ({ receipts } = await Play.buy({ product, ...offer, account })); }
 	catch (error) {
 		const code = error instanceof Error ? error.message : '';
-		if (code === 'cancelled' || code === 'changed') localStorage.removeItem(UNFINISHED);
+		if (!waiting && (code === 'cancelled' || code === 'changed')) localStorage.removeItem(UNFINISHED);
 		throw new Error(['cancelled', 'changed'].includes(code) ? code : 'store_unavailable');
 	}
-	return redeem(receipts, account);
+	return redeem(receipts, account, !waiting);
 }
