@@ -66,6 +66,14 @@ export function reminderPlan() {
 			summary: t('Mood logged on {n} of the last 7 days', { n: '#' }) } };
 }
 
+type Plan = ReturnType<typeof reminderPlan>;
+/** While the journal can't be saved: what was switched off or made private since the last plan, and nothing new. */
+export function reducedPlan(last: Plan, now: Plan): Plan {
+	const wanted = new Map(now.rules.map((rule) => [rule.id, rule]));
+	return { ...last, details: last.details && now.details, days: now.details ? last.days : [],
+		rules: last.rules.filter((rule) => wanted.has(rule.id)).map((rule) => (now.details ? rule : { ...rule, body: wanted.get(rule.id)!.body })) };
+}
+
 // Never increment a daily count on receipt. A repeated phone/watch action addresses the same slot.
 export async function applyResponse(action: Response) {
 	if (store.restoring || store.reloadRequired || store.saveFailed) return false;

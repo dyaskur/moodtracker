@@ -9,6 +9,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Build;
+import android.service.notification.StatusBarNotification;
 import android.util.AtomicFile;
 import android.util.Log;
 import androidx.core.app.NotificationCompat;
@@ -111,22 +112,31 @@ public final class ReminderReceiver extends BroadcastReceiver {
         c.getSystemService(NotificationManager.class).cancel(id, NOTIFICATION);
     }
 
+    private static boolean showing(Context c, String id) {
+        for (StatusBarNotification alert : c.getSystemService(NotificationManager.class).getActiveNotifications())
+            if (id.equals(alert.getTag())) return true;
+        return false;
+    }
+
     static synchronized void configure(Context c, JSONObject plan) throws Exception {
         JSONObject state = read(c);
         JSONObject previousPlan = state.optJSONObject("plan");
         JSONObject prior = indexed(previousPlan);
         JSONObject rules = indexed(plan);
+        String today = day(System.currentTimeMillis()).toString();
         for (Iterator<String> keys = prior.keys(); keys.hasNext();) {
             String id = keys.next();
             JSONObject old = prior.getJSONObject(id);
             JSONObject rule = rules.optJSONObject(id);
             if (rule == null || ("weekly".equals(old.optString("kind")) && previousPlan.optBoolean("details") && !plan.optBoolean("details"))
                     || !rule.getString("time").equals(old.getString("time"))
-                    || !rule.getString("body").equals(old.getString("body"))
                     || rule.optInt("count") != old.optInt("count") || rule.optInt("weekday") != old.optInt("weekday")) {
                 cancel(c, state, id);
                 state.getJSONObject("due").remove(id);
                 state.getJSONObject("fired").remove(id);
+            } else if (!rule.getString("body").equals(old.getString("body")) && showing(c, id)) {
+                // Only the text changed, such as private details. A snooze keeps its time, and a visible alert gets the new text.
+                if (!today.equals(state.getJSONObject("active").optString(id)) || !post(c, plan, rule, today)) cancel(c, state, id);
             }
         }
         state.put("plan", plan);
@@ -147,6 +157,7 @@ public final class ReminderReceiver extends BroadcastReceiver {
         JSONObject active = state.getJSONObject("active");
         long now = System.currentTimeMillis();
         String today = day(now).toString();
+        long midnight = day(now).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli();
         long first = Long.MAX_VALUE;
         for (Iterator<String> keys = rules.keys(); keys.hasNext();) {
             String id = keys.next();
@@ -155,7 +166,9 @@ public final class ReminderReceiver extends BroadcastReceiver {
             if (active.has(id) && (done || !today.equals(active.getString(id)))) cancel(c, state, id);
             long at = due.optLong(id);
             boolean wake = snoozed.has(id) && snoozed.getLong(id) <= now;
-            boolean ready = !resetClock && at > 0 && at <= now && today.equals(day(at).toString());
+            // After a clock or zone change the stored instant is no longer the local time that was chosen, so today's is worked out again.
+            long local = resetClock ? next(rule, plan.getString("date"), fired.optString(id), midnight - 1) : at;
+            boolean ready = at > 0 && today.equals(day(at).toString()) && local > 0 && local <= now;
             if (!done && (wake || (ready && !today.equals(fired.optString(id))))) {
                 snoozed.remove(id);
                 fired.put(id, today);
@@ -211,7 +224,7 @@ public final class ReminderReceiver extends BroadcastReceiver {
         NotificationCompat.Builder builder = new NotificationCompat.Builder(c, channel)
                 .setSmallIcon(R.drawable.ic_reminder).setContentTitle(title).setContentText(body)
                 .setStyle(new NotificationCompat.BigTextStyle().bigText(body))
-                .setVisibility(NotificationCompat.VISIBILITY_PRIVATE).setAutoCancel(true)
+                .setVisibility(NotificationCompat.VISIBILITY_PRIVATE).setAutoCancel(true).setOnlyAlertOnce(true)
                 .setTimeoutAfter(Math.max(1, end - System.currentTimeMillis()))
                 .setContentIntent(PendingIntent.getActivity(c, 0, open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
         if (kind.equals("meds")) {
@@ -244,7 +257,10 @@ public final class ReminderReceiver extends BroadcastReceiver {
                 c.getSystemService(NotificationManager.class).cancel(id, NOTIFICATION);
             } else if ("taken".equals(verb) || "skip".equals(verb)) {
                 String key = date + "/" + id;
-                state.getJSONObject("pending").put(key, new JSONObject().put("key", key).put("date", date)
+                // The first answer counts until the app has read it. One for another number of doses would be refused there.
+                JSONObject pending = state.getJSONObject("pending");
+                JSONObject earlier = pending.optJSONObject(key);
+                if (earlier == null || earlier.getInt("count") != rule.getInt("count")) pending.put(key, new JSONObject().put("key", key).put("date", date)
                         .put("med", rule.getString("med")).put("slot", rule.getInt("slot"))
                         .put("count", rule.getInt("count")).put("decision", verb));
                 cancel(c, state, id);
