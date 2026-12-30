@@ -9,6 +9,7 @@
 	import { Capacitor } from '@capacitor/core';
 	import AppLogin from '#lib/AppLogin.svelte';
 	import WidgetCheckin from '#lib/WidgetCheckin.svelte';
+	import WearSync from '#lib/WearSync.svelte';
 	import Lock from '#lib/Lock.svelte';
 	import { checkLock } from '#lib/lock.svelte.ts';
 	import Restoring from '#lib/Restoring.svelte';
@@ -81,6 +82,7 @@
 		{@render children()}
 	</fieldset>
 	<GoalReminders />
+	{#if Capacitor.getPlatform() === "android"}<WearSync />{/if}
 	{#if Capacitor.isNativePlatform()}<WidgetCheckin />{#if cloudAvailable}<AppLogin />{/if}{:else}<InstallSheet />{/if}
 	<Lock />
 	<Restoring />

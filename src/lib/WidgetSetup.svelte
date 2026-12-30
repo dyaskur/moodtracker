@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { newId } from './db.ts';
 	import Glyph from './Glyph.svelte';
 	import { HomeWidget } from './home-widget.ts';
 	import Sheet from './Sheet.svelte';
@@ -17,6 +18,11 @@
 
 <section class="card">
 	<button onclick={() => { result = undefined; open = true; }}>{t('Home Screen widget')} <span><Glyph name="right" size={18} /></span></button>
+</section>
+
+<section class="card">
+	<label>Wear OS <input type="checkbox" role="switch" checked={!!settings.wearChannel} onchange={(e) => { settings.wearChannel = e.currentTarget.checked ? newId() : ""; }} /></label>
+	<p class="note">{t("Share daily goals and check-ins with paired watches. The Home Screen widget setting controls mood visibility. Open and unlock this app to import changes. Turning this off discards pending watch changes.")}</p>
 </section>
 
 <Sheet bind:open title={t('Home Screen widget')}>

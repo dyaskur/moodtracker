@@ -1,0 +1,12 @@
+<resources>
+    <string name="connect">Di ponsel, buka MoodTracker → Pengaturan dan aktifkan Wear OS.</string>
+    <string name="checkin">Catat</string>
+    <string name="shortcut">Mood</string>
+    <string name="goals">Target harian</string>
+    <string name="save">Simpan</string>
+    <string name="cancel">Batal</string>
+    <string name="pending">Menunggu ponsel</string>
+    <string name="failed">Gagal menyimpan. Coba lagi.</string>
+    <string name="retry">Coba lagi</string>
+    <string name="loading">Menghubungkan…</string>
+</resources>
