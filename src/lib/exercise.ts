@@ -5,7 +5,7 @@ export const ACTIVITIES: Record<string, string> = {
 	Walking: 'hiking-boot',
 	Running: 'running-shoe',
 	Cycling: 'bicycle',
-	Swimming: 'person-swimming',
+	Swimming: 'goggles',
 	Strength: 'flexed-biceps',
 	Yoga: 'lotus',
 	Hiking: 'mountain',

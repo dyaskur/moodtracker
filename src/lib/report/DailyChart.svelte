@@ -172,10 +172,10 @@
 					{@render label(med.label, med.note)}
 					<svg {width} height="14" aria-hidden="true">
 						{#each med.logged as { n, taken, of } (n)}
-							{#if taken >= of}<circle cx={x(n)} cy="7" r="3.7" fill="var(--accent)" />
+							{#if taken >= of}<circle cx={x(n)} cy="7" r="3.7" fill="var(--taken)" />
 							{:else}
 								<circle class="ring" cx={x(n)} cy="7" r="3.1" />
-								{#if taken}<path d="M{x(n)} 3.9a3.1 3.1 0 0 0 0 6.2z" fill="var(--accent)" />{/if}
+								{#if taken}<path d="M{x(n)} 3.9a3.1 3.1 0 0 0 0 6.2z" fill="var(--taken)" />{/if}
 							{/if}
 						{/each}
 					</svg>

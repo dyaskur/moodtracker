@@ -1,8 +1,8 @@
 <script lang="ts">
 	import { settings } from '#lib/settings.svelte.ts';
-	import { THEMES } from '#lib/themes.ts';
+	import { themeOf } from '#lib/themes.ts';
 	/** What a theme draws behind the calendar. It stands still while the page scrolls. */
-	const scenery = $derived(THEMES[settings.beans].scenery);
+	const scenery = $derived(themeOf(settings.beans).scenery);
 </script>
 
 {#if scenery}

@@ -1,4 +1,5 @@
 import type { Scale } from './db.ts';
+import { COLOURS, type Colour, type Tint } from './colours.ts';
 import type { Language } from './text.ts';
 import type { Theme } from './themes.ts';
 import { equal, preferenceKeys, preferencesOf, recoverPreferences, writePreferences, type Preferences } from './sync-db.ts';
@@ -16,6 +17,9 @@ const defaults = {
 	backedUp: '', // the day of the last backup
 	pin: '', // four digits; empty = no lock
 	pinEnds: 0, // when a forgotten PIN stops working; 0 = it wasn't forgotten
+	// These three are for this device only: versions that don't know them would refuse synced settings that have them.
+	colour: { id: 'leaf', hue: COLOURS.leaf.hue, strength: COLOURS.leaf.strength } as { id: Colour } & Tint, // of the app, with its numbers, so that app.html needs no list
+	ownColour: { hue: 275, strength: 1 } as Tint, // the one the person made, kept while another is chosen
 	streak: true, // whether this device's report shows the days in a row
 	widgetMood: null as boolean | null, // whether this phone's widget shows today's mood; null = only without a PIN
 	notifications: {

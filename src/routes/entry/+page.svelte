@@ -22,6 +22,8 @@
 	import Header from '#lib/Header.svelte';
 	import Sheet from '#lib/Sheet.svelte';
 	import { deleteEntry, entries, isMain, saveBlocks, saveEntry, store } from '#lib/store.svelte.ts';
+	import { settings } from '#lib/settings.svelte.ts';
+	import { themeOf } from '#lib/themes.ts';
 	import { t } from '#lib/text.ts';
 
 	// A missing, broken or future date shows today.
@@ -127,6 +129,7 @@
 			{#each [5, 4, 3, 2, 1] as const as mood (mood)}
 				<button aria-label={t(MOODS[mood])} aria-pressed={entry?.mood === mood} onclick={() => rate(mood)}>
 					<Bean {mood} off={!!entry?.mood && entry.mood !== mood} />
+					{#if !themeOf(settings.beans).faces}<small>{t(MOODS[mood])}</small>{/if}
 				</button>
 			{/each}
 		</div>
@@ -165,7 +168,9 @@
 
 	h2 { margin: 0; font-size: 1rem; font-weight: 600; text-align: center; }
 	.beans { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; max-width: 420px; margin: 14px auto 0; }
-	.beans button { padding: 0; border: 0; background: none; }
+	.beans button { display: grid; align-content: start; gap: 6px; min-width: 0; padding: 0; border: 0; background: none; }
+	.beans small { color: var(--muted); font-size: 0.72rem; line-height: 1.15; }
+	.beans [aria-pressed='true'] small { color: var(--text); font-weight: 650; }
 
 	.block { display: flow-root; outline: none; }
 	h3 { margin: 0; font-size: 0.97rem; font-weight: 650; }

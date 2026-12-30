@@ -16,6 +16,9 @@
 	--accent-text: light-dark(#2e7d46, #7ccb8d);
 	--soft: light-dark(#e5f2d6, #3c5744);
 	--soft-text: light-dark(#2c7944, #b9e3c1);
+	--paper: light-dark(#dff0c4, #3d5640); /* of the fortune cookie */
+	--taken: #55ac68;
+	--taken-strong: #37844c; /* a taken dose stays green in every app colour */
 
 	/* Beans. Their own colours are below, one set per theme. */
 	--ink: #1e1e1e; /* faces, and marks on coloured circles */
@@ -75,6 +78,26 @@
 [data-theme='light'] { color-scheme: light; }
 [data-theme='dark'] { color-scheme: dark; }
 
+/* Any other colour for the app, from a --hue and a --strength. Only those two differ, and lightness decides what can be read, so every hue is as readable as the next.
+   Also on a sample in Settings. What means something keeps its colour: beans, levels, sleep, medications and warnings. */
+[data-colour] {
+	--bg: light-dark(oklch(0.962 calc(0.014 * var(--strength)) var(--hue)), oklch(0.215 calc(0.012 * var(--strength)) var(--hue)));
+	--card: light-dark(#ffffff, oklch(0.27 calc(0.015 * var(--strength)) var(--hue)));
+	--faint: light-dark(oklch(0.885 calc(0.016 * var(--strength)) var(--hue)), oklch(0.41 calc(0.018 * var(--strength)) var(--hue)));
+	--line: light-dark(oklch(0.946 calc(0.012 * var(--strength)) var(--hue)), oklch(0.35 calc(0.016 * var(--strength)) var(--hue)));
+	--inset: light-dark(oklch(0.977 calc(0.009 * var(--strength)) var(--hue)), oklch(0.31 calc(0.016 * var(--strength)) var(--hue)));
+	--accent: oklch(0.65 calc(0.13 * var(--strength)) var(--hue));
+	--accent-strong: oklch(0.512 calc(0.125 * var(--strength)) var(--hue));
+	--accent-text: light-dark(oklch(0.485 calc(0.125 * var(--strength)) var(--hue)), oklch(0.79 calc(0.1 * var(--strength)) var(--hue)));
+	--soft: light-dark(oklch(0.94 calc(0.04 * var(--strength)) var(--hue)), oklch(0.41 calc(0.055 * var(--strength)) var(--hue)));
+	--soft-text: light-dark(oklch(0.465 calc(0.12 * var(--strength)) var(--hue)), oklch(0.89 calc(0.06 * var(--strength)) var(--hue)));
+	--paper: light-dark(oklch(0.925 calc(0.055 * var(--strength)) var(--hue)), oklch(0.42 calc(0.055 * var(--strength)) var(--hue)));
+	--day-empty: light-dark(oklch(0.93 calc(0.012 * var(--strength)) var(--hue)), oklch(0.31 calc(0.014 * var(--strength)) var(--hue)));
+	--tile: light-dark(oklch(0.955 calc(0.008 * var(--strength)) var(--hue)), oklch(0.345 calc(0.016 * var(--strength)) var(--hue)));
+	--tile-on: light-dark(oklch(0.957 calc(0.022 * var(--strength)) var(--hue)), oklch(0.925 calc(0.022 * var(--strength)) var(--hue)));
+	--tile-ring: light-dark(oklch(0.89 calc(0.04 * var(--strength)) var(--hue)), transparent);
+}
+
 /* Bean themes: 5 great, 4 good, 3 okay, 2 bad, 1 awful. The shapes are in themes.ts; these colours are here because the charts use them too. */
 :root, [data-beans='classic'] {
 	--mood-5: #fbe68d;
@@ -106,6 +129,27 @@
 	--extra-2: #6ba35a;
 	--extra-1: #7d6354;
 }
+[data-beans='plant'] {
+	--mood-5: #f58fa9;
+	--mood-4: #a9d67f;
+	--mood-3: #5fae62;
+	--mood-2: #b3a04f;
+	--mood-1: #94755a;
+}
+[data-beans='lantern'] {
+	--mood-5: #ffd24f;
+	--mood-4: #f3ab45;
+	--mood-3: #cf8049;
+	--mood-2: #9c7362;
+	--mood-1: #6f7685;
+}
+[data-beans='tea'] {
+	--mood-5: #b8602a;
+	--mood-4: #cf8240;
+	--mood-3: #dfa468;
+	--mood-2: #a9b9b4;
+	--mood-1: #7f9aa6;
+}
 /* The calendar with something drawn behind it: grey text gets darker or lighter, and the space around the tab bar's bean takes the colour of the ground. */
 :root:has(.backdrop) { --muted: light-dark(#4c514a, #b9bcb5); --day-empty: light-dark(#ffffff9c, #ffffff17); }
 [data-beans='sky']:has(.backdrop) { --notch: light-dark(#b3d8bd, #20382f); }
@@ -119,6 +163,7 @@ body {
 	max-width: 600px;
 	margin: 0 auto;
 	background: var(--bg);
+	transition-property: none; /* +layout.svelte reads the new background at once, also with reduced motion */
 	color: var(--text);
 	font-family: system-ui, sans-serif;
 	line-height: 1.4;

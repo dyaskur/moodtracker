@@ -48,7 +48,7 @@ export async function makeBackup({ theme, beans, weekStart, conditions, scales }
 	if (store.saveFailed) throw new Error('Save pending changes before making a backup.');
 	const days = [...entries.values()];
 	const saved = toKey(new Date());
-	const head = { app: 'moodtracker', version: VERSION, saved, settings: { theme, beans, weekStart, conditions, scales }, entries: days, blocks: store.savedBlocks, meds: store.meds, goals: store.goals, plan };
+	const head = { app: 'moodtracker', version: VERSION, saved, settings: { theme, beans: Object.hasOwn(THEMES, beans) ? beans : 'classic', weekStart, conditions, scales }, entries: days, blocks: store.savedBlocks, meds: store.meds, goals: store.goals, plan };
 	if (!valid(head)) throw new Error('Restoring would refuse this backup.'); // better now than when the old phone is gone
 	const parts: BlobPart[] = [`${JSON.stringify(head).slice(0, -1)},"photos":[\n`];
 	let comma = '';

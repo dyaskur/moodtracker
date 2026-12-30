@@ -391,3 +391,102 @@ test('the report counts days in a row, and its mood graph opens and marks days',
 	await expect(flow).toBeVisible();
 	await expect(row).toHaveCount(0);
 });
+
+test('the app takes a ready or a mixed color, keeps it, and stays readable in every one', async ({ page, browser }) => {
+	const accent = () => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--accent-strong') + getComputedStyle(document.body).backgroundColor);
+	await page.goto('/settings');
+	const leaf = await accent();
+	await page.getByRole('button', { name: /App color/ }).click();
+	await page.getByText('Ocean', { exact: true }).click();
+	await expect.poll(accent).not.toBe(leaf);
+	await expect(page.getByRole('slider')).toHaveCount(0);
+	await page.getByText('Your own', { exact: true }).last().click();
+	await page.getByRole('slider', { name: 'Color', exact: true }).fill('320');
+	await page.getByRole('slider', { name: 'Color strength' }).fill('0.6');
+	const own = (on = page) => on.evaluate(() => [document.documentElement.style.getPropertyValue('--hue'), document.documentElement.style.getPropertyValue('--strength'), document.documentElement.hasAttribute('data-colour')]);
+	await expect.poll(() => own()).toEqual(['320', '0.6', true]);
+	await expect(page.locator('meta[name=theme-color]')).toHaveAttribute('content', /^#[0-9a-f]{6}$/); // also for a phone that doesn't know oklch()
+
+	// Before the app itself starts, so nothing flashes green. The service worker would still serve the scripts, so this visit has none.
+	const bare = await browser.newContext({ serviceWorkers: 'block', storageState: await page.context().storageState() });
+	const first = await bare.newPage();
+	await first.route('**/_app/**/*.js', (route) => route.abort());
+	await first.goto('/settings');
+	expect(await own(first)).toEqual(['320', '0.6', true]);
+	await expect(first.getByRole('button')).toHaveCount(0); // the app didn't start
+	await bare.close();
+	await page.reload();
+	await expect(page.getByRole('button', { name: /App color/ })).toContainText('Your own');
+
+	// The status bar follows, also with less motion, when every change is a very short transition.
+	await page.emulateMedia({ reducedMotion: 'reduce' });
+	await page.getByRole('button', { name: /App color/ }).click();
+	const bar = () => page.locator('meta[name=theme-color]').getAttribute('content');
+	const before = await bar();
+	await page.getByText('Rose', { exact: true }).click();
+	await expect.poll(bar).not.toBe(before);
+	const rose = await bar();
+	await page.getByText('Ocean', { exact: true }).click();
+	await expect.poll(bar).not.toBe(rose);
+	await page.getByText('Rose', { exact: true }).click();
+	await expect.poll(bar).toBe(rose);
+	await page.keyboard.press('Escape');
+	await page.emulateMedia({ reducedMotion: null });
+
+	const worst = await page.evaluate(() => {
+		const root = document.documentElement;
+		const probe = document.body.appendChild(document.createElement('p'));
+		const context = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
+		const light = (name: string) => {
+			probe.style.color = name.startsWith('#') ? name : `var(${name})`;
+			context.fillStyle = getComputedStyle(probe).color;
+			context.fillRect(0, 0, 1, 1);
+			const [r, g, b] = [...context.getImageData(0, 0, 1, 1).data].map((n) => (n / 255 <= 0.04045 ? n / 255 / 12.92 : ((n / 255 + 0.055) / 1.055) ** 2.4));
+			return 0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05;
+		};
+		const pairs = [['#fff', '--accent-strong'], ['--soft-text', '--soft'], ['--soft-text', '--paper'], ...['--bg', '--card', '--inset'].flatMap((back) => [['--accent-text', back], ['--muted', back], ['--text', back]]), ['--muted', '--tile']];
+		let worst = { contrast: 99, where: '' };
+		for (const theme of ['light', 'dark']) for (let hue = 0; hue < 360; hue += 15) for (const strength of [0, 0.7, 1.4]) {
+			root.dataset.theme = theme;
+			root.style.setProperty('--hue', `${hue}`);
+			root.style.setProperty('--strength', `${strength}`);
+			for (const [text, back] of pairs) {
+				const [a, b] = [light(text), light(back)];
+				const contrast = Math.max(a, b) / Math.min(a, b);
+				if (contrast < worst.contrast) worst = { contrast, where: `${text} on ${back}, ${theme}, hue ${hue}, strength ${strength}` };
+			}
+		}
+		return worst;
+	});
+	expect(worst.contrast, worst.where).toBeGreaterThanOrEqual(4.5);
+});
+
+test('a mood theme without faces names the moods, also in the picture of the month', async ({ page }) => {
+	await page.goto('/settings');
+	await page.getByRole('button', { name: /Mood theme/ }).click();
+	const themes = page.getByRole('dialog');
+	for (const name of ['Beans', 'Sky', 'Garden', 'Growing plant', 'Lantern', 'Cup of tea']) await expect(themes.getByText(name, { exact: true })).toBeAttached();
+	await themes.getByText('Cup of tea', { exact: true }).click();
+	await page.goto('/entry');
+	await expect(page.locator('.beans')).toContainText('awful');
+	await page.getByRole('button', { name: 'good', exact: true }).click();
+	await expect.poll(() => page.evaluate(() => new Promise<number>((done) => {
+		const open = indexedDB.open('moodtracker');
+		open.onsuccess = () => {
+			const count = open.result.transaction('entries').objectStore('entries').count();
+			count.onsuccess = () => { open.result.close(); done(count.result); };
+		};
+	}))).toBe(1); // a reload can overtake the save
+	await page.reload();
+	await expect(page.getByRole('button', { name: 'good', exact: true })).toHaveAttribute('aria-pressed', 'true');
+	await expect(page.locator('.beans')).toContainText('awful');
+	await page.goto('/report');
+	await page.getByRole('button', { name: 'Share this month' }).click();
+	const picture = page.getByRole('dialog').locator('img');
+	await expect.poll(() => picture.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBe(1080);
+	await page.goto('/settings');
+	await page.getByRole('button', { name: /Mood theme/ }).click();
+	await themes.getByText('Beans', { exact: true }).click();
+	await page.goto('/entry');
+	await expect(page.locator('.beans')).not.toContainText('awful');
+});

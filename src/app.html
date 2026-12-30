@@ -11,7 +11,12 @@
 		<link rel="apple-touch-icon" href="/app-icons/apple-touch-icon.png" />
 		<script>
 			// Runs before the first paint, so a chosen dark theme never flashes white. From then on +layout.svelte does this.
-			const theme = JSON.parse(localStorage.getItem('settings') ?? '{}').theme ?? 'system';
+			const { theme = 'system', colour } = JSON.parse(localStorage.getItem('settings') ?? '{}');
+			if (colour && colour.id !== 'leaf') {
+				document.documentElement.toggleAttribute('data-colour', true);
+				document.documentElement.style.setProperty('--hue', colour.hue);
+				document.documentElement.style.setProperty('--strength', colour.strength);
+			}
 			document.documentElement.dataset.theme = theme;
 			if (theme === 'dark' || (theme === 'system' && matchMedia('(prefers-color-scheme: dark)').matches)) document.querySelector('[name=theme-color]').content = '#1c1c1c';
 		</script>
