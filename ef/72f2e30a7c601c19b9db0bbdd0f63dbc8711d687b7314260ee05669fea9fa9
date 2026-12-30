@@ -1,0 +1,19 @@
+src/lib/WearSync.svelte
+  s_bfaa015b39861a::t_07112a1985ecaa 35-36,58
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "ef72f2e30a7c601c19b9db0bbdd0f63dbc8711d687b7314260ee05669fea9fa9",
+  "prompts": {},
+  "sessions": {
+    "s_bfaa015b39861a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4ab34325-7b54-485f-84e3-8ac176f4affb",
+        "model": "unknown"
+      },
+      "human_author": "unknown"
+    }
+  }
+}
