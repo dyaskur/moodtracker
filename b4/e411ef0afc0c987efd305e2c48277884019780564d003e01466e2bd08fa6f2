@@ -1,0 +1,21 @@
+src/lib/merge.test.ts
+  s_15d67789bc3474::t_6086462eca75ce 59-82
+src/lib/merge.ts
+  s_15d67789bc3474::t_6086462eca75ce 34-43,47,83-84,90,93-94,100-107,109-112
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "b4e411ef0afc0c987efd305e2c48277884019780564d003e01466e2bd08fa6f2",
+  "prompts": {},
+  "sessions": {
+    "s_15d67789bc3474": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ba981bd6-069a-44d8-95d3-58833e73faaf",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Muhammad Dyas Yaskur <dyas@yaskur.com>"
+    }
+  }
+}
