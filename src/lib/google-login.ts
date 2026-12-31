@@ -19,7 +19,7 @@ export async function pickAccount(): Promise<'connected' | 'cancelled' | 'unavai
 		const { idToken } = await Google.signIn({ nonce, clientId });
 		const { token } = await post('auth/native', { idToken });
 		if (typeof token !== 'string' || !HEX.test(token)) return 'unavailable';
-		keepToken(token);
+		await keepToken(token);
 		return 'connected';
 	} catch (error) { return error instanceof Error && error.message === 'cancelled' ? 'cancelled' : 'unavailable'; }
 }

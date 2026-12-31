@@ -44,7 +44,6 @@ keytool -genkeypair -keystore ~/.mood-signing/upload.p12 -storetype PKCS12 -alia
 
 - The Data safety and Health apps forms, described below
 - The browser's way back into the app through verified App Links instead of `com.yaskur.moodtracker://`. They need the SHA-256 of Google's app signing key, shown in Play Console after the first upload
-- The login token kept out of Android backups
 - The checks on real devices in [Home Screen check-in](home-widgets.md), [Wear OS](wear-os.md) and [Android notifications](android-notifications.md)
 
 ## Privacy policy and account deletion

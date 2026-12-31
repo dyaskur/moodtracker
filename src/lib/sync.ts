@@ -227,9 +227,9 @@ export async function disconnectCloud() {
 		await db.cloud.update('account', { enabled: false });
 		// Local pause must work offline; an expired server session is harmless until explicitly reconnected.
 		try { await request('auth/logout', { method: 'POST' }); } catch { /* paused locally */ }
-		forgetToken();
 		sync.session = undefined;
 		sync.error = '';
+		await forgetToken();
 	});
 }
 
@@ -253,7 +253,7 @@ export async function deleteCloudAccount(expected: string) {
 			}
 		}
 		deleting = undefined;
-		forgetToken();
+		await forgetToken().catch(() => {}); // it stopped working with the account
 		forgetPurchase();
 		sync.session = undefined;
 		sync.error = '';
