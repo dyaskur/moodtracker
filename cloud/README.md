@@ -32,7 +32,7 @@ Sign in, then confirm the account before uploading the journal. Disconnect pause
 
 The website uses the API from its own origin. `APP_ORIGIN` has no trailing slash. Every write must include that origin in its `Origin` header. Production cookies use `Secure`, `HttpOnly`, `SameSite=Lax` and the `__Host-` prefix. CORS is limited to the phone app, below.
 
-The phone app's web view has the origin `https://localhost` (Android) or `capacitor://localhost` (iOS). Only these two get CORS, without credentials. Their cookies are ignored: they send the session as `Authorization: Bearer <token>`. Google refuses to sign in inside a web view, so the app logs in through the phone's browser:
+The phone app's web view has the origin `https://localhost` (Android) or `capacitor://localhost` (iOS). Only these two get CORS, without credentials. Their cookies are ignored: they send the session as `Authorization: Bearer <token>`. Android keeps that token in the app's no-backup folder, so a restored backup or a new phone brings the journal but asks to sign in again. iOS still keeps it in the web view's storage. Google refuses to sign in inside a web view, so the app logs in through the phone's browser:
 
 1. The app makes a random 64-digit hex verifier and opens `/api/auth/google?app=<SHA-256 of the verifier, in hex>`. Google always asks which account to use.
 2. The callback opens `com.yaskur.moodtracker://auth?code=<code>`, or `?error=login_failed`. It sets no session in the browser.
