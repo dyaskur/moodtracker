@@ -26,7 +26,7 @@ export async function finishLogin(link: string): Promise<'connected' | 'login_fa
 		});
 		const { token } = await response.json();
 		if (!response.ok || typeof token !== 'string' || !HEX.test(token)) return 'login_failed';
-		keepToken(token);
+		await keepToken(token);
 		return 'connected';
 	} catch { return 'login_failed'; }
 }

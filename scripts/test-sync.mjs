@@ -101,7 +101,9 @@ test('two local devices sync through Workers, D1 and R2 without losing offline e
 	assert.equal((await db.prepare('SELECT COUNT(*) AS n FROM records').first()).n, 0);
 	await connect(a.page);
 	await shot(a.page, 'sync-connected');
+	await expect(a.page.getByRole('button', { name: 'Undo connecting' })).toBeHidden(); // the cloud was empty
 	await connect(b.page);
+	await expect(b.page.getByRole('button', { name: 'Undo connecting' })).toBeHidden(); // the device was empty
 	await b.page.goto(`${origin}/entry?date=2026-12-27`);
 	await expect(note(b.page)).toHaveValue('A quiet morning before connecting');
 
@@ -237,7 +239,60 @@ test('two local devices sync through Workers, D1 and R2 without losing offline e
 		await run(b.page, 'synchronize');
 		assert.deepEqual(await state(b.page), joined);
 		await run(a.page, 'synchronize'); // the tests below edit this day there
+		// Changes since then, and a photo that only the kept copy still has.
+		await old.page.evaluate(async () => {
+			const { deleteEntry, saveEntry } = await import('/src/lib/store.svelte.ts');
+			await saveEntry('2026-12-27', (day) => { day.photos = []; });
+			await (await import('/src/lib/db.ts')).db.photos.delete('old-photo');
+			await deleteEntry('2026-12-20');
+		});
+		await run(old.page, 'synchronize');
+		await old.page.reload();
+		await old.page.getByRole('button', { name: 'Undo connecting' }).click();
+		await shot(old.page, 'sync-undo', old.page.getByRole('dialog', { name: 'Undo connecting?' }));
+		const records = async () => (await db.prepare("SELECT kind, id, revision FROM records WHERE user_id = 'alice' ORDER BY kind, id").all()).results;
+		const before = await records();
+		await old.page.getByRole('button', { name: 'Put it back' }).click();
+		await expect(old.page.getByText('This device is back as it was before you connected it.')).toBeVisible();
+		const original = { note: 'Written on the old phone', mood: 4, photos: ['old-photo'], other: 'Only on the old phone', plan: 'Call my sister', icon: 'old-icon', week: 1, bytes: true };
+		assert.deepEqual(await state(old.page), original);
+		await old.page.reload();
+		await old.page.getByRole('button', { name: 'Connect this journal', exact: true }).waitFor();
+		assert.deepEqual(await state(old.page), original);
+		assert.equal(await old.page.evaluate(async () => { const { db } = await import('/src/lib/db.ts'); return (await import('/src/lib/settings.svelte.ts')).settings.weekStart * 10 + await db.cloud.count() + await db.outbox.count() + await db.before.count(); }), 10);
+		assert.deepEqual(await records(), before);
+		await run(a.page, 'synchronize');
 		await old.context.close();
+	});
+
+	await t.test('an interrupted first upload keeps the undo until it is known that nothing was combined', async () => {
+		await db.prepare("INSERT INTO users VALUES ('carol', 'carol', 'carol@example.test')").run();
+		const open = async (text) => {
+			await db.prepare('INSERT INTO sessions VALUES (?, ?, ?)').bind(token(token(text)), 'carol', Math.floor(Date.now() / 1000) + 3600).run();
+			const phone = await device(text);
+			await phone.page.goto(`${origin}/settings`);
+			await phone.page.evaluate(async (text) => (await import('/src/lib/store.svelte.ts')).saveEntry('2026-12-10', (day) => { day.note = text; }), text);
+			return phone;
+		};
+		const joined = (page) => page.evaluate(async () => { const { db } = await import('/src/lib/db.ts'); return [!!(await db.cloud.get('account')).joined, await db.before.count()]; });
+		const first = await open('first phone');
+		const second = await open('second phone');
+		await first.context.route('**/api/operations', (route) => route.abort());
+		await run(first.page, 'connectCloud', 'carol').catch(() => {}); // the cloud was empty, but nothing was uploaded
+		assert.deepEqual(await joined(first.page), [true, 1]);
+		await run(second.page, 'connectCloud', 'carol');
+		await idle(second.page);
+		assert.deepEqual(await joined(second.page), [false, 0]);
+		await first.context.unroute('**/api/operations');
+		await run(first.page, 'synchronize');
+		await idle(first.page);
+		const read = () => first.page.evaluate(async () => (await (await import('/src/lib/db.ts')).db.entries.get('2026-12-10')).note);
+		assert.equal(await read(), 'first phone\n\nsecond phone');
+		assert.deepEqual(await joined(first.page), [true, 1]);
+		await run(first.page, 'undoConnect');
+		assert.equal(await read(), 'first phone');
+		await first.context.close();
+		await second.context.close();
 	});
 
 	await t.test('first connection refuses a session different from the confirmed account', async () => {

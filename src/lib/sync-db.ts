@@ -9,7 +9,9 @@ export interface Preferences {
 }
 export const preferencesOf = (value: Preferences): Preferences => Object.fromEntries(preferenceKeys.map((key) => [key, value[key]])) as unknown as Preferences;
 export type Data = Entry | Block | Med | Goal | PlanStep | Preferences | null;
-export interface CloudAccount { id: 'account'; accountId: string; email: string; enabled: boolean; cursor: number; synced?: number }
+export interface CloudAccount { id: 'account'; accountId: string; email: string; enabled: boolean; cursor: number; synced?: number; /** When it was connected, while that can be undone. */ joined?: number; /** Whether anything from another device came in since then. */ foreign?: true }
+/** Its photos are those in cloudPhotos, which keeps the bytes of every day that was here when it was connected. */
+export interface Before { id: 'before'; entries: Entry[]; blocks: Block[]; meds: Med[]; goals: Goal[]; plan: PlanStep[]; preferences: Preferences }
 export interface CloudRecord { key: string; kind: Kind; id: string; revision: number; data: Data }
 export interface Pending extends CloudRecord { operationId: string; next?: Data; conflict?: CloudRecord; rejected?: 'too_large' | 'invalid_record' | 'storage_full'; /** Bytes of the photo that didn't fit. */ needs?: number }
 export const keyOf = (account: string, kind: Kind, id: string) => JSON.stringify([account, kind, id]);
@@ -82,7 +84,7 @@ export async function trackedRestore(save: () => Promise<void>) {
 
 /** Ends the tie with an account that no longer exists. The journal itself stays. */
 export const releaseAccount = () => db.transaction('rw', db.tables, async () => {
-	await Promise.all([db.cloud, db.cloudRecords, db.outbox, db.cloudPhotos].map((table) => table.clear()));
+	await Promise.all([db.cloud, db.cloudRecords, db.outbox, db.cloudPhotos, db.before].map((table) => table.clear()));
 	await deleteUnusedPhotos(await db.photos.toCollection().primaryKeys()); // those of a cloud version that was waiting for a choice
 });
 
@@ -98,12 +100,46 @@ export async function bindAccount(account: { id: string; email: string }, prefer
 		let previous = await db.cloud.get('account');
 		if (previous && replaced(previous, account)) { await releaseAccount(); previous = undefined; }
 		if (previous && previous.accountId !== account.id) throw new Error('account_mismatch');
-		const next: CloudAccount = { id: 'account', accountId: account.id, email: account.email, enabled: true, cursor: previous?.cursor ?? 0, synced: previous?.synced };
+		const next: CloudAccount = { id: 'account', accountId: account.id, email: account.email, enabled: true, cursor: previous?.cursor ?? 0, synced: previous?.synced, joined: previous?.joined, foreign: previous?.foreign };
 		await db.cloud.put(next);
 		if (previous) return;
+		const [entries, blocks, meds, goals, plan] = await Promise.all([db.entries.toArray(), db.blocks.toArray(), db.meds.toArray(), db.goals.toArray(), db.plan.toArray()]);
+		if (entries.length || meds.length || goals.length || plan.length) { // otherwise there is nothing to go back to
+			await db.before.put({ id: 'before', entries, blocks, meds, goals, plan, preferences });
+			await db.cloud.update('account', { joined: Date.now() });
+		}
 		await db.preferences.put({ id: 'preferences', data: preferences });
 		for (const kind of KINDS) for (const item of await tableOf(kind).toArray()) await queue(next, kind, idOf(kind, item), kind === 'settings' ? item.data : item);
 	});
+}
+
+/** How long the journal from before a connection can be put back. After that it would replace weeks of new days. */
+export const UNDO_DAYS = 30;
+export const undoEnds = (joined: number) => joined + UNDO_DAYS * 86_400_000;
+export const undoable = (account?: CloudAccount) => !!account?.joined && Date.now() < undoEnds(account.joined);
+
+/** Drops the copy once nobody needs it: too old, or everything here reached a cloud that had nothing to combine with. */
+export const cleanBefore = () => db.transaction('rw', db.cloud, db.before, db.outbox, async () => {
+	const account = await db.cloud.get('account');
+	if (!account?.joined || (undoable(account) && (account.foreign || await db.outbox.count()))) return;
+	await db.before.clear();
+	await db.cloud.update('account', { joined: undefined });
+});
+
+/** Puts back the journal as it was before it was connected, and ends the tie, or the next sync would combine the two again. Call in a transaction. */
+export async function restoreBefore() {
+	const before = await db.before.get('before');
+	const account = await db.cloud.get('account');
+	if (!before || !undoable(account)) throw new Error('undo_gone');
+	const ids = before.entries.flatMap((day) => day.photos);
+	const kept = await db.cloudPhotos.bulkGet(ids.map((id) => keyOf(account!.accountId, 'entries', id)));
+	if (kept.some((photo) => !photo)) throw new Error('photo_unavailable');
+	const tables = [db.entries, db.blocks, db.meds, db.goals, db.plan, db.photos, db.cloud, db.cloudRecords, db.outbox, db.cloudPhotos, db.before];
+	await Promise.all(tables.map((table) => table.clear()));
+	await db.photos.bulkPut(ids.map((id, i) => ({ id, jpeg: kept[i]!.jpeg })));
+	await Promise.all([db.entries.bulkPut(before.entries), db.blocks.bulkPut(before.blocks), db.meds.bulkPut(before.meds), db.goals.bulkPut(before.goals), db.plan.bulkPut(before.plan)]);
+	await db.preferences.put({ id: 'preferences', data: before.preferences });
+	await db.meta.put({ id: 'cloud-preferences', value: JSON.stringify(before.preferences) }); // the settings follow from this, also after a crash
 }
 
 /** Saves what both versions became, based on the one in the cloud. Call in a transaction, with the photos of both on this device. */

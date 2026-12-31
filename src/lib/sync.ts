@@ -7,7 +7,7 @@ import { db, newId, type Entry } from './db.ts';
 import { combine } from './merge.ts';
 import { applyCloudPreferences, preferenceSave, savePreferences, settings } from './settings.svelte.ts';
 import { changeEverything, store } from './store.svelte.ts';
-import { adopt, bindAccount, chooseVersion, equal, KINDS, keyOf, preferencesOf, putRecord, releaseAccount, replaced, type CloudAccount, type CloudRecord, type Pending } from './sync-db.ts';
+import { adopt, bindAccount, chooseVersion, cleanBefore, equal, KINDS, keyOf, preferencesOf, putRecord, releaseAccount, replaced, restoreBefore, type CloudAccount, type CloudRecord, type Pending } from './sync-db.ts';
 import { sync } from './sync-state.svelte.ts';
 export { sync } from './sync-state.svelte.ts';
 
@@ -86,6 +86,7 @@ async function pull(account: CloudAccount) {
 				if (previous && previous.revision >= record.revision) continue;
 				await db.cloudRecords.put(record);
 				const pending = await db.outbox.get(record.key);
+				if (!pending || !equal(pending.data, record.data)) await db.cloud.update('account', { foreign: true }); // the same data is our own, from a request without an answer
 				// Retain bytes only for an adopted entry or an explicit cloud conflict.
 				if (!pending || pending.conflict) await keepPhotos(record, files);
 				if (!pending) await putRecord(record);
@@ -155,6 +156,7 @@ async function push(account: CloudAccount, pending: Pending, everyPhoto = false)
 		if (result.status === 'conflict' && previous && previous.revision > record.revision) record = previous;
 		const mine = 'next' in latest ? latest.next! : latest.data;
 		if (result.status === 'conflict' && !equal(mine, record.data)) {
+			await db.cloud.update('account', { foreign: true });
 			const joined = join ? combine(record.kind, record.id, mine, record.data, await db.entries.toArray(), await db.cloudRecords.toArray()) : undefined;
 			if (joined !== undefined) {
 				await keepPhotos(record, files);
@@ -204,6 +206,7 @@ export async function synchronize() {
 			}
 			await pull(account);
 			await db.cloud.update('account', { synced: Date.now() });
+			await cleanBefore();
 		});
 	} catch (error) { sync.error = error instanceof Error ? error.message : 'connection_failed'; }
 	finally {
@@ -222,14 +225,24 @@ export async function connectCloud(expectedAccount: string) {
 	await synchronize();
 }
 
+/** Puts this device back as it was before it was connected. The account keeps the combined journal. */
+export async function undoConnect() {
+	await navigator.locks.request('moodtracker-sync', async () => {
+		const refreshed = await changeEverything(restoreBefore);
+		sync.error = '';
+		await applyCloudPreferences();
+		if (!refreshed) throw new Error('reload_required');
+	});
+}
+
 export async function disconnectCloud() {
 	await navigator.locks.request('moodtracker-sync', async () => {
 		await db.cloud.update('account', { enabled: false });
 		// Local pause must work offline; an expired server session is harmless until explicitly reconnected.
 		try { await request('auth/logout', { method: 'POST' }); } catch { /* paused locally */ }
-		forgetToken();
 		sync.session = undefined;
 		sync.error = '';
+		await forgetToken();
 	});
 }
 
@@ -253,7 +266,7 @@ export async function deleteCloudAccount(expected: string) {
 			}
 		}
 		deleting = undefined;
-		forgetToken();
+		await forgetToken().catch(() => {}); // it stopped working with the account
 		forgetPurchase();
 		sync.session = undefined;
 		sync.error = '';
@@ -315,6 +328,7 @@ export function startSync() {
 		}, error() { sync.error = 'local_save_failed'; }
 	});
 	const start = async () => {
+		void cleanBefore().catch(() => {}); // also while sync is paused
 		if (unfinished()) try {
 			await checkSession();
 			if (sync.session) { await restorePurchases(sync.session.id); await checkSession(); }
