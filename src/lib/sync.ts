@@ -4,10 +4,11 @@ import { MAX_RECORD, validCloudData } from './cloud-contract.ts';
 import { imageType } from './image-type.ts';
 import { findPurchases, forgetPurchase, restorePurchases, unfinished } from './play-store.ts';
 import { db, newId, type Entry } from './db.ts';
+import { tidyMeds } from './join-meds.ts';
 import { combine } from './merge.ts';
 import { applyCloudPreferences, preferenceSave, savePreferences, settings } from './settings.svelte.ts';
 import { changeEverything, store } from './store.svelte.ts';
-import { adopt, bindAccount, chooseVersion, cleanBefore, equal, KINDS, keyOf, preferencesOf, putRecord, releaseAccount, replaced, restoreBefore, type CloudAccount, type CloudRecord, type Pending } from './sync-db.ts';
+import { adopt, bindAccount, chooseVersion, cleanBefore, deleteUnusedPhotos, equal, KINDS, keyOf, preferencesOf, putRecord, releaseAccount, replaced, restoreBefore, type CloudAccount, type CloudRecord, type Pending } from './sync-db.ts';
 import { sync } from './sync-state.svelte.ts';
 export { sync } from './sync-state.svelte.ts';
 
@@ -32,7 +33,7 @@ export async function checkSession() {
 	sync.session = { id: account.id, email: account.email, ...(billing && { billing }) };
 }
 
-function checked(account: CloudAccount, value: unknown): CloudRecord {
+function checked(account: { accountId: string }, value: unknown): CloudRecord {
 	const record = value as CloudRecord;
 	if (!record || !KINDS.includes(record.kind) || typeof record.id !== 'string'
 		|| !Number.isSafeInteger(record.revision) || record.revision < 0 || !validCloudData(record.kind, record.id, record.data)) throw new Error('invalid_response');
@@ -72,12 +73,31 @@ async function keepPhotos(record: CloudRecord, files: Map<string, ArrayBuffer>) 
 	}
 }
 
+/** The changes after the cursor, at most 100 at a time. */
+async function changes({ accountId, cursor }: { accountId: string; cursor: number }): Promise<{ records: CloudRecord[]; cursor: number; hasMore: boolean }> {
+	const page = await (await request(`changes?cursor=${cursor}`, undefined, accountId)).json();
+	if (!Array.isArray(page.changes) || page.changes.length > 100 || typeof page.hasMore !== 'boolean'
+		|| !Number.isSafeInteger(page.cursor) || page.cursor < cursor || (page.hasMore && page.cursor === cursor)) throw new Error('invalid_response');
+	return { records: page.changes.map((value: unknown) => checked({ accountId }, value)), cursor: page.cursor, hasMore: page.hasMore };
+}
+
+/** How many days are only here, only in the account, and in both. Changes nothing, here or there. */
+export async function previewConnect(accountId: string) {
+	const cloud = new Set<string>();
+	for (let page = { cursor: 0, hasMore: true }; page.hasMore;) {
+		const next = await changes({ accountId, cursor: page.cursor });
+		for (const { kind, id, data } of next.records) if (kind === 'entries') { if (data) cloud.add(id); else cloud.delete(id); }
+		page = next;
+	}
+	const here = await db.entries.toCollection().primaryKeys();
+	const both = here.filter((date) => cloud.has(date)).length;
+	return { here: here.length - both, cloud: cloud.size - both, both };
+}
+
 async function pull(account: CloudAccount) {
 	for (;;) {
-		const page = await (await request(`changes?cursor=${account.cursor}`, undefined, account.accountId)).json();
-		if (!Array.isArray(page.changes) || page.changes.length > 100 || typeof page.hasMore !== 'boolean'
-			|| !Number.isSafeInteger(page.cursor) || page.cursor < account.cursor || (page.hasMore && page.cursor === account.cursor)) throw new Error('invalid_response');
-		const records = page.changes.map((value: unknown) => checked(account, value));
+		const page = await changes(account);
+		const { records } = page;
 		const files = new Map<string, ArrayBuffer>();
 		for (const record of records) await photos(account, record, files);
 		if (records.length) await apply(async () => {
@@ -195,6 +215,7 @@ export async function synchronize() {
 			const { billing } = sync.session;
 			if (billing?.plan === 'free') throw new Error('payment_required');
 			await pull(account);
+			await tidyMeds();
 			// Room for more photos again, after an upgrade or a cleanup.
 			const room = billing ? billing.limit - billing.used : Infinity;
 			await db.outbox.filter((item) => item.rejected === 'storage_full' && (item.needs ?? 0) <= room).modify((item) => { delete item.rejected; delete item.needs; });
@@ -216,12 +237,12 @@ export async function synchronize() {
 	}
 }
 
-export async function connectCloud(expectedAccount: string) {
+export async function connectCloud(expectedAccount: string, from?: string) {
 	await checkSession();
 	if (!sync.session) throw new Error('login_required');
 	if (sync.session.id !== expectedAccount) throw new Error('account_changed');
 	const account = { id: sync.session.id, email: sync.session.email };
-	await navigator.locks.request('moodtracker-sync', () => bindAccount(account, preferencesOf(JSON.parse(JSON.stringify(settings)))));
+	await navigator.locks.request('moodtracker-sync', () => bindAccount(account, preferencesOf(JSON.parse(JSON.stringify(settings))), from));
 	await synchronize();
 }
 
@@ -276,7 +297,18 @@ export async function deleteCloudAccount(expected: string) {
 	});
 }
 
-export async function resolveCloud(expected: Pending, choice: 'mine' | 'cloud' | 'both') {
+/** The photos of the version in the cloud, so that the person can see what there is to choose from. */
+export async function loadPhotos({ key, conflict }: Pending) {
+	const account = await db.cloud.get('account');
+	if (!account || !conflict) return;
+	const files = await photos(account, conflict);
+	await db.transaction('rw', db.outbox, db.photos, async () => {
+		if (equal((await db.outbox.get(key))?.conflict, conflict)) await keepPhotos(conflict, files); // otherwise nothing would remove them again
+	});
+}
+
+/** `keep` names the photos to keep when both versions together have too many for one day. */
+export async function resolveCloud(expected: Pending, choice: 'mine' | 'cloud' | 'both', keep?: string[]) {
 	// Snapshot the versions the person chose, before waiting for another tab's sync lock.
 	expected = JSON.parse(JSON.stringify(expected));
 	await navigator.locks.request('moodtracker-sync', async () => {
@@ -285,7 +317,8 @@ export async function resolveCloud(expected: Pending, choice: 'mine' | 'cloud' |
 		const files = choice === 'mine' ? new Map<string, ArrayBuffer>() : await photos(account, expected.conflict);
 		await apply(async () => {
 			if (choice !== 'mine') await keepPhotos(expected.conflict!, files);
-			await chooseVersion(expected, choice === 'both' ? (...versions) => combine(expected.kind, expected.id, ...versions) : choice === 'mine');
+			await chooseVersion(expected, choice === 'both' ? (...versions) => combine(expected.kind, expected.id, ...versions, keep) : choice === 'mine');
+			if (expected.kind === 'entries') await deleteUnusedPhotos([expected.data, expected.next, expected.conflict!.data].flatMap((day) => (day as Entry | null | undefined)?.photos ?? []));
 		});
 	});
 	await synchronize();

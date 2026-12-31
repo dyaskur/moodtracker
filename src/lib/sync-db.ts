@@ -95,10 +95,11 @@ export const replaced = (previous: { accountId: string; email: string }, account
 export const mismatched = (previous: { accountId: string; email: string }, account: { id: string; email: string }) =>
 	previous.accountId !== account.id && !replaced(previous, account);
 
-export async function bindAccount(account: { id: string; email: string }, preferences: Preferences) {
+/** `from` is the account that the person agreed to leave. Without it, a journal never goes to someone else's account. */
+export async function bindAccount(account: { id: string; email: string }, preferences: Preferences, from?: string) {
 	await db.transaction('rw', db.tables, async () => {
 		let previous = await db.cloud.get('account');
-		if (previous && replaced(previous, account)) { await releaseAccount(); previous = undefined; }
+		if (previous && (replaced(previous, account) || (previous.accountId !== account.id && previous.accountId === from))) { await releaseAccount(); previous = undefined; }
 		if (previous && previous.accountId !== account.id) throw new Error('account_mismatch');
 		const next: CloudAccount = { id: 'account', accountId: account.id, email: account.email, enabled: true, cursor: previous?.cursor ?? 0, synced: previous?.synced, joined: previous?.joined, foreign: previous?.foreign };
 		await db.cloud.put(next);

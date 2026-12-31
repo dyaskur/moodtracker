@@ -90,6 +90,7 @@ test('two local devices sync through Workers, D1 and R2 without losing offline e
 		});
 		await page.getByRole('button', { name: 'Connect this journal', exact: true }).click();
 		await expect(page.getByRole('dialog')).toContainText('alice@example.test');
+		await expect(page.getByRole('dialog')).not.toContainText('Comparing');
 		await shot(page, 'sync-confirm', page.getByRole('dialog', { name: 'Connect this journal' }));
 		await page.getByRole('button', { name: 'Confirm and sync' }).click();
 		await expect(page.getByRole('dialog', { name: 'Connect this journal' })).toBeHidden({ timeout: 20_000 });
@@ -295,6 +296,88 @@ test('two local devices sync through Workers, D1 and R2 without losing offline e
 		await second.context.close();
 	});
 
+	await t.test('a day with too many photos can be combined after choosing which ones to keep', async () => {
+		const date = '2026-12-15';
+		const add = (page, ids, mood) => page.evaluate(async ({ date, ids, mood }) => {
+			const { saveEntry } = await import('/src/lib/store.svelte.ts');
+			const { db } = await import('/src/lib/db.ts');
+			for (const [i, id] of ids.entries()) {
+				const canvas = document.createElement('canvas'); canvas.width = canvas.height = 40;
+				const pen = canvas.getContext('2d'); pen.fillStyle = `hsl(${(mood * 70 + i * 40) % 360} 70% 60%)`; pen.fillRect(0, 0, 40, 40);
+				const jpeg = await (await fetch(canvas.toDataURL('image/jpeg'))).arrayBuffer();
+				await saveEntry(date, (day) => { day.mood = mood; day.icons = ['walk']; day.note = `Note ${mood}`; day.photos = [...day.photos, id]; }, { id, save: () => db.photos.put({ id, jpeg }) });
+			}
+		}, { date, ids, mood });
+		const kept = (page) => page.evaluate(async (date) => {
+			const { db } = await import('/src/lib/db.ts');
+			return { day: await db.entries.get(date), stored: (await db.photos.toCollection().primaryKeys()).filter((id) => /^[ab]-photo/.test(id)).sort() };
+		}, date);
+		await a.context.route('**/api/**', (route) => route.abort());
+		await add(b.page, ['b-photo-1', 'b-photo-2'], 2);
+		await run(b.page, 'synchronize');
+		await add(a.page, ['a-photo-1', 'a-photo-2'], 4);
+		await a.context.unroute('**/api/**');
+		await run(a.page, 'synchronize');
+		await a.page.goto(`${origin}/settings`);
+		const article = a.page.locator('.cloud article');
+		await expect(article.locator('.versions img')).toHaveCount(4); // also the ones that were only in the cloud
+		await expect(article.getByRole('button', { name: 'Combine both' })).toBeHidden();
+		await shot(a.page, 'sync-photo-conflict', article);
+		await article.getByRole('button', { name: 'Combine and choose photos' }).click();
+		const sheet = a.page.getByRole('dialog', { name: 'Choose up to 3 photos' });
+		await expect(sheet.getByRole('button', { name: 'Combine both' })).toBeDisabled();
+		for (const n of [1, 2, 3]) await sheet.getByRole('button', { name: `Keep photo ${n}` }).click();
+		await expect(sheet.getByRole('button', { name: 'Keep photo 4' })).toBeDisabled();
+		await shot(a.page, 'sync-choose-photos', sheet);
+		await sheet.getByRole('button', { name: 'Combine both' }).click();
+		await expect(sheet).toBeHidden();
+		await idle(a.page);
+		await run(b.page, 'synchronize');
+		for (const page of [a.page, b.page]) {
+			const { day } = await kept(page);
+			assert.deepEqual(day.photos.toSorted(), ['a-photo-1', 'a-photo-2', 'b-photo-1']);
+			assert.equal(day.mood, 4);
+			assert.equal(day.note, 'Note 2\n\nNote 4');
+		}
+		assert.deepEqual((await kept(a.page)).stored, ['a-photo-1', 'a-photo-2', 'b-photo-1']); // nothing left behind
+	});
+
+	await t.test('a medication added on two devices can be joined, also when the other one logs it meanwhile', async () => {
+		const act = (page, body) => page.evaluate(body);
+		for (const [page, id] of [[a.page, 'med-a'], [b.page, 'med-b']]) await page.evaluate(async (id) => {
+			const { saveMeds, store } = await import('/src/lib/store.svelte.ts');
+			await saveMeds([...store.meds, { id, name: 'Lithium', dose: id === 'med-a' ? '300 mg' : '300mg', perDay: 2, order: 0 }]);
+		}, id);
+		await run(a.page, 'synchronize'); await run(b.page, 'synchronize'); await run(a.page, 'synchronize');
+		const log = (page, date) => page.evaluate(async (date) => {
+			const { store } = await import('/src/lib/store.svelte.ts');
+			await (await import('/src/lib/meds.ts')).markDose(date, store.meds.find(({ id }) => id === 'med-b'), 0, 't');
+		}, date);
+		await log(b.page, '2026-12-10');
+		await run(b.page, 'synchronize');
+		await run(a.page, 'synchronize');
+		await b.context.route('**/api/**', (route) => route.abort());
+		await log(b.page, '2026-12-11'); // before it hears that they were joined
+		await a.page.goto(`${origin}/medications`);
+		await expect(a.page.getByRole('heading', { name: 'Are these the same?' })).toBeVisible();
+		await shot(a.page, 'meds-same', a.page.locator('main'));
+		await a.page.getByRole('button', { name: 'Join them' }).click();
+		const sheet = a.page.getByRole('dialog', { name: 'Join these medications?' });
+		await shot(a.page, 'meds-join', sheet);
+		await sheet.getByRole('button', { name: 'Join them' }).click();
+		await expect(sheet).toBeHidden();
+		await expect(a.page.getByRole('heading', { name: 'Are these the same?' })).toBeHidden();
+		await run(a.page, 'synchronize');
+		await b.context.unroute('**/api/**');
+		await run(b.page, 'synchronize'); await idle(b.page);
+		await run(a.page, 'synchronize');
+		for (const page of [a.page, b.page]) assert.deepEqual(await act(page, async () => {
+			const { db } = await import('/src/lib/db.ts');
+			return { meds: (await db.meds.toArray()).map(({ id }) => id), taken: (await db.entries.bulkGet(['2026-12-10', '2026-12-11'])).map(({ meds }) => [Object.keys(meds), meds['med-a']?.taken]) };
+		}), { meds: ['med-a'], taken: [[['med-a'], 1], [['med-a'], 1]] });
+		for (const page of [a.page, b.page]) await page.goto(`${origin}/entry?date=2026-12-27`);
+	});
+
 	await t.test('first connection refuses a session different from the confirmed account', async () => {
 		const first = await device('alice-a');
 		await first.page.goto(`${origin}/settings`);
@@ -344,8 +427,7 @@ test('two local devices sync through Workers, D1 and R2 without losing offline e
 		await run(a.page, 'synchronize');
 		await a.page.goto(`${origin}/settings`);
 		await expect(a.page.getByRole('heading', { name: 'Choose which version to keep' })).toBeVisible();
-		await a.page.getByText('This device', { exact: true }).click();
-		await a.page.getByText('Cloud version', { exact: true }).click();
+		await expect(a.page.getByRole('heading', { name: 'Sunday, December 27, 2026' })).toBeVisible();
 		await expect(a.page.locator('.preview').first()).toContainText('My offline version with important text');
 		await expect(a.page.locator('.preview').last()).toContainText('Other device version after therapy');
 		await shot(a.page, 'sync-conflict', a.page.locator('.cloud article'));
@@ -1037,6 +1119,36 @@ test('two local devices sync through Workers, D1 and R2 without losing offline e
 		await b.context.unroute('**/api/photos/**');
 		await b.context.unroute('**/api/changes**');
 		await b.context.unroute('**/api/session');
+	});
+	await t.test('a journal moves to another account after the person confirms it, and the old account keeps its copy', async () => {
+		const mover = await device('alice-b');
+		await mover.page.goto(`${origin}/entry?date=2026-12-05`);
+		await note(mover.page).fill('Moves along');
+		await expect.poll(() => mover.page.evaluate(async () => (await (await import('/src/lib/db.ts')).db.entries.get('2026-12-05'))?.note)).toBe('Moves along');
+		await connect(mover.page);
+		const count = async (user) => (await db.prepare("SELECT COUNT(*) AS n FROM records WHERE user_id = ? AND kind = 'entries' AND data IS NOT NULL").bind(user).first()).n;
+		const alice = await count('alice');
+		await db.prepare("INSERT INTO records (user_id, kind, id, revision, data, operation_id) VALUES ('bob', 'entries', '2026-12-05', 1, ?, 'seed')").bind(JSON.stringify({ date: '2026-12-05', scales: {}, icons: [], note: 'Already with Bob', photos: [], updatedAt: 1 })).run();
+		await run(mover.page, 'disconnectCloud');
+		await db.prepare("INSERT INTO sessions VALUES (?, 'alice', ?)").bind(token(token('alice-b')), Math.floor(Date.now() / 1000) + 3600).run(); // for the tests after this one
+		await mover.context.addCookies([{ name: 'moodtracker_session', value: token('bob'), url: origin }]);
+		await mover.page.goto(`${origin}/settings`);
+		await expect(mover.page.locator('.cloud')).toContainText('move the journal to this one');
+		await mover.page.getByRole('button', { name: 'Move to this account' }).click();
+		const sheet = mover.page.getByRole('dialog', { name: 'Move this journal to another account?' });
+		await expect(sheet).toContainText('From alice@example.test to bob@example.test');
+		await expect(sheet.locator('dl div').last()).toHaveText(/^In both, will be combined\s*1 day$/);
+		await shot(mover.page, 'sync-move', sheet);
+		await sheet.getByRole('button', { name: 'Confirm and sync' }).click();
+		await expect(sheet).toBeHidden({ timeout: 20_000 });
+		await idle(mover.page);
+		assert.equal(await count('alice'), alice);
+		assert.equal(await count('bob'), await mover.page.evaluate(async () => (await import('/src/lib/db.ts')).db.entries.count()));
+		assert.match(JSON.parse((await db.prepare("SELECT data FROM records WHERE user_id = 'bob' AND id = '2026-12-05'").first()).data).note, /Already with Bob[^]*Moves along/);
+		await expect(mover.page.locator('.account')).toHaveText('bob@example.test');
+		await mover.context.close();
+		await run(b.page, 'synchronize'); // it has that day now too
+		await idle(b.page);
 	});
 	await t.test('deleting the account empties the cloud, keeps every journal, and a new account can take over', async () => {
 		const other = await device('alice-b');

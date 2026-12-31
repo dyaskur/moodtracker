@@ -3,6 +3,7 @@
 	import { newId, type Med } from '#lib/db.ts';
 	import Glyph from '#lib/Glyph.svelte';
 	import Header from '#lib/Header.svelte';
+	import { joinMeds, sameMeds } from '#lib/join-meds.ts';
 	import { plan } from '#lib/meds.ts';
 	import Sheet from '#lib/Sheet.svelte';
 	import { entries, saveMeds, store } from '#lib/store.svelte.ts';
@@ -10,6 +11,29 @@
 
 	const current = $derived(store.meds.filter((m) => !m.until));
 	const stopped = $derived(store.meds.filter((m) => m.until));
+
+	// Only remembered here: another device asks once more.
+	const DIFFERENT = 'different-meds';
+	let different = $state<string[]>((localStorage.getItem(DIFFERENT) ?? '').split('\n'));
+	const pairOf = ([a, b]: [Med, Med]) => `${a.id}|${b.id}`;
+	const same = $derived(sameMeds(store.meds).find((pair) => !different.includes(pairOf(pair)))); // one question at a time
+	let pair = $state.raw<[Med, Med]>();
+	let joining = $state(false);
+	let working = $state(false);
+	let failed = $state(false);
+	function keepBoth() {
+		different.push(pairOf(same!));
+		localStorage.setItem(DIFFERENT, different.join('\n'));
+	}
+	async function join() {
+		working = true;
+		failed = false;
+		try {
+			await joinMeds(pair![0].id, pair![1].id);
+			joining = false;
+		} catch (error) { console.error(error); failed = true; }
+		finally { working = false; }
+	}
 
 	const empty = { id: '', name: '', dose: '', perDay: 1, from: '' };
 	let draft = $state(empty); // what the sheet shows; without an id it is a new one
@@ -53,6 +77,15 @@
 <main>
 	<Header back>{t('Medications')}</Header>
 
+	{#if same}
+		<section class="card same">
+			<h2>{t('Are these the same?')}</h2>
+			{#each same as med (med.id)}<div class="med">{@render about(med)}</div>{/each}
+			<p>{t('A medication that was added on two devices is in the list twice.')}</p>
+			<button class="soft" onclick={() => { pair = same; failed = false; joining = true; }}>{t('Join them')}</button>
+			<button class="quiet" onclick={keepBoth}>{t('They are different')}</button>
+		</section>
+	{/if}
 	{#if current.length}
 		<section class="card">
 			{#each current as med (med.id)}
@@ -102,7 +135,17 @@
 	</form>
 </Sheet>
 
+<Sheet bind:open={joining} title={t('Join these medications?')}>
+	<p>{t('{name} stays in the list once, with the doses of every past day from both.', { name: pair?.[0].name ?? '' })}</p>
+	<p>{t('On a day that has both, a dose you ticked in both counts once. This cannot be undone.')}</p>
+	<button class="primary" disabled={working || store.restoring} onclick={join}>{t(working ? 'One moment…' : 'Join them')}</button>
+	<button class="quiet" disabled={working} onclick={() => (joining = false)}>{t('Cancel')}</button>
+	{#if failed}<p role="alert">{t("They couldn't be joined. Nothing was changed.")}</p>{/if}
+</Sheet>
+
 <style>
+	.same h2 { margin: 8px 0 4px; }
+	.same p { margin: 8px 0 0; color: var(--muted); font-size: 0.81rem; }
 	main { padding: env(safe-area-inset-top) 16px calc(24px + env(safe-area-inset-bottom)); }
 	h2 { margin: 22px 0 0 4px; font-size: 0.94rem; font-weight: 650; }
 	.card { padding: 8px 16px; }

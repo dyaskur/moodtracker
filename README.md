@@ -2,7 +2,7 @@
 
 A mood tracker and journal for people who live with bipolar disorder, depression, PTSD or anxiety, and for anyone who wants to see what their good and bad days have in common. Logging a day takes a few taps, and it works without internet.
 
-**Open it at [starmood.gj.lc](https://starmood.gj.lc)**, on a phone or a computer. There is no account to make, and Settings has "Install the app" where the browser allows it.
+**Open it at [starmood.gj.lc](https://starmood.gj.lc)**, on a phone or a computer. You don't need an account, and Settings has "Install the app" where the browser allows it.
 
 | Calendar | One day | Report |
 | --- | --- | --- |
@@ -25,7 +25,7 @@ A mood tracker and journal for people who live with bipolar disorder, depression
 - Record how long you slept, or when, and your medications, exercise and steps
 - Start with a short page: what you use less waits under "Log more"
 - Set goals, such as a walk three times a week
-- Add a one-time or repeating task in Daily Goals. Tap its circle to check it off. Optional reminders appear while the app is open.
+- Add a one-time or repeating task in Daily Goals. Tap its circle to check it off. Optional reminders appear while the app is open, and on Android also in the background.
 - Write the note in a sans or serif font, use simple Markdown such as `**bold**` and `- lists`, and preview the result
 
 **Look back**
@@ -46,11 +46,13 @@ A mood tracker and journal for people who live with bipolar disorder, depression
 
 ## Your data
 
-Everything you log stays in the browser of the device you use. Another browser, device or web address starts empty, and clearing the browser's data deletes the journal. **Make a backup now and then** in Settings, under "Backup & export". The file includes the photos, and you can restore it on another device.
+Everything you log stays on the device you use, unless you turn on cloud sync. Without it, another browser, device or web address starts empty, and clearing the browser's data deletes the journal. **Make a backup now and then** in Settings, under "Backup & export". The file includes the photos, and you can restore it on another device.
 
 The PIN keeps curious people out of the app, but it doesn't encrypt the days or the backup file.
 
-Goal reminders appear only while the app is open. There are no background reminders and no sync between devices yet. Both need a server and come later.
+**Cloud sync is optional.** Sign in with Google in Settings to keep the same journal on several devices. Logging still works offline. A device that already has days is combined with the journal in your account: you see how many days are on each side first, and can undo it on that device for 30 days. If two devices change the same day, you see what differs and choose, or combine both.
+
+In a browser, reminders appear only while the app is open. The Android app also reminds you in the background; see [Android notifications](docs/android-notifications.md).
 
 ## Development
 

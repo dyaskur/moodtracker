@@ -33,6 +33,8 @@ test('too many photos for one day are left to the person', () => {
 	const [mine, theirs] = [day({ photos: ['1', '2'] }), day({ photos: ['3', '4'] })];
 	expect(bothDays(mine, theirs)).toBeUndefined();
 	expect(combinable('entries', mine, theirs)).toBe(false);
+	expect(bothDays(mine, theirs, ['4', '1'])?.photos).toEqual(['4', '1']);
+	expect(bothDays(mine, theirs, ['1', '2', '3', '4'])).toBeUndefined();
 	expect(bothDays(mine, day({ photos: ['2', '3'] }))?.photos).toHaveLength(3);
 });
 

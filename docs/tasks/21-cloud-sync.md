@@ -49,7 +49,13 @@ Google login needs an OAuth client configured for the production origin and call
 
 The local backend foundation is implemented in [`cloud/`](../../cloud/README.md): Worker handler, D1 migration, Google OpenID Connect login/session flow, revision-checked operations, durable idempotent responses, paginated changes, tombstones and account-scoped immutable R2 photos. Tests exercise the real local Workers/D1/R2 runtime with simulated Google responses. CI tests it without cloud credentials and still deploys only the static app.
 
-When a journal is connected to an account that already has one, records that both have are joined instead of raising a conflict (`src/lib/merge.ts`): a day keeps the notes, photos, icons and tags of both, single values such as the mood come from the version changed last, and settings and goals come from the account. The same happens later for a record that two devices each created before syncing. Two edits of one synced record still wait for a choice, which can now also be to combine them. A day whose photos together exceed the limit always waits for a choice.
+When a journal is connected to an account that already has one, records that both have are joined instead of raising a conflict (`src/lib/merge.ts`): a day keeps the notes, photos, icons and tags of both, single values such as the mood come from the version changed last, and settings and goals come from the account. The same happens later for a record that two devices each created before syncing. Two edits of one synced record still wait for a choice, which can now also be to combine them. A day whose photos together exceed the limit always waits for a choice; the person can combine it by picking which photos to keep.
+
+A conflict shows only the parts that differ, in words (`src/lib/versions.ts`). Before connecting, `previewConnect` reads the account and counts the days on each side without changing anything.
+
+A journal can move to another account, only after the person confirms which account it leaves (`bindAccount` with `from`). It then connects as if for the first time. Nothing is deleted from the old account, and other devices stay with it.
+
+The same medication added on two devices has two ids. Medications asks whether two with the same name, dose and count are the same (`src/lib/join-meds.ts`). The smaller id stays, so that every device keeps the same one, and its `joined` list has the ids it replaced. Another device needs that list to keep its reminders, and to move doses that it logged before it knew.
 
 Connecting a device that already has days keeps a copy of its journal in the `before` table for 30 days. It goes earlier only when everything here was uploaded and nothing from another device came in. "Undo connecting" puts that copy back and ends the tie with the account. It is local: the account and other devices keep the combined journal. The photos of the copy are those that `cloudPhotos` already keeps.
 

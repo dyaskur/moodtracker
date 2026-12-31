@@ -24,7 +24,7 @@ npm run dev -- --port 8787 --strictPort
 
 Open `http://localhost:8787/settings`. Vite forwards `/api/*` to the Worker and preserves the app origin, so the app, cookies and OAuth callback share one origin. Without Google credentials, sign-in returns `503 login_not_configured`; there is no development bypass in the Worker. For a real local login, copy `cloud/.dev.vars.example` to `cloud/.dev.vars`, supply a Google **Web application** OAuth client and register `http://localhost:8787/api/auth/callback`. Never commit the secret. Local data lives under `cloud/.wrangler/`, separate from production.
 
-Sign in, then confirm the account before uploading the journal. Disconnect pauses sync locally, including offline, and keeps pending changes bound to that account. Reconnect with the same account. A different account needs a separate browser profile; this client intentionally does not switch an existing journal between people.
+Sign in, then confirm the account before uploading the journal. Disconnect pauses sync locally, including offline, and keeps pending changes bound to that account. Reconnect with the same account. Signing in with a different account syncs nothing until the person confirms "Move to this account", which names both accounts; the old account keeps its copy.
 
 `npm run test:sync` from the repository root exercises two isolated browser profiles against real local Workers/D1/R2. It uses disposable seeded sessions, not real Google credentials. The separate API tests cover Google OpenID Connect with simulated provider responses.
 
