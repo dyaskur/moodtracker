@@ -7,7 +7,7 @@ import { db, newId, type Entry } from './db.ts';
 import { combine } from './merge.ts';
 import { applyCloudPreferences, preferenceSave, savePreferences, settings } from './settings.svelte.ts';
 import { changeEverything, store } from './store.svelte.ts';
-import { adopt, bindAccount, chooseVersion, equal, KINDS, keyOf, preferencesOf, putRecord, releaseAccount, replaced, type CloudAccount, type CloudRecord, type Pending } from './sync-db.ts';
+import { adopt, bindAccount, chooseVersion, equal, forgetBefore, KINDS, keyOf, preferencesOf, putRecord, releaseAccount, replaced, restoreBefore, type CloudAccount, type CloudRecord, type Pending } from './sync-db.ts';
 import { sync } from './sync-state.svelte.ts';
 export { sync } from './sync-state.svelte.ts';
 
@@ -173,6 +173,9 @@ async function push(account: CloudAccount, pending: Pending, everyPhoto = false)
 	});
 }
 
+/** How long the journal from before a connection can be put back. */
+export const UNDO_DAYS = 30;
+
 export async function synchronize() {
 	if (sync.busy || !cloudAvailable) return;
 	sync.busy = true;
@@ -193,6 +196,8 @@ export async function synchronize() {
 			const { billing } = sync.session;
 			if (billing?.plan === 'free') throw new Error('payment_required');
 			await pull(account);
+			// Nothing was combined if the cloud was still empty. And an old journal shouldn't replace weeks of new days.
+			if (account.joined && ((!account.synced && !await db.cloudRecords.count()) || Date.now() - account.joined > UNDO_DAYS * 86_400_000)) await forgetBefore();
 			// Room for more photos again, after an upgrade or a cleanup.
 			const room = billing ? billing.limit - billing.used : Infinity;
 			await db.outbox.filter((item) => item.rejected === 'storage_full' && (item.needs ?? 0) <= room).modify((item) => { delete item.rejected; delete item.needs; });
@@ -220,6 +225,16 @@ export async function connectCloud(expectedAccount: string) {
 	const account = { id: sync.session.id, email: sync.session.email };
 	await navigator.locks.request('moodtracker-sync', () => bindAccount(account, preferencesOf(JSON.parse(JSON.stringify(settings)))));
 	await synchronize();
+}
+
+/** Puts this device back as it was before it was connected. The account keeps the combined journal. */
+export async function undoConnect() {
+	await navigator.locks.request('moodtracker-sync', async () => {
+		const refreshed = await changeEverything(restoreBefore);
+		sync.error = '';
+		await applyCloudPreferences();
+		if (!refreshed) throw new Error('reload_required');
+	});
 }
 
 export async function disconnectCloud() {

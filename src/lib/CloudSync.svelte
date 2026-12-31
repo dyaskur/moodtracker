@@ -6,8 +6,9 @@
 	import CloudPlan from './CloudPlan.svelte';
 	import GoogleButton from './GoogleButton.svelte';
 	import Sheet from './Sheet.svelte';
-	import { checkSession, combineAll, connectCloud, disconnectCloud, resolveCloud, sync, synchronize } from './sync.ts';
+	import { checkSession, combineAll, connectCloud, disconnectCloud, resolveCloud, sync, synchronize, UNDO_DAYS, undoConnect } from './sync.ts';
 	import { combinable } from './merge.ts';
+	import { mediumDate, toKey } from './dates.ts';
 	import { settings } from './settings.svelte.ts';
 	import { t } from './text.ts';
 	import { mismatched, type Data } from './sync-db.ts';
@@ -16,6 +17,8 @@
 	let working = $state(false);
 	let error = $state('');
 	let deleted = $state(false);
+	let undoing = $state(false);
+	let undone = $state(false);
 	async function act(action: () => Promise<unknown>) {
 		working = true;
 		error = '';
@@ -29,6 +32,7 @@
 		: code === 'account_replaced' ? 'Your earlier account was deleted. Connect this journal again to sync it with your new one.'
 		: code === 'account_changed' ? 'The signed-in account changed. Close this sheet and confirm the account again.'
 		: code === 'conflict_changed' ? 'These versions changed in another window. Review them again before choosing.'
+		: code === 'undo_gone' ? 'The journal from before is no longer kept.'
 		: code === 'login_required' ? 'Sign in again to continue syncing. Your local journal is safe.'
 		: code === 'payment_required' ? 'This account no longer has cloud sync. Your journal stays on this device, and changes wait here.'
 		: code === 'reload_required' ? 'Changes were saved. Reload the app to show them.'
@@ -47,6 +51,7 @@
 		{#if sync.account.synced}<p class="muted">{t('Last synced')}: {new Date(sync.account.synced).toLocaleString(settings.language)}</p>{/if}
 	{/if}
 	{#if deleted && !sync.session}<p role="status">{t('Your account was deleted.')}</p>{/if}
+	{#if undone && !sync.account}<p role="status">{t('This device is back as it was before you connected it.')}</p>{/if}
 	{#if problem}<p class="problem" role="alert">{message(problem)}</p>{/if}
 	{#if page.url.searchParams.get('sync') === 'login_failed'}<p class="problem" role="alert">{t('Google sign-in was cancelled or could not finish. Try again.')}</p>{/if}
 	{#if sync.session?.billing}<CloudPlan />{/if}
@@ -62,6 +67,12 @@
 		{#if sync.session || sync.account?.enabled}<button class="quiet" disabled={working || sync.busy} onclick={() => act(disconnectCloud)}>{t('Disconnect')}</button>{/if}
 		{#if sync.session}<DeleteAccount ondeleted={() => { deleted = true; error = ''; }} onsignedout={() => (error = 'login_required')} />{/if}
 	</div>
+	{#if sync.account?.joined && !sync.busy}
+		<div class="undo">
+			<p class="muted">{t('Connected on {date}. Until {end} you can put this device back as it was before.', { date: mediumDate(toKey(new Date(sync.account.joined))), end: mediumDate(toKey(new Date(sync.account.joined + UNDO_DAYS * 86_400_000))) })}</p>
+			<button class="quiet" disabled={working} onclick={() => { error = ''; undoing = true; }}>{t('Undo connecting')}</button>
+		</div>
+	{/if}
 	{#each sync.rejected as item (item.key)}
 		<p class="problem" role="alert">{item.kind} · {item.id}: {t(item.rejected === 'too_large' ? 'This record is too large to sync. It is safe on this device. Shorten it or delete it to retry; other records can still sync.'
 			: item.rejected === 'storage_full' ? 'Your photo storage is full. This day stays on this device and syncs when there is room.' : 'This record is not supported by cloud sync. It is safe on this device. Edit or remove it to retry; other records can still sync.')}</p>
@@ -101,13 +112,25 @@
 	<p>{t('Existing days, photos, custom blocks, medications, goals, safety plan and preferences will sync with this account. Your PIN stays on this device.')}</p>
 	<p>{t('If this account already has a journal, the two are combined. A day that is in both keeps the notes, photos and icons of both; for a single value, such as the mood, the last change counts. Settings and goals come from the account.')}</p>
 	<p>{t('Use this same account on your other devices. This journal cannot be switched to a different account.')}</p>
+	<p>{t('If this device already has days, you can undo this for {days} days.', { days: UNDO_DAYS })}</p>
 	<p><PrivacyLink /></p>
-	<button class="primary" disabled={working} onclick={() => act(async () => { await connectCloud(confirmedAccount!.id); settings.welcomed = true; confirming = false; })}>{t('Confirm and sync')}</button>
+	<button class="primary" disabled={working} onclick={() => act(async () => { undone = false; await connectCloud(confirmedAccount!.id); settings.welcomed = true; confirming = false; })}>{t('Confirm and sync')}</button>
 	<button class="quiet" onclick={() => (confirming = false)}>{t('Cancel')}</button>
 	{#if error}<p role="alert">{message(error)}</p>{/if}
 </Sheet>
 
+<Sheet bind:open={undoing} title={t('Undo connecting?')}>
+	<p>{t('This device goes back to the journal it had before you connected it, and sync stops here.')}</p>
+	<p>{t('Whatever you changed here since then leaves this device. Changes that synced stay in your account.')}</p>
+	{#if sync.pending}<p role="alert">{t('Some changes have not synced yet, and they would be lost.')}</p>{/if}
+	<p>{t('Your account and your other devices keep the combined journal. Connecting again combines them again.')}</p>
+	<button class="primary danger" disabled={working || sync.busy} onclick={() => act(async () => { await undoConnect(); undone = true; undoing = false; })}>{t(working ? 'One moment…' : 'Put it back')}</button>
+	<button class="quiet" disabled={working} onclick={() => (undoing = false)}>{t('Cancel')}</button>
+	{#if error}<p role="alert">{message(error)}</p>{/if}
+</Sheet>
+
 <style>
+	.undo { margin-top: 12px; padding-top: 4px; border-top: 1px solid var(--line); }
 	.cloud { padding: 18px; }
 	.heading, .actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 	.heading { justify-content: space-between; }

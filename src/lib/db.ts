@@ -1,7 +1,7 @@
 import { Dexie, type EntityTable } from 'dexie';
 import { seedBlocks } from './seed.ts';
 import type { Text } from './text.ts';
-import type { CloudAccount, CloudRecord, Pending, Preferences } from './sync-db.ts';
+import type { Before, CloudAccount, CloudRecord, Pending, Preferences } from './sync-db.ts';
 
 export type Mood = 1 | 2 | 3 | 4 | 5;
 export const MOODS: Record<Mood, Text> = { 5: 'great', 4: 'good', 3: 'okay', 2: 'bad', 1: 'awful' };
@@ -106,6 +106,7 @@ export const db = new Dexie('moodtracker') as Dexie & {
 	outbox: EntityTable<Pending, 'key'>;
 	cloudPhotos: EntityTable<{ key: string; jpeg: ArrayBuffer }, 'key'>;
 	preferences: EntityTable<{ id: 'preferences'; data: Preferences }, 'id'>;
+	before: EntityTable<Before, 'id'>; // the journal as it was before it was combined with one in the cloud
 };
 
 db.version(1).stores({ entries: 'date', blocks: 'id, order', meds: 'id, order', photos: 'id' });
@@ -113,4 +114,5 @@ db.version(2).stores({ goals: 'id, order' });
 db.version(3).stores({ plan: 'id' });
 db.version(4).stores({ meta: 'id' });
 db.version(5).stores({ cloud: 'id', cloudRecords: 'key', outbox: 'key', cloudPhotos: 'key', preferences: 'id' });
+db.version(6).stores({ before: 'id' });
 db.on('populate', (tx) => tx.table('blocks').bulkAdd(seedBlocks));
