@@ -1,0 +1,19 @@
+android/variables.gradle
+  s_15d67789bc3474::t_b85c40e7933cd9 3
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "1677b6b6b7d50490c5eb849331f528527a60c4ba16332f70b174a7cd89a3a846",
+  "prompts": {},
+  "sessions": {
+    "s_15d67789bc3474": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ba981bd6-069a-44d8-95d3-58833e73faaf",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Muhammad Dyas Yaskur <dyas@yaskur.com>"
+    }
+  }
+}
