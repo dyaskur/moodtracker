@@ -1,9 +1,9 @@
 import { separate } from './cloud-contract.ts';
-import { mergeVersions } from './daily-goals.ts';
 import { fromKey, toKey } from './dates.ts';
 import { COLOURS, db, newId, PLAN_FIELDS, type PlanStep, type Block, type DailyGoal, type Entry, type Goal, type Med, type Scale } from './db.ts';
 import { MOST } from './goals.ts';
 import { SCALES } from './levels.ts';
+import { both, bothBlocks, bothMeds } from './merge.ts';
 import { MAX_PHOTOS } from './photos.ts';
 import { PRESETS } from './presets.ts';
 import { changeEverything, entries, store, withNew } from './store.svelte.ts';
@@ -164,32 +164,6 @@ export async function readBackup(file: Blob): Promise<Backup> {
 	if (!complete) throw new Error(t('This backup is damaged or incomplete. Nothing was changed.'));
 	const { theme, beans, weekStart, conditions, scales } = head.settings; // nothing else, or a file could take the PIN off
 	return { ...head, settings: { theme, beans, weekStart, conditions, scales }, photos };
-}
-
-/** Everything in `mine`, and what only `theirs` has. */
-const both = <Item extends { id: string }>(mine: Item[], theirs: Item[]) => [...mine, ...theirs.filter(({ id }) => !mine.some((item) => item.id === id))];
-
-/** Blocks keep the names and order they have here. Icons and added rows that are missing here come along, because the days in the file use them. */
-function bothBlocks(mine: Block[], theirs: Block[], days: Entry[]) {
-	const known = new Set(mine.flatMap((block) => block.icons.map(({ id }) => id)));
-	const fresh = theirs.map((block) => ({ ...block, icons: block.icons.filter(({ id }) => !known.has(id)), rows: block.rows?.filter(({ colour }) => colour) }));
-	return both(mine, fresh).map((block) => {
-		const other = mine.includes(block) && fresh.find(({ id }) => id === block.id);
-		if (!other) return block;
-		if (other.tasks) block = { ...block, tasks: mergeVersions(block.tasks ?? [], other.tasks, days) };
-		return { ...block, icons: [...block.icons, ...other.icons], ...(other.rows?.length && { rows: both(block.rows ?? [], other.rows) }) };
-	});
-}
-
-/** Medications keep the name and dose they have here. Stopping or starting one again on the other device counts here too. */
-function bothMeds(mine: Med[], theirs: Med[]) {
-	const stopped = (med: Med, other: Med) => (med.until === other.until || !other.pauses?.some(({ from }) => from === med.until) ? med.until : undefined); // a pause that begins on that day: it was started again
-	return both(mine, theirs).map((med) => {
-		const other = mine.includes(med) && theirs.find(({ id }) => id === med.id);
-		if (!other) return med;
-		const pauses = [...(med.pauses ?? []), ...(other.pauses ?? []).filter(({ from }) => !med.pauses?.some((pause) => pause.from === from))];
-		return { ...med, until: stopped(med, other) ?? stopped(other, med), pauses: pauses.length ? pauses : undefined };
-	});
 }
 
 /** Puts a checked backup on this device, in place of everything or next to it. When merging, the version of a day that was changed last wins. */

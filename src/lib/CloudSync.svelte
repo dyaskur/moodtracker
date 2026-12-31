@@ -6,7 +6,8 @@
 	import CloudPlan from './CloudPlan.svelte';
 	import GoogleButton from './GoogleButton.svelte';
 	import Sheet from './Sheet.svelte';
-	import { checkSession, connectCloud, disconnectCloud, resolveCloud, sync, synchronize } from './sync.ts';
+	import { checkSession, combineAll, connectCloud, disconnectCloud, resolveCloud, sync, synchronize } from './sync.ts';
+	import { combinable } from './merge.ts';
 	import { settings } from './settings.svelte.ts';
 	import { t } from './text.ts';
 	import { mismatched, type Data } from './sync-db.ts';
@@ -68,19 +69,27 @@
 	{#if sync.conflicts.length}
 		<h3>{t('Choose which version to keep')}</h3>
 		<p>{t('Both versions are kept until you choose. Copy any text you want from the other version first.')}</p>
+		<p>{t('Combining keeps the notes, photos and icons of both. Where a day has room for only one value, such as the mood, the last change counts. Settings and goals come from the cloud.')}</p>
+		{#if sync.conflicts.length > 1}
+			<button class="soft" disabled={working || sync.busy} onclick={() => act(combineAll)}>{t('Combine all')}</button>
+		{/if}
 		{#each sync.conflicts as item (item.key)}
+			{const mine = $derived('next' in item ? item.next! : item.data)}
+			{const joins = $derived(combinable(item.kind, mine, item.conflict!.data))}
 			<article>
 				<h4>{item.kind} · {item.id}</h4>
-				{#each [[t('This device'), 'next' in item ? item.next! : item.data], [t('Cloud version'), item.conflict!.data]] as [label, data]}
+				{#each [[t('This device'), mine], [t('Cloud version'), item.conflict!.data]] as [label, data]}
 					<details>
 						<summary>{label}</summary>
 						<div class="preview">{describe(data as Data)}</div>
 						{#if data}<details class="record"><summary>{t('Full record')}</summary><pre>{JSON.stringify(data, null, 2)}</pre></details>{/if}
 					</details>
 				{/each}
+				{#if item.kind === 'entries' && mine && item.conflict!.data && !joins}<p class="muted">{t('Together these have too many photos for one day, so they cannot be combined.')}</p>{/if}
 				<div class="actions">
-					<button class="soft" disabled={working || sync.busy} onclick={() => act(() => resolveCloud(item, true))}>{t('Keep this device')}</button>
-					<button class="quiet" disabled={working || sync.busy} onclick={() => act(() => resolveCloud(item, false))}>{t('Keep cloud version')}</button>
+					{#if joins}<button class="soft" disabled={working || sync.busy} onclick={() => act(() => resolveCloud(item, 'both'))}>{t('Combine both')}</button>{/if}
+					<button class={joins ? 'quiet' : 'soft'} disabled={working || sync.busy} onclick={() => act(() => resolveCloud(item, 'mine'))}>{t('Keep this device')}</button>
+					<button class="quiet" disabled={working || sync.busy} onclick={() => act(() => resolveCloud(item, 'cloud'))}>{t('Keep cloud version')}</button>
 				</div>
 			</article>
 		{/each}
@@ -90,6 +99,7 @@
 <Sheet bind:open={confirming} title={t('Connect this journal')}>
 	<p>{confirmedAccount?.email}</p>
 	<p>{t('Existing days, photos, custom blocks, medications, goals, safety plan and preferences will sync with this account. Your PIN stays on this device.')}</p>
+	<p>{t('If this account already has a journal, the two are combined. A day that is in both keeps the notes, photos and icons of both; for a single value, such as the mood, the last change counts. Settings and goals come from the account.')}</p>
 	<p>{t('Use this same account on your other devices. This journal cannot be switched to a different account.')}</p>
 	<p><PrivacyLink /></p>
 	<button class="primary" disabled={working} onclick={() => act(async () => { await connectCloud(confirmedAccount!.id); settings.welcomed = true; confirming = false; })}>{t('Confirm and sync')}</button>
