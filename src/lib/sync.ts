@@ -4,9 +4,10 @@ import { MAX_RECORD, validCloudData } from './cloud-contract.ts';
 import { imageType } from './image-type.ts';
 import { findPurchases, forgetPurchase, restorePurchases, unfinished } from './play-store.ts';
 import { db, newId, type Entry } from './db.ts';
+import { combine } from './merge.ts';
 import { applyCloudPreferences, preferenceSave, savePreferences, settings } from './settings.svelte.ts';
 import { changeEverything, store } from './store.svelte.ts';
-import { bindAccount, chooseVersion, equal, KINDS, keyOf, preferencesOf, putRecord, releaseAccount, replaced, type CloudAccount, type CloudRecord, type Pending } from './sync-db.ts';
+import { adopt, bindAccount, chooseVersion, equal, KINDS, keyOf, preferencesOf, putRecord, releaseAccount, replaced, type CloudAccount, type CloudRecord, type Pending } from './sync-db.ts';
 import { sync } from './sync-state.svelte.ts';
 export { sync } from './sync-state.svelte.ts';
 
@@ -142,13 +143,24 @@ async function push(account: CloudAccount, pending: Pending, everyPhoto = false)
 	if (record.key !== pending.key || !['applied', 'conflict'].includes(result.status)) throw new Error('invalid_response');
 	if (result.status === 'applied' && (record.revision !== pending.revision + 1 || !equal(record.data, pending.data))) throw new Error('invalid_response');
 	const known = await db.cloudRecords.get(record.key);
-	const files = known && known.revision > record.revision ? await photos(account, known) : new Map<string, ArrayBuffer>();
+	// This device made its version without knowing there was one in the cloud, as when a journal is connected for the first time.
+	// Neither replaces the other, so they are joined. Later edits of one version wait for a choice instead: joining could bring back what was removed.
+	const join = result.status === 'conflict' && pending.revision === 0;
+	const newer = known && known.revision > record.revision ? known : undefined;
+	const files = newer || join ? await photos(account, newer ?? record) : new Map<string, ArrayBuffer>();
 	await apply(async () => {
 		const latest = await db.outbox.get(pending.key);
 		if (!latest || latest.operationId !== pending.operationId) return;
 		const previous = await db.cloudRecords.get(record.key);
 		if (result.status === 'conflict' && previous && previous.revision > record.revision) record = previous;
-		if (result.status === 'conflict' && !equal('next' in latest ? latest.next : latest.data, record.data)) {
+		const mine = 'next' in latest ? latest.next! : latest.data;
+		if (result.status === 'conflict' && !equal(mine, record.data)) {
+			const joined = join ? combine(record.kind, record.id, mine, record.data, await db.entries.toArray(), await db.cloudRecords.toArray()) : undefined;
+			if (joined !== undefined) {
+				await keepPhotos(record, files);
+				await adopt(record, joined);
+				return;
+			}
 			await db.outbox.put({ ...latest, conflict: record }); return;
 		}
 		if (!previous || previous.revision < record.revision) await db.cloudRecords.put(record);
@@ -251,16 +263,38 @@ export async function deleteCloudAccount(expected: string) {
 	});
 }
 
-export async function resolveCloud(expected: Pending, mine: boolean) {
+export async function resolveCloud(expected: Pending, choice: 'mine' | 'cloud' | 'both') {
 	// Snapshot the versions the person chose, before waiting for another tab's sync lock.
 	expected = JSON.parse(JSON.stringify(expected));
 	await navigator.locks.request('moodtracker-sync', async () => {
 		const account = await db.cloud.get('account');
 		if (!account || !expected.conflict) return;
-		const files = mine ? new Map<string, ArrayBuffer>() : await photos(account, expected.conflict);
+		const files = choice === 'mine' ? new Map<string, ArrayBuffer>() : await photos(account, expected.conflict);
 		await apply(async () => {
-			if (!mine) await keepPhotos(expected.conflict!, files);
-			await chooseVersion(expected, mine);
+			if (choice !== 'mine') await keepPhotos(expected.conflict!, files);
+			await chooseVersion(expected, choice === 'both' ? (...versions) => combine(expected.kind, expected.id, ...versions) : choice === 'mine');
+		});
+	});
+	await synchronize();
+}
+
+/** Joins every conflict that can be joined, all in one transaction. The others keep waiting for a choice. */
+export async function combineAll() {
+	await navigator.locks.request('moodtracker-sync', async () => {
+		const account = await db.cloud.get('account');
+		if (!account) return;
+		const files = new Map<string, ArrayBuffer>();
+		for (const { conflict } of await db.outbox.toArray()) if (conflict) await photos(account, conflict, files);
+		await apply(async () => {
+			const days = await db.entries.toArray();
+			const cloud = await db.cloudRecords.toArray();
+			for (const item of await db.outbox.toArray()) {
+				if (!item.conflict) continue;
+				const joined = combine(item.kind, item.id, 'next' in item ? item.next! : item.data, item.conflict.data, days, cloud);
+				if (joined === undefined) continue;
+				await keepPhotos(item.conflict, files);
+				await adopt(item.conflict, joined);
+			}
 		});
 	});
 	await synchronize();

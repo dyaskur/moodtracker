@@ -106,15 +106,31 @@ export async function bindAccount(account: { id: string; email: string }, prefer
 	});
 }
 
+/** Saves what both versions became, based on the one in the cloud. Call in a transaction, with the photos of both on this device. */
+export async function adopt(remote: CloudRecord, data: Data) {
+	const account = await db.cloud.get('account');
+	if (!account) throw new Error('conflict_changed');
+	await db.cloudRecords.put(remote);
+	await db.outbox.delete(remote.key);
+	await putRecord({ ...remote, data });
+	await queue(account, remote.kind, remote.id, data); // nothing if it is what the cloud has
+}
+
 /** Resolving a conflict always makes a new operation, based on the server version shown.
  * A newer local edit wins over the frozen outgoing snapshot when choosing this device. */
-export async function chooseVersion(expected: Pending, mine: boolean) {
+export async function chooseVersion(expected: Pending, mine: boolean | ((mine: Data, theirs: Data, days: Entry[], cloud: CloudRecord[]) => Data | undefined)) {
 	await db.transaction('rw', db.tables, async () => {
 		const key = expected.key;
 		const pending = await db.outbox.get(key);
 		if (!pending?.conflict || !equal(pending, expected)) throw new Error('conflict_changed');
 		const remote = pending.conflict;
-		const data = mine ? ('next' in pending ? pending.next! : pending.data) : remote.data;
+		const local = 'next' in pending ? pending.next! : pending.data;
+		if (typeof mine === 'function') {
+			const joined = mine(local, remote.data, await db.entries.toArray(), await db.cloudRecords.toArray());
+			if (joined !== undefined) await adopt(remote, joined); // otherwise it keeps waiting for a choice
+			return;
+		}
+		const data = mine ? local : remote.data;
 		await db.cloudRecords.put(remote);
 		await db.outbox.delete(key);
 		if (mine && !equal(data, remote.data)) await db.outbox.put({ ...remote, data, operationId: newId() });

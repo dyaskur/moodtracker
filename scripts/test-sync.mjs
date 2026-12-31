@@ -208,6 +208,38 @@ test('two local devices sync through Workers, D1 and R2 without losing offline e
 		await fresh.context.close();
 	});
 
+	await t.test('a device that already has a journal is combined with the one in the cloud', async () => {
+		const old = await device('alice-a');
+		await old.page.goto(`${origin}/entry?date=2026-12-27`);
+		await note(old.page).fill('Written on the old phone');
+		await expect.poll(() => old.page.evaluate(async () => (await (await import('/src/lib/db.ts')).db.entries.get('2026-12-27'))?.note)).toBe('Written on the old phone');
+		await old.page.evaluate(async () => {
+			const { saveBlocks, saveEntry, savePlan, store } = await import('/src/lib/store.svelte.ts');
+			const { settings, savePreferences } = await import('/src/lib/settings.svelte.ts');
+			const { db } = await import('/src/lib/db.ts');
+			const canvas = document.createElement('canvas'); canvas.width = canvas.height = 4;
+			const jpeg = await (await fetch(canvas.toDataURL('image/jpeg'))).arrayBuffer();
+			await saveEntry('2026-12-27', (day) => { day.mood = 4; day.photos = ['old-photo']; }, { id: 'old-photo', save: () => db.photos.put({ id: 'old-photo', jpeg }) });
+			await saveEntry('2026-12-20', (day) => { day.note = 'Only on the old phone'; });
+			await savePlan('care', 'Call my sister');
+			await saveBlocks(store.savedBlocks.map((block) => block.id === 'hobbies' ? { ...block, icons: [...block.icons, { id: 'old-icon', label: 'pottery', image: 'herb' }] } : block));
+			settings.weekStart = 1; await savePreferences();
+		});
+		await connect(old.page); // waits until nothing is pending, so no conflict either
+		const state = (page) => page.evaluate(async () => {
+			const { db } = await import('/src/lib/db.ts');
+			const day = await db.entries.get('2026-12-27');
+			return { note: day.note, mood: day.mood, photos: day.photos, other: (await db.entries.get('2026-12-20')).note, plan: (await db.plan.get('care')).value,
+				icon: (await db.blocks.get('hobbies')).icons.at(-1).id, week: (await db.preferences.get('preferences')).data.weekStart, bytes: (await db.photos.get('old-photo')).jpeg.byteLength > 100 };
+		});
+		const joined = { note: 'A quiet morning before connecting\n\nWritten on the old phone', mood: 4, photos: ['old-photo'], other: 'Only on the old phone', plan: 'Call my sister', icon: 'old-icon', week: 0, bytes: true };
+		assert.deepEqual(await state(old.page), joined);
+		await run(b.page, 'synchronize');
+		assert.deepEqual(await state(b.page), joined);
+		await run(a.page, 'synchronize'); // the tests below edit this day there
+		await old.context.close();
+	});
+
 	await t.test('first connection refuses a session different from the confirmed account', async () => {
 		const first = await device('alice-a');
 		await first.page.goto(`${origin}/settings`);
@@ -278,6 +310,42 @@ test('two local devices sync through Workers, D1 and R2 without losing offline e
 		await idle(a.page);
 		await a.page.goto(`${origin}/entry?date=2026-12-27`);
 		await expect(note(a.page)).toHaveValue('Cloud version I want to keep');
+	});
+
+	await t.test('conflicts can be combined, one by one or all at once', async () => {
+		const clash = async (dates) => {
+			await run(b.page, 'synchronize');
+			await run(a.page, 'synchronize');
+			await a.context.route('**/api/**', (route) => route.abort());
+			for (const [page, text] of [[a.page, 'from A'], [b.page, 'from B']]) await page.evaluate(async ({ dates, text }) => {
+				const { saveEntry, savePlan } = await import('/src/lib/store.svelte.ts');
+				for (const date of dates) await saveEntry(date, (day) => { day.note = `${date} ${text}`; });
+				if (dates.length > 1) await savePlan('warning', `Signs ${text}`);
+			}, { dates, text });
+			await run(b.page, 'synchronize');
+			await a.context.unroute('**/api/**');
+			await run(a.page, 'synchronize');
+			await a.page.goto(`${origin}/settings`);
+		};
+		const notes = (page, dates) => page.evaluate(async (dates) => (await (await import('/src/lib/db.ts')).db.entries.bulkGet(dates)).map((day) => day.note), dates);
+		const dates = ['2026-12-16', '2026-12-17', '2026-12-18', '2026-12-19'];
+		for (const date of dates) await b.page.evaluate(async (date) => (await import('/src/lib/store.svelte.ts')).saveEntry(date, (day) => { day.note = 'Shared'; }), date);
+		await b.page.evaluate(async () => (await import('/src/lib/store.svelte.ts')).savePlan('warning', 'Shared'));
+		await clash(dates);
+		await shot(a.page, 'sync-combine');
+		await a.page.getByRole('button', { name: 'Combine all' }).click();
+		await idle(a.page);
+		await run(b.page, 'synchronize');
+		const all = dates.map((date) => `${date} from A\n\n${date} from B`);
+		assert.deepEqual(await notes(a.page, dates), all);
+		assert.deepEqual(await notes(b.page, dates), all);
+		assert.equal(await b.page.evaluate(async () => (await (await import('/src/lib/db.ts')).db.plan.get('warning')).value), 'Signs from B\n\nSigns from A');
+		await clash(dates.slice(0, 1));
+		await expect(a.page.getByRole('button', { name: 'Combine all' })).toBeHidden();
+		await a.page.getByRole('button', { name: 'Combine both' }).click();
+		await idle(a.page);
+		assert.deepEqual(await notes(a.page, dates), all);
+		for (const page of [a.page, b.page]) await page.goto(`${origin}/entry?date=2026-12-27`);
 	});
 
 	await t.test('lost acknowledgements retry the same operation, preserving later edits', async () => {
@@ -386,7 +454,7 @@ test('two local devices sync through Workers, D1 and R2 without losing offline e
 		assert.equal(stale.conflict.data.note, 'Cloud conflict version two');
 		await a.context.route('**/api/**', (route) => route.abort());
 		await note(a.page).fill('New local text after reviewing the conflict');
-		await assert.rejects(run(a.page, 'resolveCloud', stale, false), /conflict_changed/);
+		await assert.rejects(run(a.page, 'resolveCloud', stale, 'cloud'), /conflict_changed/);
 		await expect(note(a.page)).toHaveValue('New local text after reviewing the conflict');
 		await a.context.unroute('**/api/**');
 		await a.page.goto(`${origin}/settings`);
