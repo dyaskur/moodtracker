@@ -6,12 +6,12 @@
 	import CloudPlan from './CloudPlan.svelte';
 	import GoogleButton from './GoogleButton.svelte';
 	import Sheet from './Sheet.svelte';
-	import { checkSession, combineAll, connectCloud, disconnectCloud, resolveCloud, sync, synchronize, UNDO_DAYS, undoConnect } from './sync.ts';
+	import { checkSession, combineAll, connectCloud, disconnectCloud, resolveCloud, sync, synchronize, undoConnect } from './sync.ts';
 	import { combinable } from './merge.ts';
 	import { mediumDate, toKey } from './dates.ts';
 	import { settings } from './settings.svelte.ts';
 	import { t } from './text.ts';
-	import { mismatched, type Data } from './sync-db.ts';
+	import { mismatched, UNDO_DAYS, undoable, undoEnds, type Data } from './sync-db.ts';
 	let confirming = $state(false);
 	let confirmedAccount = $state<{ id: string; email: string }>();
 	let working = $state(false);
@@ -67,9 +67,9 @@
 		{#if sync.session || sync.account?.enabled}<button class="quiet" disabled={working || sync.busy} onclick={() => act(disconnectCloud)}>{t('Disconnect')}</button>{/if}
 		{#if sync.session}<DeleteAccount ondeleted={() => { deleted = true; error = ''; }} onsignedout={() => (error = 'login_required')} />{/if}
 	</div>
-	{#if sync.account?.joined && !sync.busy}
+	{#if sync.account?.joined && undoable(sync.account) && !sync.busy}
 		<div class="undo">
-			<p class="muted">{t('Connected on {date}. Until {end} you can put this device back as it was before.', { date: mediumDate(toKey(new Date(sync.account.joined))), end: mediumDate(toKey(new Date(sync.account.joined + UNDO_DAYS * 86_400_000))) })}</p>
+			<p class="muted">{t('Connected on {date}. Until {end} you can put this device back as it was before.', { date: mediumDate(toKey(new Date(sync.account.joined))), end: mediumDate(toKey(new Date(undoEnds(sync.account.joined)))) })}</p>
 			<button class="quiet" disabled={working} onclick={() => { error = ''; undoing = true; }}>{t('Undo connecting')}</button>
 		</div>
 	{/if}
@@ -112,7 +112,7 @@
 	<p>{t('Existing days, photos, custom blocks, medications, goals, safety plan and preferences will sync with this account. Your PIN stays on this device.')}</p>
 	<p>{t('If this account already has a journal, the two are combined. A day that is in both keeps the notes, photos and icons of both; for a single value, such as the mood, the last change counts. Settings and goals come from the account.')}</p>
 	<p>{t('Use this same account on your other devices. This journal cannot be switched to a different account.')}</p>
-	<p>{t('If this device already has days, you can undo this for {days} days.', { days: UNDO_DAYS })}</p>
+	<p>{t('If this device and the account both have a journal already, you can undo this here for {days} days.', { days: UNDO_DAYS })}</p>
 	<p><PrivacyLink /></p>
 	<button class="primary" disabled={working} onclick={() => act(async () => { undone = false; await connectCloud(confirmedAccount!.id); settings.welcomed = true; confirming = false; })}>{t('Confirm and sync')}</button>
 	<button class="quiet" onclick={() => (confirming = false)}>{t('Cancel')}</button>

@@ -780,7 +780,7 @@ export const ID = {
 	'Some changes have not synced yet, and they would be lost.': 'Ada perubahan yang belum tersinkron, dan perubahan itu akan hilang.',
 	'Your account and your other devices keep the combined journal. Connecting again combines them again.': 'Akunmu dan perangkat lainnya tetap menyimpan jurnal gabungan. Kalau dihubungkan lagi, keduanya digabung lagi.',
 	'Put it back': 'Kembalikan',
-	'If this device already has days, you can undo this for {days} days.': 'Kalau perangkat ini sudah punya catatan harian, kamu bisa membatalkannya selama {days} hari.',
+	'If this device and the account both have a journal already, you can undo this here for {days} days.': 'Kalau perangkat ini dan akunnya sama-sama sudah punya jurnal, kamu bisa membatalkannya di sini selama {days} hari.',
 	'Combine both': 'Gabungkan keduanya',
 	'Together these have too many photos for one day, so they cannot be combined.': 'Jumlah foto keduanya terlalu banyak untuk satu hari, jadi tidak bisa digabung.',
 	'If this account already has a journal, the two are combined. A day that is in both keeps the notes, photos and icons of both; for a single value, such as the mood, the last change counts. Settings and goals come from the account.': 'Kalau akun ini sudah punya jurnal, keduanya akan digabung. Hari yang ada di keduanya menyimpan catatan, foto, dan ikon dari keduanya; untuk nilai yang hanya bisa satu, seperti suasana hati, perubahan terakhir yang dipakai. Pengaturan dan target diambil dari akun.',

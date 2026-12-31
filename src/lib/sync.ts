@@ -7,7 +7,7 @@ import { db, newId, type Entry } from './db.ts';
 import { combine } from './merge.ts';
 import { applyCloudPreferences, preferenceSave, savePreferences, settings } from './settings.svelte.ts';
 import { changeEverything, store } from './store.svelte.ts';
-import { adopt, bindAccount, chooseVersion, equal, forgetBefore, KINDS, keyOf, preferencesOf, putRecord, releaseAccount, replaced, restoreBefore, type CloudAccount, type CloudRecord, type Pending } from './sync-db.ts';
+import { adopt, bindAccount, chooseVersion, cleanBefore, equal, KINDS, keyOf, preferencesOf, putRecord, releaseAccount, replaced, restoreBefore, type CloudAccount, type CloudRecord, type Pending } from './sync-db.ts';
 import { sync } from './sync-state.svelte.ts';
 export { sync } from './sync-state.svelte.ts';
 
@@ -86,6 +86,7 @@ async function pull(account: CloudAccount) {
 				if (previous && previous.revision >= record.revision) continue;
 				await db.cloudRecords.put(record);
 				const pending = await db.outbox.get(record.key);
+				if (!pending || !equal(pending.data, record.data)) await db.cloud.update('account', { foreign: true }); // the same data is our own, from a request without an answer
 				// Retain bytes only for an adopted entry or an explicit cloud conflict.
 				if (!pending || pending.conflict) await keepPhotos(record, files);
 				if (!pending) await putRecord(record);
@@ -155,6 +156,7 @@ async function push(account: CloudAccount, pending: Pending, everyPhoto = false)
 		if (result.status === 'conflict' && previous && previous.revision > record.revision) record = previous;
 		const mine = 'next' in latest ? latest.next! : latest.data;
 		if (result.status === 'conflict' && !equal(mine, record.data)) {
+			await db.cloud.update('account', { foreign: true });
 			const joined = join ? combine(record.kind, record.id, mine, record.data, await db.entries.toArray(), await db.cloudRecords.toArray()) : undefined;
 			if (joined !== undefined) {
 				await keepPhotos(record, files);
@@ -172,9 +174,6 @@ async function push(account: CloudAccount, pending: Pending, everyPhoto = false)
 		}
 	});
 }
-
-/** How long the journal from before a connection can be put back. */
-export const UNDO_DAYS = 30;
 
 export async function synchronize() {
 	if (sync.busy || !cloudAvailable) return;
@@ -196,8 +195,6 @@ export async function synchronize() {
 			const { billing } = sync.session;
 			if (billing?.plan === 'free') throw new Error('payment_required');
 			await pull(account);
-			// Nothing was combined if the cloud was still empty. And an old journal shouldn't replace weeks of new days.
-			if (account.joined && ((!account.synced && !await db.cloudRecords.count()) || Date.now() - account.joined > UNDO_DAYS * 86_400_000)) await forgetBefore();
 			// Room for more photos again, after an upgrade or a cleanup.
 			const room = billing ? billing.limit - billing.used : Infinity;
 			await db.outbox.filter((item) => item.rejected === 'storage_full' && (item.needs ?? 0) <= room).modify((item) => { delete item.rejected; delete item.needs; });
@@ -209,6 +206,7 @@ export async function synchronize() {
 			}
 			await pull(account);
 			await db.cloud.update('account', { synced: Date.now() });
+			await cleanBefore();
 		});
 	} catch (error) { sync.error = error instanceof Error ? error.message : 'connection_failed'; }
 	finally {
@@ -330,6 +328,7 @@ export function startSync() {
 		}, error() { sync.error = 'local_save_failed'; }
 	});
 	const start = async () => {
+		void cleanBefore().catch(() => {}); // also while sync is paused
 		if (unfinished()) try {
 			await checkSession();
 			if (sync.session) { await restorePurchases(sync.session.id); await checkSession(); }

@@ -265,6 +265,36 @@ test('two local devices sync through Workers, D1 and R2 without losing offline e
 		await old.context.close();
 	});
 
+	await t.test('an interrupted first upload keeps the undo until it is known that nothing was combined', async () => {
+		await db.prepare("INSERT INTO users VALUES ('carol', 'carol', 'carol@example.test')").run();
+		const open = async (text) => {
+			await db.prepare('INSERT INTO sessions VALUES (?, ?, ?)').bind(token(token(text)), 'carol', Math.floor(Date.now() / 1000) + 3600).run();
+			const phone = await device(text);
+			await phone.page.goto(`${origin}/settings`);
+			await phone.page.evaluate(async (text) => (await import('/src/lib/store.svelte.ts')).saveEntry('2026-12-10', (day) => { day.note = text; }), text);
+			return phone;
+		};
+		const joined = (page) => page.evaluate(async () => { const { db } = await import('/src/lib/db.ts'); return [!!(await db.cloud.get('account')).joined, await db.before.count()]; });
+		const first = await open('first phone');
+		const second = await open('second phone');
+		await first.context.route('**/api/operations', (route) => route.abort());
+		await run(first.page, 'connectCloud', 'carol').catch(() => {}); // the cloud was empty, but nothing was uploaded
+		assert.deepEqual(await joined(first.page), [true, 1]);
+		await run(second.page, 'connectCloud', 'carol');
+		await idle(second.page);
+		assert.deepEqual(await joined(second.page), [false, 0]);
+		await first.context.unroute('**/api/operations');
+		await run(first.page, 'synchronize');
+		await idle(first.page);
+		const read = () => first.page.evaluate(async () => (await (await import('/src/lib/db.ts')).db.entries.get('2026-12-10')).note);
+		assert.equal(await read(), 'first phone\n\nsecond phone');
+		assert.deepEqual(await joined(first.page), [true, 1]);
+		await run(first.page, 'undoConnect');
+		assert.equal(await read(), 'first phone');
+		await first.context.close();
+		await second.context.close();
+	});
+
 	await t.test('first connection refuses a session different from the confirmed account', async () => {
 		const first = await device('alice-a');
 		await first.page.goto(`${origin}/settings`);
