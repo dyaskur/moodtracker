@@ -1,0 +1,43 @@
+docs/tasks/21-cloud-sync.md
+  s_15d67789bc3474::t_183bab75d636be 52-53
+src/lib/backup.ts
+  s_15d67789bc3474::t_183bab75d636be 6
+src/lib/merge.test.ts
+  s_15d67789bc3474::t_1703c52d73e387 1-2,39,44-46,48,54-57
+  s_15d67789bc3474::t_183bab75d636be 3-38,40-43,47,49-53,58
+src/lib/CloudSync.svelte
+  s_15d67789bc3474::t_183bab75d636be 9-10,72-75,77-78,81,88,90-92,102
+src/lib/sync-db.ts
+  s_15d67789bc3474::t_183bab75d636be 109-118,127-128,130-133
+  s_15d67789bc3474::t_1703c52d73e387 121,129
+src/lib/sync.ts
+  s_15d67789bc3474::t_183bab75d636be 7,10,146-150,156-157,159-163,266,278-280,282
+  s_15d67789bc3474::t_663bbbb8a22f9d 272,274-277,281,284-297
+  s_15d67789bc3474::t_1703c52d73e387 158
+  s_15d67789bc3474::t_e7afd5833ee3de 283
+scripts/test-sync.mjs
+  s_15d67789bc3474::t_dec235980ebe42 239
+  s_15d67789bc3474::t_183bab75d636be 211-238,240-242,315-320,322,324-330,332,334-341,343-350,457
+  s_15d67789bc3474::t_663bbbb8a22f9d 321,323,331,333,342
+src/lib/text.id.ts
+  s_15d67789bc3474::t_183bab75d636be 771-775
+src/lib/merge.ts
+  s_15d67789bc3474::t_1703c52d73e387 2,5,79-81,89,93
+  s_15d67789bc3474::t_183bab75d636be 1,3-4,6-78,82-88,90-92,94-100
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "00c43e96462f0701b83f2dedad27e0fd2a9d2ff1ecf71888176e3b5af6c6851a",
+  "prompts": {},
+  "sessions": {
+    "s_15d67789bc3474": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ba981bd6-069a-44d8-95d3-58833e73faaf",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Muhammad Dyas Yaskur <dyas@yaskur.com>"
+    }
+  }
+}
