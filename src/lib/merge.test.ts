@@ -56,3 +56,27 @@ test('a deleted record gives way, and the safety plan keeps both texts', () => {
 	expect(combine('entries', '2026-12-22', day({ note: 'x' }), null, [], [])).toMatchObject({ note: 'x' });
 	expect(combine('plan', 'care', { id: 'care', value: 'Tea' }, { id: 'care', value: 'Walk' }, [], [])).toEqual({ id: 'care', value: 'Walk\n\nTea' });
 });
+
+test('a text or title inside another word is not a repeat', () => {
+	expect(bothDays(day({ note: 'happy' }), day({ note: 'unhappy', updatedAt: 2 }))?.note).toBe('happy\n\nunhappy');
+	expect(bothDays(day({ note: 'happy' }), day({ note: 'unhappy, then happy', updatedAt: 2 }))?.note).toBe('unhappy, then happy');
+	expect(combine('plan', 'contacts', { id: 'contacts', value: 'Ann' }, { id: 'contacts', value: 'Anna' }, [], [])).toEqual({ id: 'contacts', value: 'Anna\n\nAnn' });
+	expect(bothDays(day({ title: 'Rest', note: 'Morning' }), day({ title: 'Walk', note: 'Restless night', updatedAt: 2 }))).toMatchObject({ title: 'Walk', note: 'Rest\nMorning\n\nRestless night' });
+});
+
+test('a block deleted in the cloud only comes back with the icons that are needed', () => {
+	const seed = seedBlocks.find(({ id }) => id === 'hobbies')!;
+	const [first, second] = seed.icons;
+	const own = { id: 'own', label: 'pottery', image: 'herb' };
+	const cloud = [{ key: 'w', kind: 'blocks' as const, id: 'weather', revision: 1, data: { ...seed, id: 'weather', icons: [second] } }];
+	expect(combine('blocks', 'hobbies', seed, null, [], cloud)).toBeNull();
+	expect(combine('blocks', 'hobbies', { ...seed, icons: [...seed.icons, own] }, null, [day({ icons: [first.id, second.id] })], cloud)).toEqual({ ...seed, icons: [first, own] });
+});
+
+test('a daily goal that was checked only in the cloud is still shown on that day', () => {
+	const goals = seedBlocks.find(({ kind }) => kind === 'dailyGoals')!;
+	const walk = (until: string) => ({ ...goals, tasks: [{ id: 'walk', name: 'Walk', emoji: '🚶', from: '2026-12-01', until }] });
+	const checked = day({ date: '2026-12-07', dailyGoals: ['walk'] });
+	const joined = combine('blocks', goals.id, walk('2026-12-05'), walk('2026-12-10'), [day({ date: '2026-12-07' })], [{ key: 'd', kind: 'entries', id: checked.date, revision: 1, data: checked }]) as Block;
+	expect(joined.tasks?.some(({ from, until }) => from <= checked.date && (!until || checked.date < until))).toBe(true);
+});

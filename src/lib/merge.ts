@@ -31,10 +31,20 @@ export function bothMeds(mine: Med[], theirs: Med[]) {
 }
 
 const union = (a: string[] = [], b: string[] = []) => [...new Set([...a, ...b])];
+/** Whether a text has the other as whole words: 'unhappy' doesn't have 'happy'. */
+function has(text: string, part: string) {
+	for (let at = text.indexOf(part); at >= 0; at = text.indexOf(part, at + 1)) {
+		const end = at + part.length;
+		const inWord = (/^[\p{L}\p{M}\p{N}]/u.test(part) && /[\p{L}\p{M}\p{N}]$/u.test(text.slice(Math.max(0, at - 2), at)))
+			|| (/[\p{L}\p{M}\p{N}]$/u.test(part) && /^[\p{L}\p{M}\p{N}]/u.test(text.slice(end, end + 2)));
+		if (!inWord) return true;
+	}
+	return false;
+}
 /** Both texts, once if one already has the other. */
 const bothTexts = (first: string, second: string) => {
 	const [a, b] = [first.trim(), second.trim()];
-	return a.includes(b) ? first : b.includes(a) ? second : `${a}\n\n${b}`;
+	return has(a, b) ? first : has(b, a) ? second : `${a}\n\n${b}`;
 };
 
 /** One day from two devices. Whatever can stand next to each other stays; of a mood or another single value, the day that was changed last counts.
@@ -70,28 +80,36 @@ export function bothDays(mine: Entry, theirs: Entry): Entry | undefined {
 	// A day has one title. The other one moves to the top of the note it belonged to.
 	const [before, title] = [older.title?.trim(), newer.title?.trim()];
 	if (title || before) day.title = title || before;
-	day.note = bothTexts(before && title && before !== title && !newer.note.includes(before) ? `${before}\n${older.note}`.trim() : older.note, newer.note);
+	const moved = newer.note.split('\n').some((line) => line.trim() === before); // by an earlier merge
+	day.note = bothTexts(before && title && before !== title && !moved ? `${before}\n${older.note}`.trim() : older.note, newer.note);
 	return day;
 }
 
 const OURS = new Set(seedBlocks.flatMap((block) => block.icons.map(({ id }) => id)));
 
-/** Joins one record of this device with its version in the cloud. A deleted one gives way to the other. Undefined if only the person can choose.
+/** Joins one record of this device with its version in the cloud. A deleted one gives way to the other, except a block that only has what came with the app. Undefined if only the person can choose.
  * `days` are those of this device and `cloud` has every record of the account. Not async: it runs inside a transaction, which would end while it waits. */
 export function combine(kind: Kind, id: string, mine: Data, theirs: Data, days: Entry[], cloud: CloudRecord[]): Data | undefined {
+	if (kind === 'blocks' && mine) {
+		const local = mine as Block;
+		const used = new Set(days.flatMap((day) => day.icons));
+		// All of them, because an icon may be in another block there.
+		const others = cloud.filter((record) => record.kind === 'blocks' && record.data && record.id !== id).map(({ data }) => data as Block);
+		// An icon that came with the app was deleted there on purpose, so it only comes back for a day that has it.
+		const icons = local.icons.filter((icon) => !OURS.has(icon.id) || used.has(icon.id));
+		if (!theirs) {
+			if (local.kind !== 'icons') return mine;
+			const left = icons.filter((icon) => !others.some((block) => block.icons.some((other) => other.id === icon.id)));
+			return left.length ? { ...local, icons: left } : null; // the block stays deleted when nothing needs it
+		}
+		// The days of the account too, or a daily goal that was checked there could end before that day.
+		const theirDays = cloud.filter((record) => record.kind === 'entries' && record.data).map(({ data }) => data as Entry);
+		return bothBlocks([theirs as Block, ...others], [{ ...local, icons }], [...days, ...theirDays])[0];
+	}
 	if (!mine || !theirs) return mine ?? theirs;
 	if (kind === 'entries') return bothDays(mine as Entry, theirs as Entry);
 	if (kind === 'meds') return bothMeds([theirs as Med], [mine as Med])[0];
 	if (kind === 'plan') return { ...(theirs as PlanStep), value: bothTexts((theirs as PlanStep).value, (mine as PlanStep).value) };
-	if (kind === 'blocks') {
-		const used = new Set(days.flatMap((day) => day.icons));
-		// All of them, because an icon may be in another block there.
-		const others = cloud.filter((record) => record.kind === 'blocks' && record.data && record.id !== id).map(({ data }) => data as Block);
-		const local = mine as Block;
-		// An icon that came with the app was deleted there on purpose, so it only comes back for a day that has it.
-		const icons = local.icons.filter((icon) => !OURS.has(icon.id) || used.has(icon.id));
-		return bothBlocks([theirs as Block, ...others], [{ ...local, icons }], days)[0];
-	}
 	return theirs; // the settings and goals of the account
 }
 
