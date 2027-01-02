@@ -43,13 +43,14 @@ public final class MoodBadgeWidget extends AppWidgetProvider {
         String today = WidgetStore.today();
         boolean logged = WidgetStore.isTodayLogged(context, today);
         int shown = WidgetStore.shownMood(context, today);
-        WidgetStore.Palette palette = WidgetStore.palette(context);
+        WidgetStore.ThemeSpec theme = WidgetStore.themeSpec(context);
+        WidgetStore.Palette palette = theme.active;
 
         RemoteViews views = new RemoteViews(context.getPackageName(),
                 wide ? R.layout.mood_badge_wide_widget : R.layout.mood_badge_widget);
-        views.setInt(R.id.card_bg, "setColorFilter", palette.card);
-        views.setTextColor(R.id.badge_label, palette.text);
-        if (wide) views.setTextColor(R.id.badge_title, palette.muted);
+        WidgetStore.applyColorFilter(views, R.id.card_bg, theme, theme.light.card, theme.dark.card);
+        WidgetStore.applyTextColor(views, R.id.badge_label, theme, theme.light.text, theme.dark.text);
+        if (wide) WidgetStore.applyTextColor(views, R.id.badge_title, theme, theme.light.muted, theme.dark.muted);
 
         if (logged && shown > 0) {
             views.setImageViewResource(R.id.badge_icon, WidgetStore.beanRes(context, shown));

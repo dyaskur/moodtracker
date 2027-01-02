@@ -7,6 +7,7 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.Bitmap;
+import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
 import android.view.View;
@@ -83,15 +84,16 @@ public final class DailyGoalsWidget extends AppWidgetProvider {
         String today = WidgetStore.today();
         List<WidgetStore.GoalItem> goals = WidgetStore.goalsForDay(context, today);
         int maxRows = maxRowsForHeight(minHeight, goals.size());
-        WidgetStore.Palette palette = WidgetStore.palette(context);
+        WidgetStore.ThemeSpec theme = WidgetStore.themeSpec(context);
+        WidgetStore.Palette palette = theme.active;
 
         RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.daily_goals_widget);
-        views.setInt(R.id.card_bg, "setColorFilter", palette.card);
-        views.setTextColor(R.id.goals_title, palette.text);
-        views.setInt(R.id.goals_progress_bg, "setColorFilter", palette.chip);
-        views.setTextColor(R.id.goals_progress, palette.text);
-        views.setTextColor(R.id.goals_empty, palette.muted);
-        views.setTextColor(R.id.goals_more, palette.muted);
+        WidgetStore.applyColorFilter(views, R.id.card_bg, theme, theme.light.card, theme.dark.card);
+        WidgetStore.applyTextColor(views, R.id.goals_title, theme, theme.light.text, theme.dark.text);
+        WidgetStore.applyColorFilter(views, R.id.goals_progress_bg, theme, theme.light.chip, theme.dark.chip);
+        WidgetStore.applyTextColor(views, R.id.goals_progress, theme, theme.light.text, theme.dark.text);
+        WidgetStore.applyTextColor(views, R.id.goals_empty, theme, theme.light.muted, theme.dark.muted);
+        WidgetStore.applyTextColor(views, R.id.goals_more, theme, theme.light.muted, theme.dark.muted);
 
         PendingIntent openGoals = WidgetStore.openIntent(context, "starmood://open/goals", 200);
         views.setOnClickPendingIntent(R.id.goals_header, openGoals);
@@ -120,12 +122,14 @@ public final class DailyGoalsWidget extends AppWidgetProvider {
                 views.setViewVisibility(ROWS[i], View.VISIBLE);
                 views.setTextViewText(EMOJIS[i], goal.emoji.isEmpty() ? "🌱" : goal.emoji);
                 views.setTextViewText(NAMES[i], goal.name);
-                views.setTextColor(NAMES[i], goal.done ? palette.muted : palette.text);
                 if (goal.done) {
+                    WidgetStore.applyTextColor(views, NAMES[i], theme, theme.light.muted, theme.dark.muted);
                     views.setImageViewBitmap(CHECKS[i], checkedBmp);
+                    views.setInt(CHECKS[i], "setColorFilter", Color.TRANSPARENT);
                 } else {
+                    WidgetStore.applyTextColor(views, NAMES[i], theme, theme.light.text, theme.dark.text);
                     views.setImageViewResource(CHECKS[i], R.drawable.ic_widget_check_off);
-                    views.setInt(CHECKS[i], "setColorFilter", palette.faint);
+                    WidgetStore.applyColorFilter(views, CHECKS[i], theme, theme.light.faint, theme.dark.faint);
                 }
                 Intent toggle = new Intent(ACTION_TOGGLE)
                         .setClass(context, DailyGoalsWidget.class)

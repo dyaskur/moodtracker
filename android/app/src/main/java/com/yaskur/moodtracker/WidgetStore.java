@@ -14,6 +14,8 @@ import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.net.Uri;
+import android.os.Build;
+import android.widget.RemoteViews;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Calendar;
@@ -207,31 +209,72 @@ final class WidgetStore {
         return prefs(context).getString("beans", "stars");
     }
 
+    static final class ThemeSpec {
+        final boolean system;
+        final Palette light;
+        final Palette dark;
+        final Palette active;
+
+        ThemeSpec(boolean system, Palette light, Palette dark, Palette active) {
+            this.system = system;
+            this.light = light;
+            this.dark = dark;
+            this.active = active;
+        }
+    }
+
     static Palette palette(Context context) {
+        return themeSpec(context).active;
+    }
+
+    static ThemeSpec themeSpec(Context context) {
         SharedPreferences p = prefs(context);
         boolean systemDark = (context.getResources().getConfiguration().uiMode
                 & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
         String raw = p.getString("palette", "");
-        if (raw == null || raw.isEmpty()) return systemDark ? DEFAULT_DARK : DEFAULT_LIGHT;
+        if (raw == null || raw.isEmpty()) {
+            return new ThemeSpec(true, DEFAULT_LIGHT, DEFAULT_DARK, systemDark ? DEFAULT_DARK : DEFAULT_LIGHT);
+        }
         try {
             JSONObject obj = new JSONObject(raw);
             String mode = obj.optString("mode", "system");
-            boolean dark = "dark".equals(mode) || (!"light".equals(mode) && systemDark);
-            JSONObject set = obj.optJSONObject(dark ? "dark" : "light");
-            Palette fallback = dark ? DEFAULT_DARK : DEFAULT_LIGHT;
-            if (set == null) return fallback;
-            return new Palette(
-                    parseHex(set.optString("card", ""), fallback.card),
-                    parseHex(set.optString("chip", ""), fallback.chip),
-                    parseHex(set.optString("text", ""), fallback.text),
-                    parseHex(set.optString("muted", ""), fallback.muted),
-                    parseHex(set.optString("accent", ""), fallback.accent),
-                    parseHex(set.optString("onAccent", ""), fallback.onAccent),
-                    parseHex(set.optString("faint", ""), fallback.faint)
-            );
+            boolean system = !"light".equals(mode) && !"dark".equals(mode);
+            boolean dark = "dark".equals(mode) || (system && systemDark);
+            Palette light = parsePalette(obj.optJSONObject("light"), DEFAULT_LIGHT);
+            Palette darkPal = parsePalette(obj.optJSONObject("dark"), DEFAULT_DARK);
+            return new ThemeSpec(system, light, darkPal, dark ? darkPal : light);
         } catch (JSONException ignored) {
-            return systemDark ? DEFAULT_DARK : DEFAULT_LIGHT;
+            return new ThemeSpec(true, DEFAULT_LIGHT, DEFAULT_DARK, systemDark ? DEFAULT_DARK : DEFAULT_LIGHT);
         }
+    }
+
+    static void applyTextColor(RemoteViews views, int viewId, ThemeSpec theme, int lightColor, int darkColor) {
+        if (theme.system && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            views.setColorInt(viewId, "setTextColor", lightColor, darkColor);
+        } else {
+            views.setTextColor(viewId, theme.active == theme.dark ? darkColor : lightColor);
+        }
+    }
+
+    static void applyColorFilter(RemoteViews views, int viewId, ThemeSpec theme, int lightColor, int darkColor) {
+        if (theme.system && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            views.setColorInt(viewId, "setColorFilter", lightColor, darkColor);
+        } else {
+            views.setInt(viewId, "setColorFilter", theme.active == theme.dark ? darkColor : lightColor);
+        }
+    }
+
+    private static Palette parsePalette(JSONObject set, Palette fallback) {
+        if (set == null) return fallback;
+        return new Palette(
+                parseHex(set.optString("card", ""), fallback.card),
+                parseHex(set.optString("chip", ""), fallback.chip),
+                parseHex(set.optString("text", ""), fallback.text),
+                parseHex(set.optString("muted", ""), fallback.muted),
+                parseHex(set.optString("accent", ""), fallback.accent),
+                parseHex(set.optString("onAccent", ""), fallback.onAccent),
+                parseHex(set.optString("faint", ""), fallback.faint)
+        );
     }
 
     private static int parseHex(String hex, int fallback) {

@@ -98,7 +98,7 @@ export function readWidgetPalette(mode: 'system' | 'light' | 'dark', colour: { i
 	if (typeof document === 'undefined') return undefined;
 	const sample = (scheme: 'light' | 'dark'): WidgetColors => {
 		const el = document.createElement('div');
-		el.style.cssText = 'position:fixed;visibility:hidden;pointer-events:none';
+		el.style.cssText = 'position:fixed;visibility:hidden;pointer-events:none;transition:none';
 		el.dataset.theme = scheme;
 		el.dataset.colour = colour.id;
 		el.style.setProperty('--hue', `${colour.hue}`);

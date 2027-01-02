@@ -45,11 +45,11 @@ public final class MoodWidget extends AppWidgetProvider {
         String today = WidgetStore.today();
         boolean logged = WidgetStore.isTodayLogged(context, today);
         int shown = WidgetStore.shownMood(context, today);
-        WidgetStore.Palette palette = WidgetStore.palette(context);
+        WidgetStore.ThemeSpec theme = WidgetStore.themeSpec(context);
 
         RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.mood_widget);
-        views.setInt(R.id.card_bg, "setColorFilter", palette.card);
-        views.setTextColor(R.id.title, palette.text);
+        WidgetStore.applyColorFilter(views, R.id.card_bg, theme, theme.light.card, theme.dark.card);
+        WidgetStore.applyTextColor(views, R.id.title, theme, theme.light.text, theme.dark.text);
         views.setTextViewText(R.id.title, context.getString(logged ? WidgetStore.TODAY_LABELS[shown] : R.string.widget_0));
         for (int i = 0; i < BEANS.length; i++) {
             int mood = i + 1;

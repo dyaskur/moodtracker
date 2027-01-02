@@ -50,13 +50,13 @@ public final class QuickActionsWidget extends AppWidgetProvider {
         } else {
             layout = R.layout.quick_actions_widget;
         }
-        WidgetStore.Palette palette = WidgetStore.palette(context);
+        WidgetStore.ThemeSpec theme = WidgetStore.themeSpec(context);
         RemoteViews views = new RemoteViews(context.getPackageName(), layout);
-        views.setInt(R.id.card_bg, "setColorFilter", palette.card);
-        for (int bg : CHIP_BGS) views.setInt(bg, "setColorFilter", palette.chip);
-        for (int icon : CHIP_ICONS) views.setInt(icon, "setColorFilter", palette.accent);
+        WidgetStore.applyColorFilter(views, R.id.card_bg, theme, theme.light.card, theme.dark.card);
+        for (int bg : CHIP_BGS) WidgetStore.applyColorFilter(views, bg, theme, theme.light.chip, theme.dark.chip);
+        for (int icon : CHIP_ICONS) WidgetStore.applyColorFilter(views, icon, theme, theme.light.accent, theme.dark.accent);
         if (!compact) {
-            for (int label : CHIP_LABELS) views.setTextColor(label, palette.text);
+            for (int label : CHIP_LABELS) WidgetStore.applyTextColor(views, label, theme, theme.light.text, theme.dark.text);
         }
         views.setOnClickPendingIntent(R.id.action_mood, WidgetStore.openIntent(context, "starmood://open/mood", 401));
         views.setOnClickPendingIntent(R.id.action_meds, WidgetStore.openIntent(context, "starmood://open/meds", 402));
