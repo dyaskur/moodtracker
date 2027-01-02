@@ -63,11 +63,13 @@ test('two local devices sync through Workers, D1 and R2 without losing offline e
 		}
 	};
 	const run = async (page, method, ...args) => {
-		// Match the UI: its controls stay disabled while an automatic sync is running.
-		await expect.poll(() => page.evaluate(async () => (await import('/src/lib/sync.ts')).sync.busy)).toBe(false);
 		return page.evaluate(async ({ method, args }) => {
 			const cloud = await import('/src/lib/sync.ts');
-			if (cloud.sync.busy) throw new Error('A sync started before the test action');
+			// Match the UI: its controls stay disabled while an automatic sync is running. Waiting in here leaves no gap in which the sync at the start of the app can begin.
+			for (const end = Date.now() + 10_000; cloud.sync.busy;) {
+				if (Date.now() > end) throw new Error('An automatic sync does not finish');
+				await new Promise((done) => setTimeout(done, 20));
+			}
 			await cloud[method](...args);
 			if (cloud.sync.error) throw new Error(cloud.sync.error);
 		}, { method, args });
@@ -329,6 +331,17 @@ test('two local devices sync through Workers, D1 and R2 without losing offline e
 		await expect(page.getByRole('button', { name: 'Sync now' })).toBeEnabled();
 		assert.equal(await page.evaluate(() => window.blocked), 0, 'sending a day must not block the app');
 		assert.equal((await db.prepare("SELECT COUNT(*) AS n FROM records WHERE user_id = 'dora' AND kind = 'entries'").first()).n, 25);
+		// A day that is refused on the device isn't counted as sent.
+		await context.unroute('**/api/operations');
+		const again = new Promise((done) => { release = done; });
+		await context.route('**/api/operations', async (route) => { await again; await route.continue(); });
+		await page.evaluate(async () => {
+			const { saveEntry } = await import('/src/lib/store.svelte.ts');
+			await Promise.all([saveEntry('2026-10-01', (entry) => { entry.note = 'x'.repeat(2_000_000); }), saveEntry('2026-10-02', (entry) => { entry.note = 'Fits'; })]);
+		});
+		await expect(page.locator('.cloud')).toContainText('0 of 1 changes sent');
+		release();
+		await expect(page.locator('.cloud')).toContainText('too large to sync');
 		await context.close();
 	});
 	await t.test('a day with too many photos can be combined after choosing which ones to keep', async () => {
