@@ -7,6 +7,12 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.res.Configuration;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.Paint;
+import android.graphics.Path;
 import android.net.Uri;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
@@ -19,12 +25,9 @@ import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
-/** Shared state, midnight refresh, and optimistic daily-goal queue for all home-screen widgets. */
+/** Shared state, theme/palette resolution, midnight refresh, and optimistic daily-goal queue for all widgets. */
 final class WidgetStore {
     static final String ACTION_REFRESH = "com.yaskur.moodtracker.WIDGET_REFRESH";
-    static final int[] BEAN_RES = {
-            R.drawable.bean1, R.drawable.bean2, R.drawable.bean3, R.drawable.bean4, R.drawable.bean5
-    };
     static final int[] TODAY_LABELS = {
             R.string.widget_logged, R.string.widget_today_1, R.string.widget_today_2,
             R.string.widget_today_3, R.string.widget_today_4, R.string.widget_today_5
@@ -32,6 +35,28 @@ final class WidgetStore {
     static final int[] MOOD_LABELS = {
             R.string.widget_logged, R.string.widget_1, R.string.widget_2,
             R.string.widget_3, R.string.widget_4, R.string.widget_5
+    };
+
+    private static final int[] STARS_BEANS = {
+            R.drawable.bean_stars_1, R.drawable.bean_stars_2, R.drawable.bean_stars_3, R.drawable.bean_stars_4, R.drawable.bean_stars_5
+    };
+    private static final int[] CLASSIC_BEANS = {
+            R.drawable.bean_classic_1, R.drawable.bean_classic_2, R.drawable.bean_classic_3, R.drawable.bean_classic_4, R.drawable.bean_classic_5
+    };
+    private static final int[] SKY_BEANS = {
+            R.drawable.bean_sky_1, R.drawable.bean_sky_2, R.drawable.bean_sky_3, R.drawable.bean_sky_4, R.drawable.bean_sky_5
+    };
+    private static final int[] GARDEN_BEANS = {
+            R.drawable.bean_garden_1, R.drawable.bean_garden_2, R.drawable.bean_garden_3, R.drawable.bean_garden_4, R.drawable.bean_garden_5
+    };
+    private static final int[] PLANT_BEANS = {
+            R.drawable.bean_plant_1, R.drawable.bean_plant_2, R.drawable.bean_plant_3, R.drawable.bean_plant_4, R.drawable.bean_plant_5
+    };
+    private static final int[] LANTERN_BEANS = {
+            R.drawable.bean_lantern_1, R.drawable.bean_lantern_2, R.drawable.bean_lantern_3, R.drawable.bean_lantern_4, R.drawable.bean_lantern_5
+    };
+    private static final int[] TEA_BEANS = {
+            R.drawable.bean_tea_1, R.drawable.bean_tea_2, R.drawable.bean_tea_3, R.drawable.bean_tea_4, R.drawable.bean_tea_5
     };
 
     private static final Object LOCK = new Object();
@@ -48,6 +73,33 @@ final class WidgetStore {
     static String today() {
         return new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Calendar.getInstance().getTime());
     }
+
+    static final class Palette {
+        final int card;
+        final int chip;
+        final int text;
+        final int muted;
+        final int accent;
+        final int onAccent;
+        final int faint;
+
+        Palette(int card, int chip, int text, int muted, int accent, int onAccent, int faint) {
+            this.card = card;
+            this.chip = chip;
+            this.text = text;
+            this.muted = muted;
+            this.accent = accent;
+            this.onAccent = onAccent;
+            this.faint = faint;
+        }
+    }
+
+    private static final Palette DEFAULT_LIGHT = new Palette(
+            0xFFF4F4FB, 0xFFE6E7FA, 0xFF2C2F63, 0xFF5D628A, 0xFF474B9B, 0xFFFFFFFF, 0xFFD8D9EA
+    );
+    private static final Palette DEFAULT_DARK = new Palette(
+            0xFF212445, 0xFF3A3F70, 0xFFEDEEEA, 0xFFA3A69F, 0xFFFFD45C, 0xFF24264A, 0xFF474C75
+    );
 
     static final class GoalItem {
         final String id;
@@ -96,6 +148,8 @@ final class WidgetStore {
         boolean logged = snapshot.optBoolean("logged", false);
         int mood = clampMood(snapshot.optInt("mood", 0));
         boolean showMood = snapshot.optBoolean("showMood", true);
+        String beans = snapshot.optString("beans", "stars");
+        JSONObject palette = snapshot.optJSONObject("palette");
         JSONArray goals = snapshot.optJSONArray("goals");
         if (goals == null) goals = new JSONArray();
         JSONArray history = snapshot.optJSONArray("history");
@@ -122,14 +176,16 @@ final class WidgetStore {
                 goals = merged;
             }
 
-            p.edit()
+            SharedPreferences.Editor editor = p.edit()
                     .putString("snapshot_date", snapDate)
                     .putString("date", logged ? snapDate : "")
                     .putInt("mood", logged ? mood : 0)
                     .putBoolean("show_mood", showMood)
+                    .putString("beans", beans == null || beans.isEmpty() ? "stars" : beans)
                     .putString("goals", goals.toString())
-                    .putString("history", history.toString())
-                    .apply();
+                    .putString("history", history.toString());
+            if (palette != null) editor.putString("palette", palette.toString());
+            editor.apply();
         }
         refreshAll(context);
     }
@@ -145,6 +201,119 @@ final class WidgetStore {
 
     static boolean showMood(Context context) {
         return prefs(context).getBoolean("show_mood", true);
+    }
+
+    static String beansTheme(Context context) {
+        return prefs(context).getString("beans", "stars");
+    }
+
+    static Palette palette(Context context) {
+        SharedPreferences p = prefs(context);
+        boolean systemDark = (context.getResources().getConfiguration().uiMode
+                & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
+        String raw = p.getString("palette", "");
+        if (raw == null || raw.isEmpty()) return systemDark ? DEFAULT_DARK : DEFAULT_LIGHT;
+        try {
+            JSONObject obj = new JSONObject(raw);
+            String mode = obj.optString("mode", "system");
+            boolean dark = "dark".equals(mode) || (!"light".equals(mode) && systemDark);
+            JSONObject set = obj.optJSONObject(dark ? "dark" : "light");
+            Palette fallback = dark ? DEFAULT_DARK : DEFAULT_LIGHT;
+            if (set == null) return fallback;
+            return new Palette(
+                    parseHex(set.optString("card", ""), fallback.card),
+                    parseHex(set.optString("chip", ""), fallback.chip),
+                    parseHex(set.optString("text", ""), fallback.text),
+                    parseHex(set.optString("muted", ""), fallback.muted),
+                    parseHex(set.optString("accent", ""), fallback.accent),
+                    parseHex(set.optString("onAccent", ""), fallback.onAccent),
+                    parseHex(set.optString("faint", ""), fallback.faint)
+            );
+        } catch (JSONException ignored) {
+            return systemDark ? DEFAULT_DARK : DEFAULT_LIGHT;
+        }
+    }
+
+    private static int parseHex(String hex, int fallback) {
+        if (hex == null || hex.isEmpty()) return fallback;
+        try {
+            return Color.parseColor(hex);
+        } catch (IllegalArgumentException ignored) {
+            return fallback;
+        }
+    }
+
+    static int beanRes(Context context, int mood) {
+        return beanResForTheme(beansTheme(context), mood);
+    }
+
+    static int beanResForTheme(String theme, int mood) {
+        int index = Math.max(1, Math.min(5, mood)) - 1;
+        if (theme == null) return STARS_BEANS[index];
+        switch (theme) {
+            case "classic": return CLASSIC_BEANS[index];
+            case "sky": return SKY_BEANS[index];
+            case "garden": return GARDEN_BEANS[index];
+            case "plant": return PLANT_BEANS[index];
+            case "lantern": return LANTERN_BEANS[index];
+            case "tea": return TEA_BEANS[index];
+            case "stars":
+            default: return STARS_BEANS[index];
+        }
+    }
+
+    /** Crisp 48px circular checkmark badge using the app's accent and on-accent colours. */
+    static Bitmap checkBadgeBitmap(int bgColor, int fgColor) {
+        Bitmap bmp = Bitmap.createBitmap(48, 48, Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(bmp);
+        Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
+        fill.setColor(bgColor);
+        canvas.drawCircle(24f, 24f, 21f, fill);
+
+        Paint stroke = new Paint(Paint.ANTI_ALIAS_FLAG);
+        stroke.setColor(fgColor);
+        stroke.setStyle(Paint.Style.STROKE);
+        stroke.setStrokeWidth(4.5f);
+        stroke.setStrokeCap(Paint.Cap.ROUND);
+        stroke.setStrokeJoin(Paint.Join.ROUND);
+        Path check = new Path();
+        check.moveTo(15f, 24.5f);
+        check.lineTo(21.2f, 30.8f);
+        check.lineTo(33.5f, 18.2f);
+        canvas.drawPath(check, stroke);
+        return bmp;
+    }
+
+    /** Crisp 96px star prompt outline for the unlogged mood badge, tinted with the app colour. */
+    static Bitmap promptStarBitmap(int fillColor, int strokeColor) {
+        Bitmap bmp = Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(bmp);
+        float s = 0.96f;
+        Path star = new Path();
+        star.moveTo(50 * s, 12 * s);
+        star.lineTo(61.5f * s, 36.5f * s);
+        star.lineTo(88 * s, 40 * s);
+        star.lineTo(68.5f * s, 58.5f * s);
+        star.lineTo(73.5f * s, 85 * s);
+        star.lineTo(50 * s, 72 * s);
+        star.lineTo(26.5f * s, 85 * s);
+        star.lineTo(31.5f * s, 58.5f * s);
+        star.lineTo(12 * s, 40 * s);
+        star.lineTo(38.5f * s, 36.5f * s);
+        star.close();
+
+        Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
+        fill.setColor(fillColor);
+        canvas.drawPath(star, fill);
+
+        Paint stroke = new Paint(Paint.ANTI_ALIAS_FLAG);
+        stroke.setColor(strokeColor);
+        stroke.setStyle(Paint.Style.STROKE);
+        stroke.setStrokeWidth(5.5f);
+        stroke.setStrokeCap(Paint.Cap.ROUND);
+        stroke.setStrokeJoin(Paint.Join.ROUND);
+        canvas.drawPath(star, stroke);
+        return bmp;
     }
 
     static List<GoalItem> goalsForDay(Context context, String today) {
@@ -277,7 +446,6 @@ final class WidgetStore {
             }
         }
 
-        // Also reflect today's mood if set via legacy show() without full history.
         if (today.equals(p.getString("date", "")) && !byDate.containsKey(today)) {
             try {
                 byDate.put(today, new JSONObject()
@@ -309,11 +477,6 @@ final class WidgetStore {
         Intent open = new Intent(Intent.ACTION_VIEW, Uri.parse(uri), context, MainActivity.class);
         return PendingIntent.getActivity(context, requestCode, open,
                 PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
-    }
-
-    static int beanRes(int mood) {
-        int clamped = Math.max(1, Math.min(5, mood));
-        return BEAN_RES[clamped - 1];
     }
 
     static void refreshAll(Context context) {

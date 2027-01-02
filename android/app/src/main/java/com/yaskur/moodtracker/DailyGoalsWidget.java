@@ -6,6 +6,7 @@ import android.appwidget.AppWidgetProvider;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
+import android.graphics.Bitmap;
 import android.net.Uri;
 import android.os.Bundle;
 import android.view.View;
@@ -74,8 +75,7 @@ public final class DailyGoalsWidget extends AppWidgetProvider {
         int available = Math.max(0, height - OVERHEAD_DP);
         int withoutOverflow = Math.min(ROWS.length, Math.max(1, available / ROW_HEIGHT_DP));
         if (totalGoals <= withoutOverflow) return withoutOverflow;
-        int withOverflow = Math.min(ROWS.length, Math.max(1, Math.max(0, available - OVERFLOW_FOOTER_DP) / ROW_HEIGHT_DP));
-        return withOverflow;
+        return Math.min(ROWS.length, Math.max(1, Math.max(0, available - OVERFLOW_FOOTER_DP) / ROW_HEIGHT_DP));
     }
 
     static RemoteViews buildViews(Context context, Bundle options) {
@@ -83,13 +83,21 @@ public final class DailyGoalsWidget extends AppWidgetProvider {
         String today = WidgetStore.today();
         List<WidgetStore.GoalItem> goals = WidgetStore.goalsForDay(context, today);
         int maxRows = maxRowsForHeight(minHeight, goals.size());
+        WidgetStore.Palette palette = WidgetStore.palette(context);
 
         RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.daily_goals_widget);
+        views.setInt(R.id.card_bg, "setColorFilter", palette.card);
+        views.setTextColor(R.id.goals_title, palette.text);
+        views.setInt(R.id.goals_progress_bg, "setColorFilter", palette.chip);
+        views.setTextColor(R.id.goals_progress, palette.text);
+        views.setTextColor(R.id.goals_empty, palette.muted);
+        views.setTextColor(R.id.goals_more, palette.muted);
+
         PendingIntent openGoals = WidgetStore.openIntent(context, "starmood://open/goals", 200);
         views.setOnClickPendingIntent(R.id.goals_header, openGoals);
 
         if (goals.isEmpty()) {
-            views.setViewVisibility(R.id.goals_progress, View.GONE);
+            views.setViewVisibility(R.id.goals_progress_wrap, View.GONE);
             views.setViewVisibility(R.id.goals_empty, View.VISIBLE);
             views.setOnClickPendingIntent(R.id.goals_empty, openGoals);
             views.setViewVisibility(R.id.goals_more, View.GONE);
@@ -100,10 +108,11 @@ public final class DailyGoalsWidget extends AppWidgetProvider {
         int doneCount = 0;
         for (WidgetStore.GoalItem g : goals) if (g.done) doneCount++;
         String progress = (doneCount == goals.size() ? "✓ " : "") + doneCount + "/" + goals.size();
-        views.setViewVisibility(R.id.goals_progress, View.VISIBLE);
+        views.setViewVisibility(R.id.goals_progress_wrap, View.VISIBLE);
         views.setTextViewText(R.id.goals_progress, progress);
         views.setViewVisibility(R.id.goals_empty, View.GONE);
 
+        Bitmap checkedBmp = WidgetStore.checkBadgeBitmap(palette.accent, palette.onAccent);
         int shown = Math.min(maxRows, goals.size());
         for (int i = 0; i < ROWS.length; i++) {
             if (i < shown) {
@@ -111,8 +120,13 @@ public final class DailyGoalsWidget extends AppWidgetProvider {
                 views.setViewVisibility(ROWS[i], View.VISIBLE);
                 views.setTextViewText(EMOJIS[i], goal.emoji.isEmpty() ? "🌱" : goal.emoji);
                 views.setTextViewText(NAMES[i], goal.name);
-                views.setTextColor(NAMES[i], goal.done ? 0xFF7C80A4 : 0xFF2C2F63);
-                views.setImageViewResource(CHECKS[i], goal.done ? R.drawable.ic_widget_check_on : R.drawable.ic_widget_check_off);
+                views.setTextColor(NAMES[i], goal.done ? palette.muted : palette.text);
+                if (goal.done) {
+                    views.setImageViewBitmap(CHECKS[i], checkedBmp);
+                } else {
+                    views.setImageViewResource(CHECKS[i], R.drawable.ic_widget_check_off);
+                    views.setInt(CHECKS[i], "setColorFilter", palette.faint);
+                }
                 Intent toggle = new Intent(ACTION_TOGGLE)
                         .setClass(context, DailyGoalsWidget.class)
                         .setData(Uri.parse("starmood://goal/" + Uri.encode(goal.id) + "/" + today))
