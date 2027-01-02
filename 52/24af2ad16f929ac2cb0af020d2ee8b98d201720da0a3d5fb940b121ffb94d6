@@ -1,0 +1,58 @@
+android/app/src/main/java/com/yaskur/moodtracker/DailyGoalsWidget.java
+  h_91ef23e9f2fec6 9,78,86,89-95,100,111,115,123-129
+android/app/src/main/java/com/yaskur/moodtracker/MoodBadgeWidget.java
+  h_91ef23e9f2fec6 11,46,50-53,55,58,61
+android/app/src/main/java/com/yaskur/moodtracker/MoodStripWidget.java
+  h_91ef23e9f2fec6 8,67-69,72,75-77,82-83,92,95-98,104,106,109,117-126
+android/app/src/main/java/com/yaskur/moodtracker/MoodWidget.java
+  h_91ef23e9f2fec6 48,51-52,56
+android/app/src/main/java/com/yaskur/moodtracker/QuickActionsWidget.java
+  h_91ef23e9f2fec6 13-22,44,49,53,55-60
+android/app/src/main/java/com/yaskur/moodtracker/WidgetStore.java
+  h_91ef23e9f2fec6 10-15,28,40-61,77-103,151-152,179,184,186-188,206-318
+android/app/src/main/res/drawable/ic_widget_action_mood.xml
+  h_91ef23e9f2fec6 7,12
+android/app/src/main/res/layout/daily_goals_widget.xml
+  h_91ef23e9f2fec6 4-11,40-41,43-64,78,84,90,96,102,108
+android/app/src/main/res/layout/mood_badge_wide_widget.xml
+  h_91ef23e9f2fec6 4-11
+android/app/src/main/res/layout/mood_badge_widget.xml
+  h_91ef23e9f2fec6 4-11
+android/app/src/main/res/layout/mood_strip_month_widget.xml
+  h_91ef23e9f2fec6 4-11,101-104
+android/app/src/main/res/layout/mood_strip_week_widget.xml
+  h_91ef23e9f2fec6 4-11,52-58
+android/app/src/main/res/layout/mood_widget.xml
+  h_91ef23e9f2fec6 2-4
+android/app/src/main/res/layout/quick_actions_compact_widget.xml
+  h_91ef23e9f2fec6 3-10,18-20,23-25,28-30,33-35
+android/app/src/main/res/layout/quick_actions_grid_widget.xml
+  h_91ef23e9f2fec6 3-10,16-30,32-46
+android/app/src/main/res/layout/quick_actions_widget.xml
+  h_91ef23e9f2fec6 3-10,18-24,26-32,34-40,42-48
+android/app/src/test/java/com/yaskur/moodtracker/WidgetStoreTest.java
+  h_91ef23e9f2fec6 138-175
+docs/home-widgets.md
+  h_91ef23e9f2fec6 13
+scripts/app-icons.mjs
+  h_91ef23e9f2fec6 7-11,15-20,22-23,25,84,89-93
+src/lib/WidgetCheckin.svelte
+  h_91ef23e9f2fec6 15,24-26,65
+src/lib/WidgetSetup.svelte
+  h_91ef23e9f2fec6 31,85,105,113-115,121-123,151-152,161,165,169,173,205,207-208,223,228,232-234,238-240,242,245-246
+src/lib/widget.test.ts
+  h_91ef23e9f2fec6 59,63
+src/lib/widget.ts
+  h_91ef23e9f2fec6 2,5,9-24,44-45,64-71,89-90,96-127
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "5224af2ad16f929ac2cb0af020d2ee8b98d201720da0a3d5fb940b121ffb94d6",
+  "prompts": {},
+  "humans": {
+    "h_91ef23e9f2fec6": {
+      "author": "Muhammad Dyas Yaskur <dyas@yaskur.com>"
+    }
+  }
+}
