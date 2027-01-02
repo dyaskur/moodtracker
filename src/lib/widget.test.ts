@@ -56,10 +56,11 @@ test('widget snapshot includes daily goals and 28-day history while respecting m
 		]
 	}];
 
-	const shown = widgetSnapshot('2026-12-30', entries, blocks, true);
+	const shown = widgetSnapshot('2026-12-30', entries, blocks, true, 'garden');
 	expect(shown.logged).toBe(true);
 	expect(shown.mood).toBe(5);
 	expect(shown.showMood).toBe(true);
+	expect(shown.beans).toBe('garden');
 	expect(shown.goals).toEqual([
 		{ id: 'g1', name: 'Water', emoji: '💧', done: true, once: false },
 		{ id: 'g2', name: 'Walk', emoji: '👟', done: false, once: true }

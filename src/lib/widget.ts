@@ -1,8 +1,26 @@
 import { addDays, fromKey, toKey } from './dates.ts';
+import { toHex, type Colour, type Tint } from './colours.ts';
 import { scheduled } from './daily-goals.ts';
 import type { Block, Entry, Mood } from './db.ts';
+import type { Theme } from './themes.ts';
 
 export type WidgetKind = 'checkin' | 'badge' | 'goals' | 'strip' | 'quick';
+
+export interface WidgetColors {
+	card: string;
+	chip: string;
+	text: string;
+	muted: string;
+	accent: string;
+	onAccent: string;
+	faint: string;
+}
+
+export interface WidgetPalette {
+	mode: 'system' | 'light' | 'dark';
+	light: WidgetColors;
+	dark: WidgetColors;
+}
 
 export interface WidgetGoal {
 	id: string;
@@ -23,6 +41,8 @@ export interface WidgetSnapshot {
 	logged: boolean;
 	mood: number;
 	showMood: boolean;
+	beans: Theme;
+	palette?: WidgetPalette;
 	goals: WidgetGoal[];
 	history: WidgetDay[];
 }
@@ -41,7 +61,14 @@ export const widgetState = (today: string, mood: Mood | undefined, visible: bool
 export const showsMood = ({ widgetMood, pin }: { widgetMood: boolean | null; pin: string }) => widgetMood ?? !pin;
 
 /** Full snapshot shared with all Android home-screen widgets. Mood numbers stay 0 when mood visibility is off. */
-export function widgetSnapshot(today: string, entries: ReadonlyMap<string, Entry>, blocks: readonly Block[], visible: boolean): WidgetSnapshot {
+export function widgetSnapshot(
+	today: string,
+	entries: ReadonlyMap<string, Entry>,
+	blocks: readonly Block[],
+	visible: boolean,
+	beans: Theme = 'stars',
+	palette?: WidgetPalette
+): WidgetSnapshot {
 	const todayEntry = entries.get(today);
 	const todayMood = todayEntry?.mood;
 	const goalBlock = blocks.find((block) => block.kind === 'dailyGoals');
@@ -59,9 +86,43 @@ export function widgetSnapshot(today: string, entries: ReadonlyMap<string, Entry
 		logged: !!todayMood,
 		mood: todayMood && visible ? todayMood : 0,
 		showMood: visible,
+		beans,
+		...(palette && { palette }),
 		goals,
 		history
 	};
+}
+
+/** Resolves both light and dark widget hex palettes from app.css for the chosen app colour (including custom hues). */
+export function readWidgetPalette(mode: 'system' | 'light' | 'dark', colour: { id: Colour } & Tint): WidgetPalette | undefined {
+	if (typeof document === 'undefined') return undefined;
+	const sample = (scheme: 'light' | 'dark'): WidgetColors => {
+		const el = document.createElement('div');
+		el.style.cssText = 'position:fixed;visibility:hidden;pointer-events:none';
+		el.dataset.theme = scheme;
+		el.dataset.colour = colour.id;
+		el.style.setProperty('--hue', `${colour.hue}`);
+		el.style.setProperty('--strength', `${colour.strength}`);
+		document.body.appendChild(el);
+		const resolve = (expr: string) => {
+			el.style.color = expr;
+			return toHex(getComputedStyle(el).color);
+		};
+		try {
+			return {
+				card: resolve(scheme === 'light' ? 'var(--bg)' : 'var(--card)'),
+				chip: resolve('var(--soft)'),
+				text: scheme === 'light' ? '#333632' : '#edeeea',
+				muted: scheme === 'light' ? '#6a6e67' : '#a3a69f',
+				accent: resolve('var(--accent-strong)'),
+				onAccent: resolve('var(--on-accent)'),
+				faint: resolve('var(--faint)')
+			};
+		} finally {
+			el.remove();
+		}
+	};
+	return { mode, light: sample('light'), dark: sample('dark') };
 }
 
 /** Widget links may also come from other apps. Never write a mood on receipt. */

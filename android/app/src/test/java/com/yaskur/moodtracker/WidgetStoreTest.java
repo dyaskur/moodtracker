@@ -135,4 +135,42 @@ public class WidgetStoreTest {
         assertEquals(4, DailyGoalsWidget.maxRowsForHeight(150, 6));
         assertNotNull(DailyGoalsWidget.buildViews(context, tall));
     }
+
+    @Test
+    public void moodThemeAndAppColorPaletteSyncToWidgets() throws Exception {
+        String today = WidgetStore.today();
+        JSONObject light = new JSONObject()
+                .put("card", "#f2f3ed").put("chip", "#e5f2d6").put("text", "#333632")
+                .put("muted", "#6a6e67").put("accent", "#37844c").put("onAccent", "#ffffff").put("faint", "#d9dbd4");
+        JSONObject dark = new JSONObject()
+                .put("card", "#282828").put("chip", "#3c5744").put("text", "#edeeea")
+                .put("muted", "#a3a69f").put("accent", "#37844c").put("onAccent", "#ffffff").put("faint", "#4a4b48");
+        JSONObject snapshot = new JSONObject()
+                .put("date", today)
+                .put("logged", true)
+                .put("mood", 5)
+                .put("showMood", true)
+                .put("beans", "garden")
+                .put("palette", new JSONObject().put("mode", "dark").put("light", light).put("dark", dark))
+                .put("goals", new JSONArray())
+                .put("history", new JSONArray());
+
+        WidgetStore.saveSnapshot(context, snapshot);
+        assertEquals("garden", WidgetStore.beansTheme(context));
+        assertEquals(R.drawable.bean_garden_5, WidgetStore.beanRes(context, 5));
+        assertEquals(R.drawable.bean_classic_1, WidgetStore.beanResForTheme("classic", 1));
+        assertEquals(R.drawable.bean_tea_3, WidgetStore.beanResForTheme("tea", 3));
+        assertEquals(R.drawable.bean_stars_4, WidgetStore.beanResForTheme("unknown", 4));
+
+        WidgetStore.Palette resolvedDark = WidgetStore.palette(context);
+        assertEquals(0xFF282828, resolvedDark.card);
+        assertEquals(0xFF3C5744, resolvedDark.chip);
+        assertEquals(0xFF37844C, resolvedDark.accent);
+
+        snapshot.getJSONObject("palette").put("mode", "light");
+        WidgetStore.saveSnapshot(context, snapshot);
+        WidgetStore.Palette resolvedLight = WidgetStore.palette(context);
+        assertEquals(0xFFF2F3ED, resolvedLight.card);
+        assertEquals(0xFFE5F2D6, resolvedLight.chip);
+    }
 }
