@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { hasPlay, manageSubscription } from './play-store.ts';
 	import Sheet from './Sheet.svelte';
 	import { deleteCloudAccount, sync } from './sync.ts';
 	import { t, type Text } from './text.ts';
@@ -30,10 +29,7 @@
 <Sheet bind:open={asking} title={t('Delete this account?')}>
 	<p>{t("This deletes {email} from StarMood, with its synced journal, photos and plan. It can't be undone.", { email: account!.email })}</p>
 	<p>{t('The journal on this device stays, and so do copies on your other devices.')}</p>
-	{#if billing?.expires}
-		<p><b>{t("Cancel your subscription in Google Play first. Deleting your account doesn't stop the payments.")}</b></p>
-		{#if hasPlay}<button class="soft" onclick={() => void manageSubscription()}>{t('Manage subscription')}</button>{/if}
-	{:else if billing?.plan === 'lifetime'}
+	{#if billing?.plan === 'lifetime'}
 		<p><b>{t("Your lifetime plan ends too, and can't be moved to a new account.")}</b></p>
 	{/if}
 	{#if failed}<p role="alert">{t(failed)}</p>{/if}

@@ -1,11 +1,97 @@
-import type { Mood } from './db.ts';
+import { addDays, fromKey, toKey } from './dates.ts';
+import { scheduled } from './daily-goals.ts';
+import type { Block, Entry, Mood } from './db.ts';
+
+export type WidgetKind = 'checkin' | 'badge' | 'goals' | 'strip' | 'quick';
+
+export interface WidgetGoal {
+	id: string;
+	name: string;
+	emoji: string;
+	done: boolean;
+	once: boolean;
+}
+
+export interface WidgetDay {
+	date: string;
+	logged: boolean;
+	mood: number;
+}
+
+export interface WidgetSnapshot {
+	date: string;
+	logged: boolean;
+	mood: number;
+	showMood: boolean;
+	goals: WidgetGoal[];
+	history: WidgetDay[];
+}
+
+export interface WidgetGoalAction {
+	key: string;
+	id: string;
+	date: string;
+	done: boolean;
+	at: number;
+}
 
 /** What the widget may know. Mood 0 only says that the day has one. */
 export const widgetState = (today: string, mood: Mood | undefined, visible: boolean) => ({ date: mood ? today : '', mood: mood && visible ? mood : 0 });
 export const showsMood = ({ widgetMood, pin }: { widgetMood: boolean | null; pin: string }) => widgetMood ?? !pin;
 
+/** Full snapshot shared with all Android home-screen widgets. Mood numbers stay 0 when mood visibility is off. */
+export function widgetSnapshot(today: string, entries: ReadonlyMap<string, Entry>, blocks: readonly Block[], visible: boolean): WidgetSnapshot {
+	const todayEntry = entries.get(today);
+	const todayMood = todayEntry?.mood;
+	const goalBlock = blocks.find((block) => block.kind === 'dailyGoals');
+	const done = new Set(todayEntry?.dailyGoals ?? []);
+	const goals: WidgetGoal[] = goalBlock && !goalBlock.hidden
+		? scheduled(goalBlock, today).map(({ id, name, emoji, once }) => ({ id, name, emoji, done: done.has(id), once: !!once }))
+		: [];
+	const history: WidgetDay[] = Array.from({ length: 28 }, (_, i) => {
+		const date = addDays(today, i - 27);
+		const mood = entries.get(date)?.mood;
+		return { date, logged: !!mood, mood: mood && visible ? mood : 0 };
+	});
+	return {
+		date: today,
+		logged: !!todayMood,
+		mood: todayMood && visible ? todayMood : 0,
+		showMood: visible,
+		goals,
+		history
+	};
+}
+
 /** Widget links may also come from other apps. Never write a mood on receipt. */
 export function widgetMood(url: string): Mood | undefined {
 	const match = /^starmood:\/\/checkin\/([1-5])$/.exec(url);
 	return match ? Number(match[1]) as Mood : undefined;
+}
+
+const ROUTES: Record<string, string> = {
+	mood: '/entry',
+	meds: '/entry#block-meds',
+	sleep: '/entry#block-sleep',
+	note: '/entry#block-note',
+	goals: '/entry#block-dailyGoals'
+};
+
+/** Safe navigation targets opened from home-screen widgets. */
+export function widgetRoute(url: string): string | undefined {
+	const open = /^starmood:\/\/open\/(mood|meds|sleep|note|goals)$/.exec(url);
+	if (open) return ROUTES[open[1]];
+	const day = /^starmood:\/\/open\/day\/(\d{4}-\d{2}-\d{2})$/.exec(url);
+	if (!day) return undefined;
+	const date = day[1];
+	return toKey(fromKey(date)) === date ? `/entry?date=${date}` : undefined;
+}
+
+export function parseWidgetGoalAction(raw: unknown): WidgetGoalAction | undefined {
+	if (!raw || typeof raw !== 'object') return undefined;
+	const a = raw as Record<string, unknown>;
+	if (typeof a.key !== 'string' || !a.key || typeof a.id !== 'string' || !a.id || typeof a.done !== 'boolean') return undefined;
+	if (typeof a.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(a.date) || toKey(fromKey(a.date)) !== a.date) return undefined;
+	if (typeof a.at !== 'number' || !Number.isSafeInteger(a.at) || a.at <= 0) return undefined;
+	return { key: a.key, id: a.id, date: a.date, done: a.done, at: a.at };
 }

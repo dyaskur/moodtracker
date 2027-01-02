@@ -36,7 +36,7 @@ keytool -genkeypair -keystore ~/.mood-signing/upload.p12 -storetype PKCS12 -alia
 2. Upload the phone bundle to **Internal testing** and add yourself as a tester.
 3. Add the Wear OS form factor under Advanced settings, then upload the watch bundle to its own track.
 4. Copy the SHA-1 of the **app signing key** from Play Console into an Android OAuth client, as described in [Google login on Android](../cloud/README.md#google-login-on-android). Without it the Play version signs in through the browser.
-5. Make the products in [Paid cloud sync](paid-sync.md).
+5. Make the product in [Paid cloud sync](paid-sync.md).
 
 **A phone with a test APK can't update to the Play version**, because the two are signed with different keys. Make a backup in the app first, uninstall, install from Play and restore the backup. Uninstalling deletes the journal on that phone.
 

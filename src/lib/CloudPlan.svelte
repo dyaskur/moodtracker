@@ -1,28 +1,27 @@
 <script lang="ts">
 	import { Capacitor } from '@capacitor/core';
-	import { buy, findOffer, hasPlay, manageSubscription, restorePurchases, type Offer, type Product } from './play-store.ts';
+	import { buy, findOffer, hasPlay, restorePurchases, type Offer } from './play-store.ts';
 	import { checkSession, sync, synchronize } from './sync.ts';
 	import { mismatched } from './sync-db.ts';
-	import { locale, number, t, type Text } from './text.ts';
+	import { number, t, type Text } from './text.ts';
+
+	let { primary = false, onactivated }: { primary?: boolean; onactivated?: () => void } = $props();
 
 	const billing = $derived(sync.session!.billing!);
 	const full = $derived(billing.limit ? Math.min(100, Math.round((billing.used / billing.limit) * 100)) : 0);
 	const size = (bytes: number) => (bytes >= 1e9 ? `${number(bytes / 1e9, bytes % 1e9 ? 1 : 0)} GB` : `${number(Math.ceil(bytes / 1e6))} MB`);
-	const PRODUCTS: { id: Product; name: Text; about: Text }[] = [
-		{ id: 'cloud_lifetime', name: 'Lifetime', about: 'Pay once. 500 MB for photos.' },
-		{ id: 'cloud_premium', name: 'Premium', about: '5 GB for photos. Renews every year until you cancel in Google Play.' }
-	];
 	// A plan for an account that this journal can't sync with would be money for nothing. CloudSync tells why.
 	const mismatch = $derived(!!sync.account && mismatched(sync.account, sync.session!));
-	const choices = $derived(PRODUCTS.filter(({ id }) => !mismatch && (billing.plan === 'free' || (billing.plan === 'lifetime' && id === 'cloud_premium'))));
-	let offers = $state<Partial<Record<Product, Offer>>>({});
+	const canBuy = $derived(!mismatch && billing.plan === 'free');
+	let offer = $state<Offer>();
 	let loading = $state(hasPlay);
 	let working = $state(false);
 	let message = $state<Text>();
 
 	async function prices() {
+		if (!canBuy) { loading = false; return; }
 		loading = true;
-		for (const { id } of PRODUCTS) offers[id] = await findOffer(id, billing.launch).catch(() => undefined);
+		offer = await findOffer(billing.launch).catch(() => undefined);
 		loading = false;
 	}
 	async function open() {
@@ -38,6 +37,7 @@
 	async function activate() {
 		await checkSession().catch(() => { throw new Error('purchase_unfinished'); });
 		void synchronize();
+		onactivated?.();
 	}
 
 	const messages: Record<string, Text> = {
@@ -69,27 +69,23 @@
 		<p>{t('Cloud sync keeps your journal and photos the same on all your devices. Everything else in StarMood stays free.')}</p>
 		{#if !hasPlay}<p>{t("This account doesn't have cloud sync yet. Your journal stays on this device.")}</p>{/if}
 	{:else}
-		<p><b>{t(billing.plan === 'premium' ? 'Premium' : 'Lifetime')}</b>{#if billing.expires}{' · '}{t('until {date}', { date: new Date(billing.expires * 1000).toLocaleDateString(locale(), { dateStyle: 'long' }) })}{/if}</p>
+		<p><b>{t('Premium Lifetime')}</b></p>
 		<label>{t('{used} of {limit} used for photos', { used: size(billing.used), limit: size(billing.limit) })}<progress max="100" value={full}></progress></label>
 		{#if full >= 100}<p class="problem" role="alert">{t('Your photo storage is full. New photos stay on this device.')}</p>
 		{:else if full >= 80}<p class="problem" role="status">{t('Your photo storage is {n}% full.', { n: full })}</p>{/if}
 		{#if full >= 80}<p class="muted">{t('Photos you remove free up space after a week.')}</p>{/if}
 	{/if}
-	{#if billing.held}<p class="problem" role="status">{t('Your Premium subscription is on hold or paused. Fix the payment or resume it in Google Play, and sync comes back by itself.')}</p>{/if}
 	{#if hasPlay}
-		{#each choices as { id, name, about } (id)}
-			{#if offers[id]}
-				{const offer = $derived(offers[id]!)}
-				<button class="soft offer" disabled={working} onclick={() => act(() => buy(id, offer, sync.session!.id))}>
-					<b>{t(name)} · {id === 'cloud_premium' ? t('{price} a year', { price: offer.price }) : offer.price}</b>
-					<small>{[t(about), offer.launch && t('Launch price for the first 1,000 people.')].filter(Boolean).join(' ')}</small>
+		{#if canBuy}
+			{#if offer}
+				<button class="{primary ? 'primary' : 'soft'} offer" disabled={working || loading} onclick={() => act(() => buy(offer!, sync.session!.id))}>
+					<b>{t('Premium Lifetime')} · {offer.price}</b>
+					<small>{[t('Pay once.'), offer.launch && t('Launch price for the first 1,000 people.')].filter(Boolean).join(' ')}</small>
 				</button>
-			{/if}
-		{/each}
-		{#if loading && choices.length}<p class="muted" role="status">{t('Loading prices…')}</p>
-		{:else if choices.length && !choices.some(({ id }) => offers[id])}<p class="problem" role="alert">{t(messages.store_unavailable)}</p>{/if}
-		{#if billing.plan !== 'premium'}<button class="quiet" disabled={working || loading} onclick={() => act(() => restorePurchases(sync.session!.id))}>{t('Restore purchases')}</button>{/if}
-		{#if billing.expires || billing.held || billing.plan === 'unknown'}<button class="quiet" disabled={working} onclick={() => act(manageSubscription)}>{t('Manage subscription')}</button>{/if}
+			{:else if loading}<p class="muted" role="status">{t('Loading prices…')}</p>
+			{:else}<p class="problem" role="alert">{t(messages.store_unavailable)}</p>{/if}
+		{/if}
+		{#if billing.plan !== 'lifetime'}<button class="quiet" disabled={working || loading} onclick={() => act(() => restorePurchases(sync.session!.id))}>{t('Restore purchases')}</button>{/if}
 	{:else if billing.plan === 'free' && Capacitor.getPlatform() === 'web'}
 		<p>{t('Get it in the StarMood app for Android, then sign in here with the same Google account.')}</p>
 	{/if}

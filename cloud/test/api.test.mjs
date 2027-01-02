@@ -500,17 +500,13 @@ test("Android's account picker signs in to the same journal, and its answer work
 	assert.equal((await off.call('/api/auth/native/start', undefined, { method: 'POST', headers: { Origin: phone } })).status, 503);
 });
 
-test('Play receipts bind to one journal, survive retries and enforce expiry and quotas', async t => {
-	let owner, ack = 0, state = 'PURCHASED', sub = 'SUBSCRIPTION_STATE_ACTIVE';
+test('Play receipts bind to one journal, survive retries and enforce refunds and quotas', async t => {
+	let owner, ack = 0, state = 'PURCHASED';
 	const a = await app(t, true, origin, 'dist/index.js', (path, method) => {
 		if (method === 'POST' && path.endsWith(':acknowledge')) { ack++; return new Response(null, { status: 204 }); }
 		if (path.endsWith('/productsv2/tokens/one')) return Response.json({
 			obfuscatedExternalAccountId: owner, purchaseStateContext: { purchaseState: state },
 			productLineItem: [{ productId: 'cloud_lifetime', productOfferDetails: { offerId: 'launch' } }]
-		});
-		if (path.endsWith('/subscriptionsv2/tokens/year')) return Response.json({
-			externalAccountIdentifiers: { obfuscatedExternalAccountId: owner }, subscriptionState: sub,
-			lineItems: [{ productId: 'cloud_premium', offerDetails: { basePlanId: 'annual' }, expiryTime: new Date(Date.now() + 86400000).toISOString() }]
 		});
 		return new Response(null, { status: 404 });
 	});
@@ -523,6 +519,7 @@ test('Play receipts bind to one journal, survive retries and enforce expiry and 
 	assert.equal((await a.call('/api/changes', alice)).status, 402);
 	assert.equal((await a.push(alice, 'test', date, 0, entry(date, 'offline'))).status, 402);
 	assert.equal((await a.call('/api/photos/id', alice)).status, 402);
+	assert.equal((await buy(alice, 'cloud_premium', 'year')).status, 400);
 	assert.equal((await buy(bob, 'cloud_lifetime', 'one')).status, 403);
 	state = 'PENDING';
 	assert.equal((await buy(alice, 'cloud_lifetime', 'one')).status, 403);
@@ -539,14 +536,6 @@ test('Play receipts bind to one journal, survive retries and enforce expiry and 
 	assert.deepEqual(await (await a.push(alice, 'test', date, 0, entry(date, 'note'))).json(), first);
 	assert.equal((await a.push(alice, 'test', date, 0, entry(date, 'altered'))).status, 409);
 	assert.equal((await a.db.prepare('SELECT COUNT(*) n FROM changes').first()).n, 1);
-	assert.equal((await (await buy(alice, 'cloud_premium', 'year')).json()).limit, 5000000000);
-	assert.equal((await upload()).status, 204);
-	sub = 'SUBSCRIPTION_STATE_CANCELED';
-	await a.db.prepare('UPDATE play_purchases SET checked=0, tried=0').run();
-	assert.equal((await session(alice)).billing.plan, 'premium');
-	sub = 'SUBSCRIPTION_STATE_ON_HOLD';
-	await a.db.prepare('UPDATE play_purchases SET checked=0, tried=0').run();
-	assert.equal((await session(alice)).billing.plan, 'lifetime');
 	state = 'CANCELLED';
 	await a.db.prepare('UPDATE play_purchases SET checked=0, tried=0').run();
 	const refunded = (await session(alice)).billing;
@@ -556,57 +545,23 @@ test('Play receipts bind to one journal, survive retries and enforce expiry and 
 	assert.equal((await a.call('/api/changes', alice)).status, 402);
 });
 
-test('a hold or a missing answer is not the end, and subscribing again in the Play Store belongs to the earlier owner', async t => {
-	let owner, sub = 'SUBSCRIPTION_STATE_ACTIVE', missing = false, acknowledged = false, asked = 0, context;
-	const later = () => new Date(Date.now() + 86400000).toISOString();
+test('a missing answer is not the end, refunds stop polling and verification is rate-limited', async t => {
+	let owner, state = 'PURCHASED', missing = false, asked = 0;
 	const a = await app(t, true, origin, 'dist/index.js', (path, method) => {
-		if (method === 'POST') { acknowledged = true; context = undefined; return new Response(null, { status: 204 }); }
+		if (method === 'POST') return new Response(null, { status: 204 });
 		asked++;
 		if (missing) return new Response(null, { status: 404 });
-		if (path.endsWith('/tokens/life')) return Response.json({ obfuscatedExternalAccountId: owner, purchaseStateContext: { purchaseState: 'PURCHASED' },
+		if (path.endsWith('/tokens/life')) return Response.json({ obfuscatedExternalAccountId: owner, purchaseStateContext: { purchaseState: state },
 			acknowledgementState: 'ACKNOWLEDGEMENT_STATE_ACKNOWLEDGED', productLineItem: [{ productId: 'cloud_lifetime' }] });
-		const again = path.endsWith('/tokens/again');
-		return Response.json({ subscriptionState: again ? 'SUBSCRIPTION_STATE_ACTIVE' : sub, lineItems: [{ productId: 'cloud_premium', offerDetails: { basePlanId: 'annual' }, expiryTime: later() }],
-			...(again ? { ...(acknowledged && { acknowledgementState: 'ACKNOWLEDGEMENT_STATE_ACKNOWLEDGED' }), ...(context && { outOfAppPurchaseContext: context }) }
-				: { acknowledgementState: 'ACKNOWLEDGEMENT_STATE_ACKNOWLEDGED', externalAccountIdentifiers: { obfuscatedExternalAccountId: owner } }) });
+		return new Response(null, { status: 404 });
 	});
-	const alice = await a.login('alice'), bob = await a.login('bob');
+	const alice = await a.login('alice');
 	const session = async cookie => (await a.call('/api/session', cookie)).json();
 	owner = (await session(alice)).account.id;
 	const plan = async () => (await session(alice)).billing.plan;
 	const buy = async (cookie, product, token) => (await a.call('/api/billing/verify', cookie, { method: 'POST',
 		headers: { 'X-Moodtracker-Account': (await session(cookie)).account.id }, body: JSON.stringify({ product, token }) })).status;
 	const wait = seconds => a.db.prepare('UPDATE play_purchases SET checked = checked - ?1, tried = tried - ?1').bind(seconds).run();
-
-	assert.equal(await buy(alice, 'cloud_premium', 'year'), 200);
-	sub = 'SUBSCRIPTION_STATE_ON_HOLD';
-	await wait(7 * 3600);
-	assert.equal(await plan(), 'free');
-	asked = 0;
-	assert.equal(await plan(), 'free');
-	assert.equal(asked, 0); // not at every request
-	assert.equal((await session(alice)).billing.held, true);
-	sub = 'SUBSCRIPTION_STATE_ACTIVE'; // paid again
-	await wait(601);
-	assert.equal(await plan(), 'premium');
-
-	sub = 'SUBSCRIPTION_STATE_EXPIRED';
-	await wait(7 * 3600);
-	assert.equal(await plan(), 'free');
-	await wait(86400);
-	asked = 0;
-	assert.equal(await plan(), 'free');
-	assert.equal(asked, 0); // over for good
-	for (context of [{ expiredPurchaseToken: 'year' }, { expiredExternalAccountIdentifiers: { obfuscatedExternalAccountId: owner } }]) {
-		await a.db.prepare("DELETE FROM play_purchases WHERE token = 'again'").run();
-		acknowledged = false;
-		assert.equal(await buy(bob, 'cloud_premium', 'again'), 403);
-		assert.equal(await buy(alice, 'cloud_premium', 'again'), 200);
-		assert.equal(acknowledged, true);
-	}
-	await wait(4 * 86400); // Google no longer names the earlier owner
-	assert.equal(await plan(), 'premium');
-	await a.db.prepare("DELETE FROM play_purchases WHERE token = 'again'").run();
 
 	assert.equal(await buy(alice, 'cloud_lifetime', 'life'), 200);
 	missing = true;
@@ -619,6 +574,15 @@ test('a hold or a missing answer is not the end, and subscribing again in the Pl
 	await wait(601);
 	assert.equal(await plan(), 'lifetime');
 
+	state = 'CANCELLED';
+	await wait(7 * 3600);
+	assert.equal(await plan(), 'free');
+	await wait(86400);
+	asked = 0;
+	assert.equal(await plan(), 'free');
+	assert.equal(asked, 0); // refunded for good
+
+	state = 'PURCHASED';
 	await a.db.prepare("UPDATE verify_attempts SET count = 60").run();
 	asked = 0;
 	assert.equal(await buy(alice, 'cloud_lifetime', 'life'), 429);
@@ -700,8 +664,6 @@ test('a Google Play outage, earlier users and unused photos', async t => {
 	down = true;
 	await hours(24);
 	assert.equal((await session(alice)).billing.plan, 'lifetime'); // paid, and Google can't confirm it today
-	await a.db.prepare("UPDATE play_purchases SET product = 'cloud_premium', expires = unixepoch() - 60").run();
-	assert.equal((await session(alice)).billing.plan, 'premium'); // a yearly renewal during the outage
 	assert.equal((await a.call('/api/changes', alice)).status, 200);
 	await hours(24 * 4);
 	assert.equal((await a.call('/api/changes', alice)).status, 503); // unknown, so not "you must pay"
@@ -709,8 +671,6 @@ test('a Google Play outage, earlier users and unused photos', async t => {
 	assert.equal((await session(bob)).billing.plan, 'free');
 	await a.db.prepare("INSERT INTO cloud_grants VALUES (?, 'lifetime')").bind(bobId).run();
 	assert.equal((await session(bob)).billing.limit, 500000000);
-	await a.db.prepare("UPDATE cloud_grants SET plan = 'premium'").run();
-	assert.equal((await session(bob)).billing.plan, 'premium');
 	assert.equal((await a.call('/api/changes', bob)).status, 200);
 });
 
@@ -746,7 +706,7 @@ for (const paidSchema of [false, true]) test(`deleting an account removes everyt
 			await a.db.prepare("INSERT INTO play_purchases(token, user_id, product, expires, checked, acknowledged) VALUES (?, ?, 'cloud_lifetime', 1, 1, 1)").bind(who, ids[who]).run();
 			await a.db.prepare('INSERT INTO launch_slots VALUES (?, 0, 1)').bind(ids[who]).run();
 			await a.db.prepare('INSERT INTO verify_attempts VALUES (?, 1, 1)').bind(ids[who]).run();
-			await a.db.prepare("INSERT INTO cloud_grants VALUES (?, 'premium')").bind(ids[who]).run();
+			await a.db.prepare("INSERT INTO cloud_grants VALUES (?, 'lifetime')").bind(ids[who]).run();
 			await a.db.prepare("INSERT INTO photo_unused(user_id, id, since) VALUES (?, 'other', 1)").bind(ids[who]).run();
 		}
 	}

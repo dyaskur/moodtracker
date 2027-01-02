@@ -47,13 +47,49 @@
             </intent-filter>
         </receiver>
 
-        <receiver android:name=".MoodWidget" android:label="@string/app_name" android:exported="false">
+        <receiver android:name=".MoodWidget" android:label="@string/widget_name_checkin" android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.yaskur.moodtracker.WIDGET_REFRESH" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/mood_widget" />
+        </receiver>
+
+        <receiver android:name=".MoodBadgeWidget" android:label="@string/widget_name_badge" android:exported="false">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
                 <action android:name="android.intent.action.TIME_SET" />
                 <action android:name="android.intent.action.TIMEZONE_CHANGED" />
             </intent-filter>
-            <meta-data android:name="android.appwidget.provider" android:resource="@xml/mood_widget" />
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/mood_badge_widget" />
+        </receiver>
+
+        <receiver android:name=".DailyGoalsWidget" android:label="@string/widget_name_goals" android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.yaskur.moodtracker.WIDGET_TOGGLE_GOAL" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/daily_goals_widget" />
+        </receiver>
+
+        <receiver android:name=".MoodStripWidget" android:label="@string/widget_name_strip" android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/mood_strip_widget" />
+        </receiver>
+
+        <receiver android:name=".QuickActionsWidget" android:label="@string/widget_name_quick" android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/quick_actions_widget" />
         </receiver>
 
         <provider

@@ -1,8 +1,9 @@
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:description="@string/widget_desc_checkin"
     android:initialLayout="@layout/mood_widget"
     android:previewLayout="@layout/mood_widget"
     android:previewImage="@drawable/widget_preview"
-    android:minWidth="250dp" android:minHeight="100dp"
-    android:targetCellWidth="4" android:targetCellHeight="2"
-    android:resizeMode="horizontal" android:updatePeriodMillis="10800000"
+    android:minWidth="250dp" android:minHeight="48dp"
+    android:targetCellWidth="4" android:targetCellHeight="1"
+    android:resizeMode="horizontal|vertical" android:updatePeriodMillis="10800000"
     android:widgetCategory="home_screen" />

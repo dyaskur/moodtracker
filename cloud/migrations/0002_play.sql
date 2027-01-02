@@ -7,7 +7,7 @@ CREATE TABLE play_purchases (
   checked INTEGER NOT NULL, -- when Google last told its state
   acknowledged INTEGER NOT NULL,
   tried INTEGER NOT NULL DEFAULT 0, -- when Google last answered, also without knowing it
-  final INTEGER NOT NULL DEFAULT 0 -- ended for good: a hold or a pause isn't
+  final INTEGER NOT NULL DEFAULT 0 -- ended for good, such as a refund
 );
 CREATE INDEX purchases_account ON play_purchases(user_id, checked);
 -- Each check asks Google, so one account can't ask without end.
@@ -26,7 +26,7 @@ CREATE INDEX launch_availability ON launch_slots(purchased, reserved_until);
 -- Access given without a purchase, such as to people who synced before it was paid.
 CREATE TABLE cloud_grants (
   user_id TEXT PRIMARY KEY REFERENCES users(id),
-  plan TEXT NOT NULL CHECK (plan IN ('lifetime', 'premium'))
+  plan TEXT NOT NULL CHECK (plan = 'lifetime')
 );
 
 -- Only the newest change of a record is ever sent, so older ones are dropped when a newer one arrives.

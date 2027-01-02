@@ -11,4 +11,27 @@
     <string name="widget_today_3">Today: okay</string>
     <string name="widget_today_4">Today: good</string>
     <string name="widget_today_5">Today: great</string>
+
+    <string name="widget_name_checkin">Mood check-in</string>
+    <string name="widget_desc_checkin">Log today’s mood in one tap.</string>
+    <string name="widget_name_badge">Mood badge</string>
+    <string name="widget_desc_badge">Compact today’s mood tile (1×1 or 2×1).</string>
+    <string name="widget_name_goals">Daily goals</string>
+    <string name="widget_desc_goals">Check off today’s daily goals.</string>
+    <string name="widget_name_strip">Mood history</string>
+    <string name="widget_desc_strip">Last 7 days, or resize taller for 28 days.</string>
+    <string name="widget_name_quick">Quick log</string>
+    <string name="widget_desc_quick">Jump straight to mood, meds, sleep, or a note.</string>
+
+    <string name="widget_checkin_short">Check in</string>
+    <string name="widget_today_short">Today</string>
+    <string name="widget_logged_short">Logged ✓</string>
+    <string name="widget_goals_empty">No daily goals yet · Tap to add</string>
+    <string name="widget_goals_more">+%1$d more</string>
+    <string name="widget_strip_week">Last 7 days</string>
+    <string name="widget_strip_month">Last 28 days</string>
+    <string name="widget_action_mood">Mood</string>
+    <string name="widget_action_meds">Meds</string>
+    <string name="widget_action_sleep">Sleep</string>
+    <string name="widget_action_note">Note</string>
 </resources>

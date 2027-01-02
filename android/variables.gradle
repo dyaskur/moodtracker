@@ -1,6 +1,6 @@
 ext {
     // Raise both for every upload: Play never accepts the same code twice.
-    appVersionCode = 20
+    appVersionCode = 22
     appVersionName = '1.0.0'
     minSdkVersion = 24
     compileSdkVersion = 36

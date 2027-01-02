@@ -195,7 +195,7 @@ export async function synchronize() {
 			const { billing } = sync.session;
 			if (billing?.plan === 'free') throw new Error('payment_required');
 			await pull(account);
-			// Room for more photos again, after an upgrade or a cleanup.
+			// Room for more photos again, after a cleanup.
 			const room = billing ? billing.limit - billing.used : Infinity;
 			await db.outbox.filter((item) => item.rejected === 'storage_full' && (item.needs ?? 0) <= room).modify((item) => { delete item.rejected; delete item.needs; });
 			// Each iteration rereads the durable queue: edits during a request become the next operation.

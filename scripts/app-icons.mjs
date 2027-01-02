@@ -46,8 +46,30 @@ for (const [density, scale] of [['mdpi', 1], ['hdpi', 1.5], ['xhdpi', 2], ['xxhd
 const splash = svg(back(NIGHT) + middle(26));
 await png(`${res}/drawable/splash.png`, splash, 1024);
 for (const way of ['land', 'port']) for (const density of ['mdpi', 'hdpi', 'xhdpi', 'xxhdpi', 'xxxhdpi']) copyFileSync(`${res}/drawable/splash.png`, `${res}/drawable-${way}-${density}/splash.png`);
-const row = [5, 4, 3, 2, 1].map((mood, i) => `<g transform="translate(${36 + i * 140} 131) scale(1.28)">${star(mood)}</g>`).join('');
-await png(`${res}/drawable-nodpi/widget_preview.png`, svg(`<rect width="760" height="390" rx="64" fill="${PAPER}"/>${row}`, 760, 390), 760, 390);
+const row = [5, 4, 3, 2, 1].map((mood, i) => `<g transform="translate(${36 + i * 140} 31) scale(1.28)">${star(mood)}</g>`).join('');
+await png(`${res}/drawable-nodpi/widget_preview.png`, svg(`<rect width="760" height="190" rx="64" fill="${PAPER}"/>${row}`, 760, 190), 760, 190);
+await png(`${res}/drawable-nodpi/widget_badge_preview.png`, svg(`<rect width="240" height="240" rx="56" fill="${PAPER}"/><g transform="translate(52 28) scale(1.36)">${star(5)}</g><text x="120" y="206" text-anchor="middle" font-family="Roboto, sans-serif" font-weight="700" font-size="26" fill="${NIGHT}">great</text>`, 240, 240), 240, 240);
+const stripRow = [4, 5, 3, 4, 2, 5, 0].map((mood, i) => {
+	const x = 32 + i * 102;
+	const day = ['M', 'T', 'W', 'T', 'F', 'S', 'S'][i];
+	const pill = i === 6 ? `<rect x="${x - 6}" y="18" width="96" height="154" rx="26" fill="#dfe2fa"/>` : '';
+	const icon = mood ? `<g transform="translate(${x} 66) scale(.84)">${star(mood)}</g>` : `<circle cx="${x + 42}" cy="108" r="24" fill="#d5d7eb"/>`;
+	return `${pill}<text x="${x + 42}" y="48" text-anchor="middle" font-family="Roboto, sans-serif" font-weight="700" font-size="24" fill="${i === 6 ? NIGHT : '#5d628a'}">${day}</text>${icon}`;
+}).join('');
+await png(`${res}/drawable-nodpi/widget_strip_preview.png`, svg(`<rect width="760" height="190" rx="64" fill="${PAPER}"/>${stripRow}`, 760, 190), 760, 190);
+const goalRows = [['Drink water', true], ['Take a walk', false], ['Stretch', false]].map(([label, done], i) => {
+	const y = 112 + i * 74;
+	const check = done
+		? `<circle cx="696" cy="${y - 8}" r="22" fill="#5459b6"/><path d="M686 ${y - 8}l7 7 14-14" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>`
+		: `<circle cx="696" cy="${y - 8}" r="20" fill="none" stroke="#a7abd0" stroke-width="4"/>`;
+	return `<text x="44" y="${y}" font-family="Roboto, sans-serif" font-size="30" fill="${done ? '#7c80a4' : NIGHT}">${label}</text>${check}`;
+}).join('');
+await png(`${res}/drawable-nodpi/widget_goals_preview.png`, svg(`<rect width="760" height="330" rx="56" fill="${PAPER}"/><text x="44" y="62" font-family="Roboto, sans-serif" font-weight="700" font-size="34" fill="${NIGHT}">Daily goals</text><rect x="636" y="28" width="84" height="44" rx="22" fill="#e6e8fa"/><text x="678" y="59" text-anchor="middle" font-family="Roboto, sans-serif" font-weight="700" font-size="24" fill="${NIGHT}">1/3</text>${goalRows}`, 760, 330), 760, 330);
+const quickRow = ['Mood', 'Meds', 'Sleep', 'Note'].map((label, i) => {
+	const x = 24 + i * 180;
+	return `<rect x="${x}" y="24" width="164" height="142" rx="34" fill="#e6e8fa"/><text x="${x + 82}" y="110" text-anchor="middle" font-family="Roboto, sans-serif" font-weight="700" font-size="30" fill="${NIGHT}">${label}</text>`;
+}).join('');
+await png(`${res}/drawable-nodpi/widget_quick_preview.png`, svg(`<rect width="760" height="190" rx="64" fill="${PAPER}"/>${quickRow}`, 760, 190), 760, 190);
 const check = `<g transform="translate(66 62) scale(.68)">${star(5)}</g><text x="100" y="146" text-anchor="middle" font-family="Roboto, sans-serif" font-size="18" fill="#ffd45c">Check in</text>`;
 await png('android/wear/src/main/res/drawable/checkin_preview.png', svg(`<path d="M0 0h200v200H0z"/>${check}`, 200), 400);
 await png('android/wear/src/main/res/drawable-round/checkin_preview.png', svg(`<circle cx="100" cy="100" r="100"/>${check}`, 200), 400);
