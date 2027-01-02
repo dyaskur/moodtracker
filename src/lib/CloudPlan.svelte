@@ -1,5 +1,7 @@
 <script lang="ts">
 	import { Capacitor } from '@capacitor/core';
+	import BusyButton from './BusyButton.svelte';
+	import Spinner from './Spinner.svelte';
 	import { buy, findOffer, hasPlay, restorePurchases, type Offer } from './play-store.ts';
 	import { checkSession, sync, synchronize } from './sync.ts';
 	import { mismatched } from './sync-db.ts';
@@ -15,7 +17,7 @@
 	const canBuy = $derived(!mismatch && billing.plan === 'free');
 	let offer = $state<Offer>();
 	let loading = $state(hasPlay);
-	let working = $state(false);
+	let doing = $state<'' | 'buy' | 'restore'>('');
 	let message = $state<Text>();
 	let fetched = false;
 
@@ -54,8 +56,8 @@
 		purchase_unfinished: "Your purchase couldn't be confirmed yet. Open the app again later: you won't be charged twice.",
 		store_unavailable: "Google Play isn't available right now. Try again later."
 	};
-	async function act(action: () => Promise<'done' | 'pending' | 'none' | void>) {
-		working = true;
+	async function act(what: typeof doing, action: () => Promise<'done' | 'pending' | 'none' | void>) {
+		doing = what;
 		message = undefined;
 		try {
 			const result = await action();
@@ -66,7 +68,7 @@
 			const code = error instanceof Error ? error.message : '';
 			if (code !== 'cancelled') message = messages[code] ?? messages.store_unavailable;
 			if (code === 'changed') { await checkSession().catch(() => {}); await prices(); }
-		} finally { working = false; }
+		} finally { doing = ''; }
 	}
 </script>
 
@@ -77,7 +79,6 @@
 		<p>{t('Cloud sync keeps your journal and photos the same on all your devices. Everything else in StarMood stays free.')}</p>
 		{#if !hasPlay}<p>{t("This account doesn't have cloud sync yet. Your journal stays on this device.")}</p>{/if}
 	{:else}
-		<p><b>{t('Premium Lifetime')}</b></p>
 		<label>{t('{used} of {limit} used for photos', { used: size(billing.used), limit: size(billing.limit) })}<progress max="100" value={full}></progress></label>
 		{#if full >= 100}<p class="problem" role="alert">{t('Your photo storage is full. New photos stay on this device.')}</p>
 		{:else if full >= 80}<p class="problem" role="status">{t('Your photo storage is {n}% full.', { n: full })}</p>{/if}
@@ -86,14 +87,15 @@
 	{#if hasPlay}
 		{#if canBuy}
 			{#if offer}
-				<button class="{primary ? 'primary' : 'soft'} offer" disabled={working || loading} onclick={() => act(() => buy(offer!, sync.session!.id))}>
+				<button class="{primary ? 'primary' : 'soft'} offer" aria-busy={doing === 'buy'} disabled={!!doing || loading} onclick={() => act('buy', () => buy(offer!, sync.session!.id))}>
 					<b>{t('Premium Lifetime')} · {offer.price}</b>
+					{#if doing === 'buy'}<Spinner />{/if}
 					<small>{[t('Pay once.'), offer.launch && t('Launch price for the first 1,000 people.')].filter(Boolean).join(' ')}</small>
 				</button>
-			{:else if loading}<p class="muted" role="status">{t('Loading prices…')}</p>
+			{:else if loading}<p class="muted loading" role="status"><Spinner /> {t('Loading prices…')}</p>
 			{:else}<p class="problem" role="alert">{t(messages.store_unavailable)}</p>{/if}
 		{/if}
-		{#if billing.plan !== 'lifetime'}<button class="quiet" disabled={working || loading} onclick={() => act(() => restorePurchases(sync.session!.id))}>{t('Restore purchases')}</button>{/if}
+		{#if billing.plan !== 'lifetime'}<BusyButton look="quiet" busy={doing === 'restore'} disabled={!!doing || loading} onclick={() => act('restore', () => restorePurchases(sync.session!.id))}>{t('Restore purchases')}</BusyButton>{/if}
 	{:else if billing.plan === 'free' && Capacitor.getPlatform() === 'web'}
 		<p>{t('Get it in the StarMood app for Android, then sign in here with the same Google account.')}</p>
 	{/if}
@@ -101,16 +103,17 @@
 </div>
 
 <style>
-	.plan { margin: 12px 0; }
+	.plan { margin: 14px 0 0; }
 	p { margin: 10px 0; font-size: 0.875rem; }
-	label { display: grid; gap: 6px; font-size: 0.81rem; color: var(--muted); }
-	progress { appearance: none; width: 100%; height: 8px; border: 0; border-radius: 8px; overflow: hidden; background: var(--inset); }
-	progress::-webkit-progress-bar { background: var(--inset); }
-	progress::-webkit-progress-value { background: var(--accent-strong); }
-	progress::-moz-progress-bar { background: var(--accent-strong); }
-	.offer { display: grid; gap: 3px; width: 100%; height: auto; margin-top: 8px; padding: 12px 14px; text-align: left; border-radius: 14px; }
+	label { display: grid; gap: 7px; font-size: 0.81rem; color: var(--muted); }
+	.loading { display: flex; align-items: center; gap: 10px; }
+	progress { appearance: none; width: 100%; height: 8px; border: 0; border-radius: 8px; overflow: hidden; background: var(--faint); }
+	progress::-webkit-progress-bar { background: var(--faint); }
+	progress::-webkit-progress-value { border-radius: 8px; background: var(--accent-strong); }
+	progress::-moz-progress-bar { border-radius: 8px; background: var(--accent-strong); }
+	.offer { display: grid; grid-template-columns: 1fr auto; place-items: center start; gap: 3px 10px; width: 100%; height: auto; margin-top: 8px; padding: 12px 14px; text-align: left; border-radius: 14px; }
 	.offer b { text-align: left; }
-	.offer small { font-weight: 400; white-space: normal; }
+	.offer small { grid-column: 1; font-weight: 400; white-space: normal; }
 	.muted { color: var(--muted); }
-	.problem { border-left: 3px solid var(--accent-strong); padding-left: 10px; }
+	.problem { padding: 11px 12px; border-radius: 12px; background: var(--gold-soft); color: var(--text); }
 </style>

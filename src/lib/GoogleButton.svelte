@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { Browser } from '@capacitor/browser';
+	import BusyButton from './BusyButton.svelte';
 	import { loginAddress } from './app-login.ts';
 	import { native } from './cloud-api.ts';
 	import { pickAccount } from './google-login.ts';
@@ -20,7 +21,7 @@
 </script>
 
 {#if native}
-	<button class={look} disabled={busy} onclick={login}>{t('Continue with Google')}</button>
+	<BusyButton {look} {busy} onclick={login}>{t(busy ? 'Signing in…' : 'Continue with Google')}</BusyButton>
 {:else}
 	<a class={look} href="/api/auth/google">{t('Continue with Google')}</a>
 {/if}
