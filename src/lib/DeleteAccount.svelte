@@ -1,9 +1,10 @@
 <script lang="ts">
+	import BusyButton from './BusyButton.svelte';
 	import Sheet from './Sheet.svelte';
 	import { deleteCloudAccount, sync } from './sync.ts';
 	import { t, type Text } from './text.ts';
 
-	let { ondeleted, onsignedout }: { ondeleted: () => void; onsignedout: () => void } = $props();
+	let { disabled = false, ondeleted, onsignedout }: { disabled?: boolean; ondeleted: () => void; onsignedout: () => void } = $props();
 	let account = $state<{ id: string; email: string }>(); // the one that was shown, even if the login changes
 	let asking = $state(false);
 	let working = $state(false);
@@ -24,7 +25,7 @@
 	}
 </script>
 
-<button class="quiet" disabled={sync.busy} onclick={() => { account = { id: sync.session!.id, email: sync.session!.email }; billing = sync.session!.billing; failed = undefined; asking = true; }}>{t('Delete account')}</button>
+<button class={['quiet delete', { off: sync.busy || disabled }]} disabled={sync.busy || disabled} onclick={() => { account = { id: sync.session!.id, email: sync.session!.email }; billing = sync.session!.billing; failed = undefined; asking = true; }}>{t('Delete account')}</button>
 
 <Sheet bind:open={asking} title={t('Delete this account?')}>
 	<p>{t("This deletes {email} from StarMood, with its synced journal, photos and plan. It can't be undone.", { email: account!.email })}</p>
@@ -33,6 +34,11 @@
 		<p><b>{t("Your lifetime plan ends too, and can't be moved to a new account.")}</b></p>
 	{/if}
 	{#if failed}<p role="alert">{t(failed)}</p>{/if}
-	<button class="primary" disabled={working} onclick={remove}>{t('Delete account')}</button>
+	<BusyButton look="primary" danger busy={working} onclick={remove}>{t(working ? 'Deleting…' : 'Delete account')}</BusyButton>
 	<button class="quiet" disabled={working} onclick={() => (asking = false)}>{t('Cancel')}</button>
 </Sheet>
+
+<style>
+	.delete { color: light-dark(#a8402f, #f0998b); transition: opacity 0.2s; } /* it can't be undone, unlike what is next to it */
+	.off { opacity: 0.5; cursor: default; }
+</style>

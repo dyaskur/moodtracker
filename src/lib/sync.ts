@@ -57,7 +57,8 @@ async function photos(account: CloudAccount, record: CloudRecord, files = new Ma
 	return files;
 }
 
-async function apply(change: () => Promise<void>) {
+/** For what changes the journal on this device. It blocks the whole app for a moment and reads everything again, so never call it for the sync's own notes. */
+async function apply(change: () => Promise<unknown>) {
 	const refreshed = await changeEverything(change, false);
 	await applyCloudPreferences();
 	if (!refreshed) throw new Error('reload_required');
@@ -97,7 +98,8 @@ export async function previewConnect(accountId: string) {
 async function pull(account: CloudAccount) {
 	for (;;) {
 		const page = await changes(account);
-		const { records } = page;
+		const known = await db.cloudRecords.bulkGet(page.records.map(({ key }) => key));
+		const records = page.records.filter(({ revision }, i) => !known[i] || known[i].revision < revision); // without our own changes, which come back after they were sent
 		const files = new Map<string, ArrayBuffer>();
 		for (const record of records) await photos(account, record, files);
 		if (records.length) await apply(async () => {
@@ -114,6 +116,7 @@ async function pull(account: CloudAccount) {
 			}
 			await db.cloud.update('account', { cursor: page.cursor });
 		});
+		else if (page.cursor !== account.cursor) await db.cloud.update('account', { cursor: page.cursor });
 		account.cursor = page.cursor;
 		if (!page.hasMore) break;
 	}
@@ -169,30 +172,38 @@ async function push(account: CloudAccount, pending: Pending, everyPhoto = false)
 	const join = result.status === 'conflict' && pending.revision === 0;
 	const newer = known && known.revision > record.revision ? known : undefined;
 	const files = newer || join ? await photos(account, newer ?? record) : new Map<string, ArrayBuffer>();
-	await apply(async () => {
+	// Returns false, with nothing saved, if this changes the journal on this device and `journal` doesn't allow that.
+	const settle = async (journal: boolean) => {
 		const latest = await db.outbox.get(pending.key);
-		if (!latest || latest.operationId !== pending.operationId) return;
+		if (!latest || latest.operationId !== pending.operationId) return true;
 		const previous = await db.cloudRecords.get(record.key);
 		if (result.status === 'conflict' && previous && previous.revision > record.revision) record = previous;
 		const mine = 'next' in latest ? latest.next! : latest.data;
-		if (result.status === 'conflict' && !equal(mine, record.data)) {
+		const edited = 'next' in latest && !equal(latest.next, record.data);
+		const differs = result.status === 'conflict' && !equal(mine, record.data);
+		if (!journal && (differs ? join : !edited && previous && previous.revision > record.revision)) return false;
+		if (differs) {
 			await db.cloud.update('account', { foreign: true });
 			const joined = join ? combine(record.kind, record.id, mine, record.data, await db.entries.toArray(), await db.cloudRecords.toArray()) : undefined;
 			if (joined !== undefined) {
 				await keepPhotos(record, files);
 				await adopt(record, joined);
-				return;
+				return true;
 			}
-			await db.outbox.put({ ...latest, conflict: record }); return;
+			await db.outbox.put({ ...latest, conflict: record });
+			return true;
 		}
 		if (!previous || previous.revision < record.revision) await db.cloudRecords.put(record);
 		await db.outbox.delete(record.key);
-		if ('next' in latest && !equal(latest.next, record.data)) await db.outbox.put({ ...record, data: latest.next!, operationId: newId() });
+		if (edited) await db.outbox.put({ ...record, data: latest.next!, operationId: newId() });
 		else if (previous && previous.revision > record.revision) {
 			await keepPhotos(previous, files);
 			await putRecord(previous);
 		}
-	});
+		return true;
+	};
+	// Nearly every upload ends here, so that a year of days doesn't block the app 365 times.
+	if (!await db.transaction('rw', db.cloud, db.cloudRecords, db.outbox, () => settle(false))) await apply(() => settle(true));
 }
 
 export async function synchronize() {
@@ -219,12 +230,18 @@ export async function synchronize() {
 			// Room for more photos again, after a cleanup.
 			const room = billing ? billing.limit - billing.used : Infinity;
 			await db.outbox.filter((item) => item.rejected === 'storage_full' && (item.needs ?? 0) <= room).modify((item) => { delete item.rejected; delete item.needs; });
+			const waiting = () => db.outbox.filter((item) => item.key === keyOf(account.accountId, item.kind, item.id) && !item.conflict && !item.rejected);
+			let total = await waiting().count();
 			// Each iteration rereads the durable queue: edits during a request become the next operation.
-			for (;;) {
-				const pending = (await db.outbox.toArray()).find((item) => item.key === keyOf(account.accountId, item.kind, item.id) && !item.conflict && !item.rejected);
+			for (let done = 0; ;) {
+				const pending = await waiting().first();
 				if (!pending) break;
+				sync.progress = { done, total: Math.max(total, done + 1) };
 				await push(account, pending);
+				if ((await db.outbox.get(pending.key))?.rejected) total--; // it stays here, so it was not sent
+				else done++;
 			}
+			sync.progress = undefined;
 			await pull(account);
 			await db.cloud.update('account', { synced: Date.now() });
 			await cleanBefore();
@@ -232,18 +249,22 @@ export async function synchronize() {
 	} catch (error) { sync.error = error instanceof Error ? error.message : 'connection_failed'; }
 	finally {
 		sync.busy = false;
+		sync.progress = undefined;
 		// An edit can arrive after the queue was drained but while the final pull was still in flight.
 		if (!sync.error && sync.account?.enabled && sync.pending > sync.conflicts.length + sync.rejected.length) queueMicrotask(() => void synchronize());
 	}
 }
 
-export async function connectCloud(expectedAccount: string, from?: string) {
+/** `onbound` is called once this journal belongs to the account. The first sync can still take minutes then, and nobody has to wait for it. */
+export async function connectCloud(expectedAccount: string, from?: string, onbound?: () => void) {
 	await checkSession();
 	if (!sync.session) throw new Error('login_required');
 	if (sync.session.id !== expectedAccount) throw new Error('account_changed');
 	const account = { id: sync.session.id, email: sync.session.email };
 	await navigator.locks.request('moodtracker-sync', () => bindAccount(account, preferencesOf(JSON.parse(JSON.stringify(settings))), from));
-	await synchronize();
+	const syncing = synchronize(); // busy from here on, so that no screen shows a pause in between
+	onbound?.();
+	await syncing;
 }
 
 /** Puts this device back as it was before it was connected. The account keeps the combined journal. */
@@ -339,7 +360,8 @@ export async function combineAll() {
 				const joined = combine(item.kind, item.id, 'next' in item ? item.next! : item.data, item.conflict.data, days, cloud);
 				if (joined === undefined) continue;
 				await keepPhotos(item.conflict, files);
-				await adopt(item.conflict, joined);
+				// A transaction inside this one. With adopt() alone, Dexie forgets after the first day that it is in one, and then the rest isn't saved together.
+				await db.transaction('rw', db.tables, () => adopt(item.conflict!, joined));
 			}
 		});
 	});

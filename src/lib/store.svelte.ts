@@ -167,7 +167,7 @@ async function write(what: string, save: () => Promise<unknown>) {
 }
 
 /** Throws only if the restore did not commit. Returns false if the committed data needs a screen reload. */
-export async function changeEverything(change: () => Promise<void>, resetPlan = true) {
+export async function changeEverything(change: () => Promise<unknown>, resetPlan = true) {
 	restoring++;
 	if (resetPlan) restoringBackup++;
 	try {

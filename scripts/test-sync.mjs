@@ -63,11 +63,13 @@ test('two local devices sync through Workers, D1 and R2 without losing offline e
 		}
 	};
 	const run = async (page, method, ...args) => {
-		// Match the UI: its controls stay disabled while an automatic sync is running.
-		await expect.poll(() => page.evaluate(async () => (await import('/src/lib/sync.ts')).sync.busy)).toBe(false);
 		return page.evaluate(async ({ method, args }) => {
 			const cloud = await import('/src/lib/sync.ts');
-			if (cloud.sync.busy) throw new Error('A sync started before the test action');
+			// Match the UI: its controls stay disabled while an automatic sync is running. Waiting in here leaves no gap in which the sync at the start of the app can begin.
+			for (const end = Date.now() + 10_000; cloud.sync.busy;) {
+				if (Date.now() > end) throw new Error('An automatic sync does not finish');
+				await new Promise((done) => setTimeout(done, 20));
+			}
 			await cloud[method](...args);
 			if (cloud.sync.error) throw new Error(cloud.sync.error);
 		}, { method, args });
@@ -296,6 +298,52 @@ test('two local devices sync through Workers, D1 and R2 without losing offline e
 		await second.context.close();
 	});
 
+	await t.test('a first upload shows its progress, and leaves the app free to use meanwhile', async () => {
+		await db.prepare("INSERT INTO users VALUES ('dora', 'dora', 'dora@example.test')").run();
+		await db.prepare("INSERT INTO sessions VALUES (?, 'dora', ?)").bind(token(token('dora')), Math.floor(Date.now() / 1000) + 3600).run();
+		const { page, context } = await device('dora');
+		await page.goto(`${origin}/settings`);
+		await page.getByRole('button', { name: 'Connect this journal', exact: true }).waitFor();
+		await page.evaluate(async () => {
+			const { saveEntry } = await import('/src/lib/store.svelte.ts');
+			for (let day = 1; day <= 25; day++) await saveEntry(`2026-11-${String(day).padStart(2, '0')}`, (entry) => { entry.note = `Day ${day}`; });
+			// Every time that the app is blocked, however short.
+			window.blocked = 0;
+			new MutationObserver((changes) => { window.blocked += changes.filter(({ target }) => target.disabled).length; }).observe(document.querySelector('fieldset.editing'), { attributes: true, attributeFilter: ['disabled'] });
+		});
+		let release;
+		const held = new Promise((done) => { release = done; });
+		let sent = 0;
+		await context.route('**/api/operations', async (route) => { if (++sent === 12) await held; await route.continue(); });
+		await page.getByRole('button', { name: 'Connect this journal', exact: true }).click();
+		await page.getByRole('button', { name: 'Confirm and sync' }).click();
+		await expect(page.locator('.cloud')).toContainText(/11 of \d+ changes sent/);
+		await expect(page.getByRole('dialog', { name: 'Connect this journal' })).toBeHidden(); // it doesn't wait for the upload
+		await expect(page.getByRole('button', { name: 'Syncing…' })).toHaveAttribute('aria-busy', 'true');
+		await expect(page.getByRole('progressbar', { name: 'Syncing…' })).toHaveAttribute('aria-valuenow', '11');
+		await shot(page, 'sync-progress');
+		await page.getByRole('link', { name: 'Goals' }).click();
+		await expect(page).toHaveURL(`${origin}/goals`);
+		await page.goBack();
+		release();
+		await idle(page);
+		await expect(page.locator('.cloud')).toContainText('Up to date');
+		await expect(page.getByRole('button', { name: 'Sync now' })).toBeEnabled();
+		assert.equal(await page.evaluate(() => window.blocked), 0, 'sending a day must not block the app');
+		assert.equal((await db.prepare("SELECT COUNT(*) AS n FROM records WHERE user_id = 'dora' AND kind = 'entries'").first()).n, 25);
+		// A day that is refused on the device isn't counted as sent.
+		await context.unroute('**/api/operations');
+		const again = new Promise((done) => { release = done; });
+		await context.route('**/api/operations', async (route) => { await again; await route.continue(); });
+		await page.evaluate(async () => {
+			const { saveEntry } = await import('/src/lib/store.svelte.ts');
+			await Promise.all([saveEntry('2026-10-01', (entry) => { entry.note = 'x'.repeat(2_000_000); }), saveEntry('2026-10-02', (entry) => { entry.note = 'Fits'; })]);
+		});
+		await expect(page.locator('.cloud')).toContainText('0 of 1 changes sent');
+		release();
+		await expect(page.locator('.cloud')).toContainText('too large to sync');
+		await context.close();
+	});
 	await t.test('a day with too many photos can be combined after choosing which ones to keep', async () => {
 		const date = '2026-12-15';
 		const add = (page, ids, mood) => page.evaluate(async ({ date, ids, mood }) => {
@@ -472,6 +520,7 @@ test('two local devices sync through Workers, D1 and R2 without losing offline e
 		await shot(a.page, 'sync-combine');
 		await a.page.getByRole('button', { name: 'Combine all' }).click();
 		await idle(a.page);
+		await expect(a.page.locator('.cloud [role="alert"]')).toBeHidden(); // it was saved, so nothing may say that it failed
 		await run(b.page, 'synchronize');
 		const all = dates.map((date) => `${date} from A\n\n${date} from B`);
 		assert.deepEqual(await notes(a.page, dates), all);
