@@ -57,7 +57,7 @@ public final class HomeWidgetPlugin extends Plugin {
 
     @PluginMethod
     public void ack(PluginCall call) {
-        WidgetStore.ack(getContext(), call.getString("key", ""));
+        WidgetStore.ack(getContext(), call.getString("key", ""), call.getData().optLong("seq", 0L));
         call.resolve();
     }
 

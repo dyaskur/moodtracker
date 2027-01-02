@@ -72,8 +72,11 @@ public final class MoodStripWidget extends AppWidgetProvider {
         RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.mood_strip_week_widget);
         for (int i = 0; i < DAY_COLS.length && i < days.size(); i++) {
             WidgetStore.DayItem day = days.get(i);
+            String desc = descriptionFor(context, day);
             views.setTextViewText(DAY_LABELS[i], day.weekday);
             views.setImageViewResource(DAY_IMGS[i], iconFor(day));
+            views.setContentDescription(DAY_IMGS[i], desc);
+            views.setContentDescription(DAY_COLS[i], desc);
             views.setOnClickPendingIntent(DAY_COLS[i],
                     WidgetStore.openIntent(context, "starmood://open/day/" + day.date, 300 + i));
         }
@@ -92,6 +95,7 @@ public final class MoodStripWidget extends AppWidgetProvider {
         for (int i = 0; i < CELLS.length && i < days.size(); i++) {
             WidgetStore.DayItem day = days.get(i);
             views.setImageViewResource(CELLS[i], iconFor(day));
+            views.setContentDescription(CELLS[i], descriptionFor(context, day));
             views.setOnClickPendingIntent(CELLS[i],
                     WidgetStore.openIntent(context, "starmood://open/day/" + day.date, 320 + i));
         }
@@ -102,6 +106,14 @@ public final class MoodStripWidget extends AppWidgetProvider {
         if (day.logged && day.mood > 0) return WidgetStore.beanRes(day.mood);
         if (day.logged) return R.drawable.ic_widget_logged_dot;
         return R.drawable.ic_widget_empty_dot;
+    }
+
+    static String descriptionFor(Context context, WidgetStore.DayItem day) {
+        String status;
+        if (day.logged && day.mood > 0) status = context.getString(WidgetStore.MOOD_LABELS[day.mood]);
+        else if (day.logged) status = context.getString(R.string.widget_logged_short);
+        else status = context.getString(R.string.widget_checkin_short);
+        return day.date + ", " + status;
     }
 
     private static void draw(Context context, AppWidgetManager manager, int id, Bundle options) {

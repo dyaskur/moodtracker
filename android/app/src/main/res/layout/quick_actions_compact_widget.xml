@@ -1,0 +1,80 @@
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_card">
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:gravity="center"
+        android:orientation="horizontal"
+        android:padding="4dp">
+
+        <FrameLayout
+            android:id="@+id/action_mood"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_margin="2dp"
+            android:layout_weight="1"
+            android:background="@drawable/widget_chip"
+            android:contentDescription="@string/widget_action_mood"
+            android:padding="4dp">
+            <ImageView
+                android:layout_width="20dp"
+                android:layout_height="20dp"
+                android:layout_gravity="center"
+                android:contentDescription="@string/widget_action_mood"
+                android:src="@drawable/ic_widget_action_mood" />
+        </FrameLayout>
+
+        <FrameLayout
+            android:id="@+id/action_meds"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_margin="2dp"
+            android:layout_weight="1"
+            android:background="@drawable/widget_chip"
+            android:contentDescription="@string/widget_action_meds"
+            android:padding="4dp">
+            <ImageView
+                android:layout_width="20dp"
+                android:layout_height="20dp"
+                android:layout_gravity="center"
+                android:contentDescription="@string/widget_action_meds"
+                android:src="@drawable/ic_widget_action_meds" />
+        </FrameLayout>
+
+        <FrameLayout
+            android:id="@+id/action_sleep"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_margin="2dp"
+            android:layout_weight="1"
+            android:background="@drawable/widget_chip"
+            android:contentDescription="@string/widget_action_sleep"
+            android:padding="4dp">
+            <ImageView
+                android:layout_width="20dp"
+                android:layout_height="20dp"
+                android:layout_gravity="center"
+                android:contentDescription="@string/widget_action_sleep"
+                android:src="@drawable/ic_widget_action_sleep" />
+        </FrameLayout>
+
+        <FrameLayout
+            android:id="@+id/action_note"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_margin="2dp"
+            android:layout_weight="1"
+            android:background="@drawable/widget_chip"
+            android:contentDescription="@string/widget_action_note"
+            android:padding="4dp">
+            <ImageView
+                android:layout_width="20dp"
+                android:layout_height="20dp"
+                android:layout_gravity="center"
+                android:contentDescription="@string/widget_action_note"
+                android:src="@drawable/ic_widget_action_note" />
+        </FrameLayout>
+    </LinearLayout>
+</FrameLayout>

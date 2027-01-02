@@ -6,6 +6,7 @@ import android.appwidget.AppWidgetProvider;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
+import android.net.Uri;
 import android.os.Bundle;
 import android.view.View;
 import android.widget.RemoteViews;
@@ -16,6 +17,10 @@ public final class DailyGoalsWidget extends AppWidgetProvider {
     static final String ACTION_TOGGLE = "com.yaskur.moodtracker.WIDGET_TOGGLE_GOAL";
     static final String EXTRA_GOAL_ID = "goal_id";
     static final String EXTRA_DATE = "date";
+
+    private static final int OVERHEAD_DP = 34; // vertical padding (12dp) + header row (~22dp)
+    private static final int ROW_HEIGHT_DP = 24;
+    private static final int OVERFLOW_FOOTER_DP = 16;
 
     private static final int[] ROWS = {
             R.id.goal_row_0, R.id.goal_row_1, R.id.goal_row_2,
@@ -63,18 +68,21 @@ public final class DailyGoalsWidget extends AppWidgetProvider {
         }
     }
 
-    static int maxRowsForHeight(int minHeightDp) {
-        if (minHeightDp > 0 && minHeightDp < 90) return 2;
-        if (minHeightDp > 0 && minHeightDp < 150) return 3;
-        if (minHeightDp > 0 && minHeightDp < 200) return 5;
-        return ROWS.length;
+    /** Calculates how many goal rows fit cleanly inside the available widget height, reserving header/padding/overflow space. */
+    static int maxRowsForHeight(int minHeightDp, int totalGoals) {
+        int height = minHeightDp > 0 ? minHeightDp : 110;
+        int available = Math.max(0, height - OVERHEAD_DP);
+        int withoutOverflow = Math.min(ROWS.length, Math.max(1, available / ROW_HEIGHT_DP));
+        if (totalGoals <= withoutOverflow) return withoutOverflow;
+        int withOverflow = Math.min(ROWS.length, Math.max(1, Math.max(0, available - OVERFLOW_FOOTER_DP) / ROW_HEIGHT_DP));
+        return withOverflow;
     }
 
     static RemoteViews buildViews(Context context, Bundle options) {
         int minHeight = options == null ? 110 : options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 110);
-        int maxRows = maxRowsForHeight(minHeight);
         String today = WidgetStore.today();
         List<WidgetStore.GoalItem> goals = WidgetStore.goalsForDay(context, today);
+        int maxRows = maxRowsForHeight(minHeight, goals.size());
 
         RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.daily_goals_widget);
         PendingIntent openGoals = WidgetStore.openIntent(context, "starmood://open/goals", 200);
@@ -107,6 +115,7 @@ public final class DailyGoalsWidget extends AppWidgetProvider {
                 views.setImageViewResource(CHECKS[i], goal.done ? R.drawable.ic_widget_check_on : R.drawable.ic_widget_check_off);
                 Intent toggle = new Intent(ACTION_TOGGLE)
                         .setClass(context, DailyGoalsWidget.class)
+                        .setData(Uri.parse("starmood://goal/" + Uri.encode(goal.id) + "/" + today))
                         .putExtra(EXTRA_GOAL_ID, goal.id)
                         .putExtra(EXTRA_DATE, today);
                 PendingIntent pi = PendingIntent.getBroadcast(context, 210 + i, toggle,

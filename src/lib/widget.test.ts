@@ -79,13 +79,15 @@ test('widget snapshot includes daily goals and 28-day history while respecting m
 });
 
 test('widget goal actions are validated strictly', () => {
-	expect(parseWidgetGoalAction({ key: '2026-12-30|g1', id: 'g1', date: '2026-12-30', done: true, at: 1700000000000 }))
-		.toEqual({ key: '2026-12-30|g1', id: 'g1', date: '2026-12-30', done: true, at: 1700000000000 });
+	expect(parseWidgetGoalAction({ key: '2026-12-30|g1', id: 'g1', date: '2026-12-30', done: true, seq: 1, at: 1700000000000 }))
+		.toEqual({ key: '2026-12-30|g1', id: 'g1', date: '2026-12-30', done: true, seq: 1, at: 1700000000000 });
 	for (const bad of [
 		null,
-		{ key: '', id: 'g1', date: '2026-12-30', done: true, at: 1 },
-		{ key: 'k', id: 'g1', date: '2026-02-30', done: true, at: 1 },
-		{ key: 'k', id: 'g1', date: '2026-12-30', done: 'yes', at: 1 },
-		{ key: 'k', id: 'g1', date: '2026-12-30', done: true, at: 0 }
+		{ key: '', id: 'g1', date: '2026-12-30', done: true, seq: 1, at: 1 },
+		{ key: 'k', id: 'g1', date: '2026-02-30', done: true, seq: 1, at: 1 },
+		{ key: 'k', id: 'g1', date: '2026-12-30', done: 'yes', seq: 1, at: 1 },
+		{ key: 'k', id: 'g1', date: '2026-12-30', done: true, seq: 0, at: 1 },
+		{ key: 'k', id: 'g1', date: '2026-12-30', done: true, at: 1 },
+		{ key: 'k', id: 'g1', date: '2026-12-30', done: true, seq: 1, at: 0 }
 	]) expect(parseWidgetGoalAction(bad)).toBeUndefined();
 });

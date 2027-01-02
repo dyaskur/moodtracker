@@ -32,6 +32,7 @@ export interface WidgetGoalAction {
 	id: string;
 	date: string;
 	done: boolean;
+	seq: number;
 	at: number;
 }
 
@@ -92,6 +93,7 @@ export function parseWidgetGoalAction(raw: unknown): WidgetGoalAction | undefine
 	const a = raw as Record<string, unknown>;
 	if (typeof a.key !== 'string' || !a.key || typeof a.id !== 'string' || !a.id || typeof a.done !== 'boolean') return undefined;
 	if (typeof a.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(a.date) || toKey(fromKey(a.date)) !== a.date) return undefined;
+	if (typeof a.seq !== 'number' || !Number.isSafeInteger(a.seq) || a.seq <= 0) return undefined;
 	if (typeof a.at !== 'number' || !Number.isSafeInteger(a.at) || a.at <= 0) return undefined;
-	return { key: a.key, id: a.id, date: a.date, done: a.done, at: a.at };
+	return { key: a.key, id: a.id, date: a.date, done: a.done, seq: a.seq, at: a.at };
 }

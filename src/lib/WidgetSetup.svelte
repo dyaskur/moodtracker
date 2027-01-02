@@ -68,7 +68,7 @@
 
 <Sheet bind:open title={t('Home Screen widget')}>
 	<label class="toggle">{t("Show today's mood")} <input type="checkbox" role="switch" checked={showsMood(settings)} onchange={(e) => { settings.widgetMood = e.currentTarget.checked; }} /></label>
-	<p class="note left">{t(showsMood(settings) ? 'Anyone who sees your Home Screen can see it, even with a PIN lock.' : 'The widget only says that you logged today.')}</p>
+	<p class="note left">{t(showsMood(settings) ? 'Anyone who sees your Home Screen can see it, even with a PIN lock.' : 'Mood values are hidden, while daily goals and which days you logged still show.')}</p>
 
 	{#if result}
 		<div class="status">

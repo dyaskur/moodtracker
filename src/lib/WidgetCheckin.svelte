@@ -33,8 +33,8 @@
 		if (!canImport) return false;
 		const block = store.blocks.find((b) => b.kind === 'dailyGoals');
 		if (!block || block.hidden || !scheduled(block, action.date).some((g) => g.id === action.id)) return true;
-		const stampKey = `widget-goal:${action.date}:${action.id}`;
-		if (Number(localStorage.getItem(stampKey)) >= action.at) return true;
+		const seqKey = `widget-goal-seq:${action.date}:${action.id}`;
+		if (Number(localStorage.getItem(seqKey)) >= action.seq) return true;
 		const saved = await saveEntry(action.date, (entry) => {
 			const done = new Set(entry.dailyGoals);
 			if (action.done) done.add(action.id);
@@ -42,7 +42,7 @@
 			if (done.size) entry.dailyGoals = [...done];
 			else delete entry.dailyGoals;
 		});
-		if (saved) localStorage.setItem(stampKey, String(action.at));
+		if (saved) localStorage.setItem(seqKey, String(action.seq));
 		return saved;
 	}
 
@@ -58,7 +58,7 @@
 					const action = parseWidgetGoalAction(raw);
 					if (action && !await applyGoalAction(action)) return;
 					const key = typeof (raw as { key?: unknown })?.key === 'string' ? (raw as { key: string }).key : action?.key;
-					if (key) await HomeWidget.ack({ key });
+					if (key) await HomeWidget.ack({ key, seq: action?.seq });
 				}
 			}
 			const fresh = widgetSnapshot(store.today, entries, store.blocks, showsMood(settings));

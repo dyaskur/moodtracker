@@ -66,6 +66,7 @@ export interface Med {
 	from?: string; // first day; missing = since before the app
 	until?: string; // first day without it
 	pauses?: { from: string; until: string }[]; // times it was stopped and started again
+	joined?: string[]; // ids of the same medication from other devices, which this one replaced
 	order: number;
 }
 

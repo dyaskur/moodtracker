@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { db } from './db.ts';
 import { settings } from './settings.svelte.ts';
 import { blank } from './store.svelte.ts';
-import { bindAccount, cleanBefore, preferencesOf, restoreBefore, undoable, UNDO_DAYS } from './sync-db.ts';
+import { bindAccount, cleanBefore, keyOf, preferencesOf, restoreBefore, undoable, UNDO_DAYS } from './sync-db.ts';
 
 const date = '2026-12-22';
 const undo = () => db.transaction('rw', db.tables, restoreBefore);
@@ -43,4 +43,19 @@ test('the copy stays while uploads wait, and goes when nothing came from another
 	await db.outbox.clear();
 	await cleanBefore();
 	expect(await db.before.count()).toBe(0);
+});
+
+test('a journal moves to another account only from the one the person agreed to leave', async () => {
+	const preferences = preferencesOf(JSON.parse(JSON.stringify(settings)));
+	const bob = { id: 'b', email: 'b@example.test' };
+	await db.cloudRecords.put({ key: 'old', kind: 'plan', id: 'care', revision: 3, data: null });
+	for (const from of [undefined, 'c']) await expect(bindAccount(bob, preferences, from)).rejects.toThrow('account_mismatch');
+	expect(await db.cloudRecords.count()).toBe(1);
+	await bindAccount(bob, preferences, 'a');
+	expect(await db.cloud.get('account')).toMatchObject({ accountId: 'b', enabled: true, cursor: 0 });
+	expect(await db.cloudRecords.count()).toBe(0);
+	expect(await db.outbox.get(keyOf('b', 'entries', date))).toMatchObject({ revision: 0, data: { note: 'after' } });
+	expect((await db.outbox.toArray()).every(({ key }) => key.includes('"b"'))).toBe(true);
+	await undo();
+	expect((await db.entries.get(date))?.note).toBe('after'); // as it was before this move
 });

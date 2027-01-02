@@ -34,6 +34,7 @@ final class WidgetStore {
             R.string.widget_3, R.string.widget_4, R.string.widget_5
     };
 
+    private static final Object LOCK = new Object();
     private static volatile Runnable pendingListener;
 
     static void setPendingListener(Runnable listener) {
@@ -100,34 +101,36 @@ final class WidgetStore {
         JSONArray history = snapshot.optJSONArray("history");
         if (history == null) history = new JSONArray();
 
-        SharedPreferences p = prefs(context);
-        // Preserve any unacknowledged optimistic toggles for the same date until the app imports them.
-        Map<String, Boolean> pendingForDay = pendingMapForDate(p, snapDate);
-        if (!pendingForDay.isEmpty()) {
-            JSONArray merged = new JSONArray();
-            for (int i = 0; i < goals.length(); i++) {
-                JSONObject item = goals.optJSONObject(i);
-                if (item == null) continue;
-                try {
-                    JSONObject copy = new JSONObject(item.toString());
-                    String id = copy.optString("id", "");
-                    if (pendingForDay.containsKey(id)) copy.put("done", Boolean.TRUE.equals(pendingForDay.get(id)));
-                    merged.put(copy);
-                } catch (JSONException ignored) {
-                    merged.put(item);
+        synchronized (LOCK) {
+            SharedPreferences p = prefs(context);
+            // Preserve any unacknowledged optimistic toggles for the same date until the app imports them.
+            Map<String, Boolean> pendingForDay = pendingMapForDate(p, snapDate);
+            if (!pendingForDay.isEmpty()) {
+                JSONArray merged = new JSONArray();
+                for (int i = 0; i < goals.length(); i++) {
+                    JSONObject item = goals.optJSONObject(i);
+                    if (item == null) continue;
+                    try {
+                        JSONObject copy = new JSONObject(item.toString());
+                        String id = copy.optString("id", "");
+                        if (pendingForDay.containsKey(id)) copy.put("done", Boolean.TRUE.equals(pendingForDay.get(id)));
+                        merged.put(copy);
+                    } catch (JSONException ignored) {
+                        merged.put(item);
+                    }
                 }
+                goals = merged;
             }
-            goals = merged;
-        }
 
-        p.edit()
-                .putString("snapshot_date", snapDate)
-                .putString("date", logged ? snapDate : "")
-                .putInt("mood", logged ? mood : 0)
-                .putBoolean("show_mood", showMood)
-                .putString("goals", goals.toString())
-                .putString("history", history.toString())
-                .apply();
+            p.edit()
+                    .putString("snapshot_date", snapDate)
+                    .putString("date", logged ? snapDate : "")
+                    .putInt("mood", logged ? mood : 0)
+                    .putBoolean("show_mood", showMood)
+                    .putString("goals", goals.toString())
+                    .putString("history", history.toString())
+                    .apply();
+        }
         refreshAll(context);
     }
 
@@ -169,61 +172,67 @@ final class WidgetStore {
         return list;
     }
 
-    /** Toggles a daily goal optimistically on the widget and queues it for the unlocked app to save. */
+    /** Toggles a daily goal optimistically on the widget and queues it with a monotonic sequence number. */
     static boolean toggleGoal(Context context, String date, String goalId) {
         String today = today();
         if (!today.equals(date) || goalId == null || goalId.isEmpty()) {
             refreshAll(context);
             return false;
         }
-        List<GoalItem> current = goalsForDay(context, today);
-        GoalItem target = null;
-        for (GoalItem item : current) {
-            if (goalId.equals(item.id)) {
-                target = item;
-                break;
-            }
-        }
-        if (target == null) {
-            refreshAll(context);
-            return false;
-        }
-        boolean nextDone = !target.done;
-        String key = date + "|" + goalId;
-        SharedPreferences p = prefs(context);
-
-        JSONArray queue = readArray(p, "pending_goals");
-        JSONArray updatedQueue = new JSONArray();
-        for (int i = 0; i < queue.length(); i++) {
-            JSONObject obj = queue.optJSONObject(i);
-            if (obj != null && !key.equals(obj.optString("key", ""))) updatedQueue.put(obj);
-        }
-        try {
-            updatedQueue.put(new JSONObject()
-                    .put("key", key)
-                    .put("id", goalId)
-                    .put("date", date)
-                    .put("done", nextDone)
-                    .put("at", System.currentTimeMillis()));
-        } catch (JSONException ignored) {
-            return false;
-        }
-
-        SharedPreferences.Editor editor = p.edit().putString("pending_goals", updatedQueue.toString());
-        if (today.equals(p.getString("snapshot_date", ""))) {
-            JSONArray stored = readArray(p, "goals");
-            for (int i = 0; i < stored.length(); i++) {
-                JSONObject obj = stored.optJSONObject(i);
-                if (obj != null && goalId.equals(obj.optString("id", ""))) {
-                    try {
-                        obj.put("done", nextDone);
-                    } catch (JSONException ignored) {
-                    }
+        synchronized (LOCK) {
+            List<GoalItem> current = goalsForDay(context, today);
+            GoalItem target = null;
+            for (GoalItem item : current) {
+                if (goalId.equals(item.id)) {
+                    target = item;
+                    break;
                 }
             }
-            editor.putString("goals", stored.toString());
+            if (target == null) {
+                refreshAll(context);
+                return false;
+            }
+            boolean nextDone = !target.done;
+            String key = date + "|" + goalId;
+            SharedPreferences p = prefs(context);
+            long seq = p.getLong("action_seq", 0L) + 1L;
+
+            JSONArray queue = readArray(p, "pending_goals");
+            JSONArray updatedQueue = new JSONArray();
+            for (int i = 0; i < queue.length(); i++) {
+                JSONObject obj = queue.optJSONObject(i);
+                if (obj != null && !key.equals(obj.optString("key", ""))) updatedQueue.put(obj);
+            }
+            try {
+                updatedQueue.put(new JSONObject()
+                        .put("key", key)
+                        .put("id", goalId)
+                        .put("date", date)
+                        .put("done", nextDone)
+                        .put("seq", seq)
+                        .put("at", System.currentTimeMillis()));
+            } catch (JSONException ignored) {
+                return false;
+            }
+
+            SharedPreferences.Editor editor = p.edit()
+                    .putLong("action_seq", seq)
+                    .putString("pending_goals", updatedQueue.toString());
+            if (today.equals(p.getString("snapshot_date", ""))) {
+                JSONArray stored = readArray(p, "goals");
+                for (int i = 0; i < stored.length(); i++) {
+                    JSONObject obj = stored.optJSONObject(i);
+                    if (obj != null && goalId.equals(obj.optString("id", ""))) {
+                        try {
+                            obj.put("done", nextDone);
+                        } catch (JSONException ignored) {
+                        }
+                    }
+                }
+                editor.putString("goals", stored.toString());
+            }
+            editor.apply();
         }
-        editor.apply();
 
         refreshAll(context);
         Runnable listener = pendingListener;
@@ -232,19 +241,27 @@ final class WidgetStore {
     }
 
     static JSONArray pending(Context context) {
-        return readArray(prefs(context), "pending_goals");
+        synchronized (LOCK) {
+            return readArray(prefs(context), "pending_goals");
+        }
     }
 
-    static void ack(Context context, String key) {
+    /** Removes a queued action only when its key and sequence match, so newer toggles are never dropped. */
+    static void ack(Context context, String key, long seq) {
         if (key == null || key.isEmpty()) return;
-        SharedPreferences p = prefs(context);
-        JSONArray queue = readArray(p, "pending_goals");
-        JSONArray kept = new JSONArray();
-        for (int i = 0; i < queue.length(); i++) {
-            JSONObject obj = queue.optJSONObject(i);
-            if (obj != null && !key.equals(obj.optString("key", ""))) kept.put(obj);
+        synchronized (LOCK) {
+            SharedPreferences p = prefs(context);
+            JSONArray queue = readArray(p, "pending_goals");
+            JSONArray kept = new JSONArray();
+            for (int i = 0; i < queue.length(); i++) {
+                JSONObject obj = queue.optJSONObject(i);
+                if (obj == null) continue;
+                boolean sameKey = key.equals(obj.optString("key", ""));
+                boolean sameSeq = seq <= 0L || obj.optLong("seq", -1L) == seq;
+                if (!(sameKey && sameSeq)) kept.put(obj);
+            }
+            p.edit().putString("pending_goals", kept.toString()).apply();
         }
-        p.edit().putString("pending_goals", kept.toString()).apply();
     }
 
     static List<DayItem> historyForDays(Context context, String today, int count) {

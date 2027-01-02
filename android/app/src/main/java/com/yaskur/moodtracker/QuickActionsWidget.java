@@ -30,9 +30,15 @@ public final class QuickActionsWidget extends AppWidgetProvider {
     static RemoteViews buildViews(Context context, Bundle options) {
         int minWidth = options == null ? 0 : options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0);
         int minHeight = options == null ? 0 : options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0);
-        boolean grid = minWidth > 0 && minWidth < 180 && minHeight >= 95;
-        RemoteViews views = new RemoteViews(context.getPackageName(),
-                grid ? R.layout.quick_actions_grid_widget : R.layout.quick_actions_widget);
+        int layout;
+        if (minWidth > 0 && minWidth < 180 && minHeight >= 95) {
+            layout = R.layout.quick_actions_grid_widget;
+        } else if ((minHeight > 0 && minHeight < 64) || (minWidth > 0 && minWidth < 180)) {
+            layout = R.layout.quick_actions_compact_widget;
+        } else {
+            layout = R.layout.quick_actions_widget;
+        }
+        RemoteViews views = new RemoteViews(context.getPackageName(), layout);
         views.setOnClickPendingIntent(R.id.action_mood, WidgetStore.openIntent(context, "starmood://open/mood", 401));
         views.setOnClickPendingIntent(R.id.action_meds, WidgetStore.openIntent(context, "starmood://open/meds", 402));
         views.setOnClickPendingIntent(R.id.action_sleep, WidgetStore.openIntent(context, "starmood://open/sleep", 403));

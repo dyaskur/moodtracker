@@ -4,6 +4,7 @@ import { COLOURS, db, newId, PLAN_FIELDS, type PlanStep, type Block, type DailyG
 import { MOST } from './goals.ts';
 import { SCALES } from './levels.ts';
 import { both, bothBlocks, bothMeds } from './merge.ts';
+import { tidyList } from './join-meds.ts';
 import { MAX_PHOTOS } from './photos.ts';
 import { PRESETS } from './presets.ts';
 import { changeEverything, entries, store, withNew } from './store.svelte.ts';
@@ -121,7 +122,7 @@ const checks = {
 		rows: maybe(list(shape({ id: text, name: text, colour: maybe(oneOf(COLOURS)), hidden: yesNo }))),
 		icons: list(shape({ id: text, label: text, image, hidden: yesNo }))
 	}), 1),
-	meds: list(shape({ id: text, name: text, dose: text, perDay: whole(0, 4), from: maybe(start), until: maybe(date), pauses: maybe(list(shape({ from: date, until: date }))) })),
+	meds: list(shape({ id: text, name: text, dose: text, perDay: whole(0, 4), from: maybe(start), until: maybe(date), pauses: maybe(list(shape({ from: date, until: date }))), joined: maybe(list(text)) })),
 	goals: list((goal) => ['week', 'month'].some((period) => shape({ id: text, times: whole(1, MOST[period as Goal['period']]), period: oneOf([period]) })(goal)))
 };
 const valid = shape(checks);
@@ -193,7 +194,7 @@ export const restore = (backup: Backup, how: 'replace' | 'merge', scope?: { acco
 		for (const day of days) if (day.updatedAt > (newest.get(day.date)?.updatedAt ?? -1)) newest.set(day.date, day);
 		days = [...newest.values()];
 		blocks = bothBlocks(withNew(await db.blocks.orderBy('order').toArray()), blocks, days);
-		meds = bothMeds(await db.meds.orderBy('order').toArray(), meds);
+		({ meds, days } = tidyList(bothMeds(await db.meds.orderBy('order').toArray(), meds), days));
 		goals = both(await db.goals.orderBy('order').toArray(), goals);
 	}
 	// A locally retained day may still reference bytes missing from this device.

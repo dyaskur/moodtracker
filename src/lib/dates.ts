@@ -37,6 +37,7 @@ export const dayCount = (n: number) => t(n === 1 ? '{n} day' : '{n} days', { n }
 
 const format = (options: Intl.DateTimeFormatOptions) => (key: string) => fromKey(key).toLocaleDateString(locale(), options);
 export const longDate = format({ weekday: 'long', month: 'long', day: 'numeric' }); // Tuesday, December 22
+export const fullDate = format({ weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }); // Tuesday, December 22, 2026
 export const shortDate = format({ weekday: 'short', month: 'short', day: 'numeric' }); // Tue, Dec 22
 export const shortDay = format({ month: 'short', day: 'numeric' }); // Dec 22
 export const mediumDate = format({ month: 'short', day: 'numeric', year: 'numeric' }); // Dec 22, 2026

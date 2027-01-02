@@ -17,9 +17,11 @@
 	let loading = $state(hasPlay);
 	let working = $state(false);
 	let message = $state<Text>();
+	let fetched = false;
 
 	async function prices() {
 		if (!canBuy) { loading = false; return; }
+		fetched = true;
 		loading = true;
 		offer = await findOffer(billing.launch).catch(() => undefined);
 		loading = false;
@@ -32,6 +34,12 @@
 		await prices();
 	}
 	if (hasPlay) void open();
+
+	// Reload prices if the account becomes eligible to buy after mount (e.g. refund or outage recovery).
+	$effect(() => {
+		if (!canBuy) { fetched = false; offer = undefined; return; }
+		if (hasPlay && !fetched && !loading) void prices();
+	});
 
 	/** The purchase is safe by now, whatever happens to the connection. */
 	async function activate() {
