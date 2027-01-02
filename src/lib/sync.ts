@@ -231,13 +231,15 @@ export async function synchronize() {
 			const room = billing ? billing.limit - billing.used : Infinity;
 			await db.outbox.filter((item) => item.rejected === 'storage_full' && (item.needs ?? 0) <= room).modify((item) => { delete item.rejected; delete item.needs; });
 			const waiting = () => db.outbox.filter((item) => item.key === keyOf(account.accountId, item.kind, item.id) && !item.conflict && !item.rejected);
-			const total = await waiting().count();
+			let total = await waiting().count();
 			// Each iteration rereads the durable queue: edits during a request become the next operation.
-			for (let done = 0; ; done++) {
+			for (let done = 0; ;) {
 				const pending = await waiting().first();
 				if (!pending) break;
 				sync.progress = { done, total: Math.max(total, done + 1) };
 				await push(account, pending);
+				if ((await db.outbox.get(pending.key))?.rejected) total--; // it stays here, so it was not sent
+				else done++;
 			}
 			sync.progress = undefined;
 			await pull(account);
