@@ -3,19 +3,26 @@ import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { chromium } from '@playwright/test';
 import { FACES, THEMES } from '../src/lib/themes.ts';
 
-const { looks, faces } = THEMES.stars;
 const css = readFileSync('src/app.css', 'utf8');
-const colours = /\[data-beans='stars'\] \{([^}]*)\}/.exec(css)[1];
-const colourOf = (mood) => new RegExp(`--mood-${mood}: (#\\w+)`).exec(colours)[1];
+function themeColours(name) {
+	const block = new RegExp(`\\[data-beans='${name}'\\] \\{([^}]*)\\}`).exec(css)[1];
+	const read = (prefix, mood) => new RegExp(`--${prefix}-${mood}: (#\\w+)`).exec(block)?.[1];
+	return { bean: (m) => read('mood', m), extra: (m) => read('extra', m) };
+}
 const NIGHT = '#2c2f63';
 const PAPER = '#f4f4fb';
 
-function star(mood, bean = colourOf(mood)) {
-	const paint = (name) => ({ bean, ink: '#1e1e1e', tear: '#cfe6f7' })[name] ?? name ?? 'none';
+function moodIcon(themeName, mood, overrideBean) {
+	const { looks, faces } = THEMES[themeName];
+	const palette = themeColours(themeName);
+	const bean = overrideBean ?? palette.bean(mood);
+	const extra = palette.extra(mood);
+	const paint = (name) => ({ bean, extra, ink: '#1e1e1e', tear: '#cfe6f7' })[name] ?? name ?? 'none';
 	const draw = (shapes) => shapes.map(({ d, fill, line, width = 4.5 }) => `<path d="${d}" fill="${paint(fill)}"${line ? ` stroke="${paint(line)}" stroke-width="${width}"` : ''}/>`).join('');
-	const { x, y, scale } = faces[mood];
-	return `<g stroke-linecap="round" stroke-linejoin="round">${draw(looks[mood])}<g transform="translate(${x} ${y}) scale(${scale}) translate(-50 -50)">${draw(FACES[mood])}</g></g>`;
+	const face = faces?.[mood];
+	return `<g stroke-linecap="round" stroke-linejoin="round">${draw(looks[mood])}${face ? `<g transform="translate(${face.x} ${face.y}) scale(${face.scale}) translate(-50 -50)">${draw(FACES[mood])}</g>` : ''}</g>`;
 }
+const star = (mood, bean) => moodIcon('stars', mood, bean);
 const svg = (inside, width = 100, height = width) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}">${inside}</svg>`;
 /** The star in the middle of a square of 100, `part` of it wide. */
 const middle = (part, mood = 4, colour = '#ffd45c') => `<g transform="translate(${50 - part / 2} ${50 - part / 2}) scale(${part / 100})">${star(mood, colour)}</g>`;
@@ -74,10 +81,15 @@ const check = `<g transform="translate(66 62) scale(.68)">${star(5)}</g><text x=
 await png('android/wear/src/main/res/drawable/checkin_preview.png', svg(`<path d="M0 0h200v200H0z"/>${check}`, 200), 400);
 await png('android/wear/src/main/res/drawable-round/checkin_preview.png', svg(`<circle cx="100" cy="100" r="100"/>${check}`, 200), 400);
 
-// The five moods, for the widgets and the watch
+// The five moods for every theme, for the Android widgets, iOS widget, and the watch
 for (const mood of [1, 2, 3, 4, 5]) {
 	await png(`android/shared/res/drawable-nodpi/bean${mood}.png`, svg(star(mood)), 180);
 	copyFileSync(`android/shared/res/drawable-nodpi/bean${mood}.png`, `ios/App/MoodWidget/bean${mood}.png`);
+}
+for (const themeName of Object.keys(THEMES)) {
+	for (const mood of [1, 2, 3, 4, 5]) {
+		await png(`android/shared/res/drawable-nodpi/bean_${themeName}_${mood}.png`, svg(moodIcon(themeName, mood)), 180);
+	}
 }
 
 // iPhone and iPad

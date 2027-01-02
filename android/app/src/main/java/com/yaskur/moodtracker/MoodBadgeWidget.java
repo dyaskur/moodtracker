@@ -8,7 +8,7 @@ import android.content.Intent;
 import android.os.Bundle;
 import android.widget.RemoteViews;
 
-/** Compact 1×1 or 2×1 tile showing today's mood bean or a prompt to check in. */
+/** Compact 1×1 or 2×1 tile showing today's mood icon or a prompt to check in. */
 public final class MoodBadgeWidget extends AppWidgetProvider {
     static boolean refresh(Context context, AppWidgetManager manager) {
         int[] ids = manager.getAppWidgetIds(new ComponentName(context, MoodBadgeWidget.class));
@@ -43,17 +43,23 @@ public final class MoodBadgeWidget extends AppWidgetProvider {
         String today = WidgetStore.today();
         boolean logged = WidgetStore.isTodayLogged(context, today);
         int shown = WidgetStore.shownMood(context, today);
+        WidgetStore.ThemeSpec theme = WidgetStore.themeSpec(context);
+        WidgetStore.Palette palette = theme.active;
 
         RemoteViews views = new RemoteViews(context.getPackageName(),
                 wide ? R.layout.mood_badge_wide_widget : R.layout.mood_badge_widget);
+        WidgetStore.applyColorFilter(views, R.id.card_bg, theme, theme.light.card, theme.dark.card);
+        WidgetStore.applyTextColor(views, R.id.badge_label, theme, theme.light.text, theme.dark.text);
+        if (wide) WidgetStore.applyTextColor(views, R.id.badge_title, theme, theme.light.muted, theme.dark.muted);
+
         if (logged && shown > 0) {
-            views.setImageViewResource(R.id.badge_icon, WidgetStore.beanRes(shown));
+            views.setImageViewResource(R.id.badge_icon, WidgetStore.beanRes(context, shown));
             views.setTextViewText(R.id.badge_label, context.getString(WidgetStore.MOOD_LABELS[shown]));
         } else if (logged) {
-            views.setImageViewResource(R.id.badge_icon, R.drawable.ic_widget_logged_dot);
+            views.setImageViewBitmap(R.id.badge_icon, WidgetStore.checkBadgeBitmap(palette.accent, palette.onAccent));
             views.setTextViewText(R.id.badge_label, context.getString(R.string.widget_logged_short));
         } else {
-            views.setImageViewResource(R.id.badge_icon, R.drawable.ic_widget_badge_prompt);
+            views.setImageViewBitmap(R.id.badge_icon, WidgetStore.promptStarBitmap(palette.chip, palette.accent));
             views.setTextViewText(R.id.badge_label, context.getString(R.string.widget_checkin_short));
         }
         views.setOnClickPendingIntent(R.id.badge_root, WidgetStore.openIntent(context, "starmood://open/mood", 100));
