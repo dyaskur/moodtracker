@@ -1,8 +1,14 @@
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/strip_root"
     android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:background="@drawable/widget_card">
+    android:layout_height="match_parent">
+    <ImageView
+        android:id="@+id/card_bg"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:importantForAccessibility="no"
+        android:scaleType="fitXY"
+        android:src="@drawable/widget_card" />
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="match_parent"
@@ -92,7 +98,10 @@
             <ImageView android:id="@+id/cell_24" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:contentDescription="@string/widget_name_strip" android:padding="2dp" android:scaleType="fitCenter" android:src="@drawable/ic_widget_empty_dot" />
             <ImageView android:id="@+id/cell_25" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:contentDescription="@string/widget_name_strip" android:padding="2dp" android:scaleType="fitCenter" android:src="@drawable/ic_widget_empty_dot" />
             <ImageView android:id="@+id/cell_26" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:contentDescription="@string/widget_name_strip" android:padding="2dp" android:scaleType="fitCenter" android:src="@drawable/ic_widget_empty_dot" />
-            <ImageView android:id="@+id/cell_27" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@drawable/widget_today_pill" android:contentDescription="@string/widget_name_strip" android:padding="2dp" android:scaleType="fitCenter" android:src="@drawable/ic_widget_empty_dot" />
+            <FrameLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1">
+                <ImageView android:id="@+id/today_pill_bg" android:layout_width="match_parent" android:layout_height="match_parent" android:importantForAccessibility="no" android:scaleType="fitXY" android:src="@drawable/widget_today_pill" />
+                <ImageView android:id="@+id/cell_27" android:layout_width="match_parent" android:layout_height="match_parent" android:contentDescription="@string/widget_name_strip" android:padding="2dp" android:scaleType="fitCenter" android:src="@drawable/ic_widget_empty_dot" />
+            </FrameLayout>
         </LinearLayout>
     </LinearLayout>
 </FrameLayout>

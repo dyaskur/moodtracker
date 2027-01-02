@@ -4,7 +4,13 @@ import static org.junit.Assert.*;
 
 import android.appwidget.AppWidgetManager;
 import android.content.Context;
+import android.graphics.Color;
+import android.graphics.PorterDuff;
+import android.graphics.PorterDuffColorFilter;
 import android.os.Bundle;
+import android.view.View;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.RemoteViews;
 import java.util.List;
 import org.json.JSONArray;
@@ -134,5 +140,102 @@ public class WidgetStoreTest {
         assertEquals(2, DailyGoalsWidget.maxRowsForHeight(110, 5));
         assertEquals(4, DailyGoalsWidget.maxRowsForHeight(150, 6));
         assertNotNull(DailyGoalsWidget.buildViews(context, tall));
+    }
+
+    @Test
+    public void moodThemeAndAppColorPaletteSyncToWidgets() throws Exception {
+        String today = WidgetStore.today();
+        JSONObject light = new JSONObject()
+                .put("card", "#f2f3ed").put("chip", "#e5f2d6").put("text", "#333632")
+                .put("muted", "#6a6e67").put("accent", "#37844c").put("onAccent", "#ffffff").put("faint", "#d9dbd4");
+        JSONObject dark = new JSONObject()
+                .put("card", "#282828").put("chip", "#3c5744").put("text", "#edeeea")
+                .put("muted", "#a3a69f").put("accent", "#37844c").put("onAccent", "#ffffff").put("faint", "#4a4b48");
+        JSONObject snapshot = new JSONObject()
+                .put("date", today)
+                .put("logged", true)
+                .put("mood", 5)
+                .put("showMood", true)
+                .put("beans", "garden")
+                .put("palette", new JSONObject().put("mode", "dark").put("light", light).put("dark", dark))
+                .put("goals", new JSONArray())
+                .put("history", new JSONArray());
+
+        WidgetStore.saveSnapshot(context, snapshot);
+        assertEquals("garden", WidgetStore.beansTheme(context));
+        assertEquals(R.drawable.bean_garden_5, WidgetStore.beanRes(context, 5));
+        assertEquals(R.drawable.bean_classic_1, WidgetStore.beanResForTheme("classic", 1));
+        assertEquals(R.drawable.bean_tea_3, WidgetStore.beanResForTheme("tea", 3));
+        assertEquals(R.drawable.bean_stars_4, WidgetStore.beanResForTheme("unknown", 4));
+
+        WidgetStore.Palette resolvedDark = WidgetStore.palette(context);
+        assertEquals(0xFF282828, resolvedDark.card);
+        assertEquals(0xFF3C5744, resolvedDark.chip);
+        assertEquals(0xFF37844C, resolvedDark.accent);
+
+        snapshot.getJSONObject("palette").put("mode", "light");
+        WidgetStore.saveSnapshot(context, snapshot);
+        WidgetStore.Palette resolvedLight = WidgetStore.palette(context);
+        assertEquals(0xFFF2F3ED, resolvedLight.card);
+        assertEquals(0xFFE5F2D6, resolvedLight.chip);
+
+        snapshot.getJSONObject("palette").put("mode", "system");
+        WidgetStore.saveSnapshot(context, snapshot);
+        assertTrue(WidgetStore.themeSpec(context).system);
+    }
+
+    @Test
+    public void reapplyClearsColorFilterAndMeasuresProgressChipBackground() throws Exception {
+        String today = WidgetStore.today();
+        JSONObject unlogged = new JSONObject()
+                .put("date", today)
+                .put("logged", false)
+                .put("mood", 0)
+                .put("showMood", true)
+                .put("beans", "stars")
+                .put("goals", new JSONArray()
+                        .put(new JSONObject().put("id", "g1").put("name", "Water").put("emoji", "💧").put("done", false).put("once", false)))
+                .put("history", new JSONArray());
+        WidgetStore.saveSnapshot(context, unlogged);
+
+        FrameLayout parent = new FrameLayout(context);
+        Bundle weekOpts = new Bundle();
+        weekOpts.putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 60);
+        View stripView = MoodStripWidget.buildViews(context, weekOpts).apply(context, parent);
+        ImageView todayImg = stripView.findViewById(R.id.day_img_6);
+        assertNotNull(todayImg.getColorFilter());
+
+        Bundle goalsOpts = new Bundle();
+        goalsOpts.putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 140);
+        View goalsView = DailyGoalsWidget.buildViews(context, goalsOpts).apply(context, parent);
+        ImageView checkImg = goalsView.findViewById(R.id.goal_check_0);
+        assertNotNull(checkImg.getColorFilter());
+
+        // Measure DailyGoalsWidget and confirm the progress chip background fills its wrap_content FrameLayout.
+        goalsView.measure(
+                View.MeasureSpec.makeMeasureSpec(400, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(220, View.MeasureSpec.EXACTLY));
+        View progressBg = goalsView.findViewById(R.id.goals_progress_bg);
+        assertTrue(progressBg.getMeasuredWidth() > 0);
+        assertTrue(progressBg.getMeasuredHeight() > 0);
+
+        // Now mark both the goal complete and today logged, and reapply onto the SAME view instances.
+        JSONObject logged = new JSONObject()
+                .put("date", today)
+                .put("logged", true)
+                .put("mood", 5)
+                .put("showMood", true)
+                .put("beans", "stars")
+                .put("goals", new JSONArray()
+                        .put(new JSONObject().put("id", "g1").put("name", "Water").put("emoji", "💧").put("done", true).put("once", false)))
+                .put("history", new JSONArray()
+                        .put(new JSONObject().put("date", today).put("logged", true).put("mood", 5)));
+        WidgetStore.saveSnapshot(context, logged);
+
+        MoodStripWidget.buildViews(context, weekOpts).reapply(context, stripView);
+        assertEquals(new PorterDuffColorFilter(Color.TRANSPARENT, PorterDuff.Mode.SRC_ATOP), todayImg.getColorFilter());
+
+        DailyGoalsWidget.buildViews(context, goalsOpts).reapply(context, goalsView);
+        assertEquals(new PorterDuffColorFilter(Color.TRANSPARENT, PorterDuff.Mode.SRC_ATOP), checkImg.getColorFilter());
     }
 }

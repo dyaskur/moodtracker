@@ -5,6 +5,8 @@ import android.appwidget.AppWidgetProvider;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
+import android.graphics.Bitmap;
+import android.graphics.Color;
 import android.os.Bundle;
 import android.widget.RemoteViews;
 import java.util.List;
@@ -63,18 +65,24 @@ public final class MoodStripWidget extends AppWidgetProvider {
     static RemoteViews buildViews(Context context, Bundle options) {
         int minHeight = options == null ? 0 : options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0);
         String today = WidgetStore.today();
-        if (minHeight >= 105) return buildMonthViews(context, today);
-        return buildWeekViews(context, today);
+        WidgetStore.ThemeSpec theme = WidgetStore.themeSpec(context);
+        if (minHeight >= 105) return buildMonthViews(context, today, theme);
+        return buildWeekViews(context, today, theme);
     }
 
-    private static RemoteViews buildWeekViews(Context context, String today) {
+    private static RemoteViews buildWeekViews(Context context, String today, WidgetStore.ThemeSpec theme) {
         List<WidgetStore.DayItem> days = WidgetStore.historyForDays(context, today, 7);
         RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.mood_strip_week_widget);
+        WidgetStore.applyColorFilter(views, R.id.card_bg, theme, theme.light.card, theme.dark.card);
+        WidgetStore.applyColorFilter(views, R.id.today_pill_bg, theme, theme.light.chip, theme.dark.chip);
+        Bitmap loggedBmp = WidgetStore.checkBadgeBitmap(theme.active.accent, theme.active.onAccent);
         for (int i = 0; i < DAY_COLS.length && i < days.size(); i++) {
             WidgetStore.DayItem day = days.get(i);
             String desc = descriptionFor(context, day);
             views.setTextViewText(DAY_LABELS[i], day.weekday);
-            views.setImageViewResource(DAY_IMGS[i], iconFor(day));
+            if (day.isToday) WidgetStore.applyTextColor(views, DAY_LABELS[i], theme, theme.light.text, theme.dark.text);
+            else WidgetStore.applyTextColor(views, DAY_LABELS[i], theme, theme.light.muted, theme.dark.muted);
+            bindDayIcon(context, views, DAY_IMGS[i], day, theme, loggedBmp);
             views.setContentDescription(DAY_IMGS[i], desc);
             views.setContentDescription(DAY_COLS[i], desc);
             views.setOnClickPendingIntent(DAY_COLS[i],
@@ -83,18 +91,25 @@ public final class MoodStripWidget extends AppWidgetProvider {
         return views;
     }
 
-    private static RemoteViews buildMonthViews(Context context, String today) {
+    private static RemoteViews buildMonthViews(Context context, String today, WidgetStore.ThemeSpec theme) {
         List<WidgetStore.DayItem> days = WidgetStore.historyForDays(context, today, 28);
         RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.mood_strip_month_widget);
+        WidgetStore.applyColorFilter(views, R.id.card_bg, theme, theme.light.card, theme.dark.card);
+        WidgetStore.applyColorFilter(views, R.id.today_pill_bg, theme, theme.light.chip, theme.dark.chip);
+        WidgetStore.applyTextColor(views, R.id.strip_title, theme, theme.light.text, theme.dark.text);
+        WidgetStore.applyTextColor(views, R.id.strip_count, theme, theme.light.muted, theme.dark.muted);
         int logged = 0;
         for (WidgetStore.DayItem d : days) if (d.logged) logged++;
         views.setTextViewText(R.id.strip_count, logged + "/28");
         for (int i = 0; i < WD_HEADERS.length && i < days.size(); i++) {
             views.setTextViewText(WD_HEADERS[i], days.get(i).weekday);
+            if (i == WD_HEADERS.length - 1) WidgetStore.applyTextColor(views, WD_HEADERS[i], theme, theme.light.text, theme.dark.text);
+            else WidgetStore.applyTextColor(views, WD_HEADERS[i], theme, theme.light.muted, theme.dark.muted);
         }
+        Bitmap loggedBmp = WidgetStore.checkBadgeBitmap(theme.active.accent, theme.active.onAccent);
         for (int i = 0; i < CELLS.length && i < days.size(); i++) {
             WidgetStore.DayItem day = days.get(i);
-            views.setImageViewResource(CELLS[i], iconFor(day));
+            bindDayIcon(context, views, CELLS[i], day, theme, loggedBmp);
             views.setContentDescription(CELLS[i], descriptionFor(context, day));
             views.setOnClickPendingIntent(CELLS[i],
                     WidgetStore.openIntent(context, "starmood://open/day/" + day.date, 320 + i));
@@ -102,10 +117,18 @@ public final class MoodStripWidget extends AppWidgetProvider {
         return views;
     }
 
-    private static int iconFor(WidgetStore.DayItem day) {
-        if (day.logged && day.mood > 0) return WidgetStore.beanRes(day.mood);
-        if (day.logged) return R.drawable.ic_widget_logged_dot;
-        return R.drawable.ic_widget_empty_dot;
+    private static void bindDayIcon(Context context, RemoteViews views, int viewId, WidgetStore.DayItem day,
+            WidgetStore.ThemeSpec theme, Bitmap loggedBmp) {
+        if (day.logged && day.mood > 0) {
+            views.setImageViewResource(viewId, WidgetStore.beanRes(context, day.mood));
+            views.setInt(viewId, "setColorFilter", Color.TRANSPARENT);
+        } else if (day.logged) {
+            views.setImageViewBitmap(viewId, loggedBmp);
+            views.setInt(viewId, "setColorFilter", Color.TRANSPARENT);
+        } else {
+            views.setImageViewResource(viewId, R.drawable.ic_widget_empty_dot);
+            WidgetStore.applyColorFilter(views, viewId, theme, theme.light.faint, theme.dark.faint);
+        }
     }
 
     static String descriptionFor(Context context, WidgetStore.DayItem day) {

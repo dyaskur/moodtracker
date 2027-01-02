@@ -12,7 +12,7 @@
 	import { entries, refreshToday, saveEntry, store } from './store.svelte.ts';
 	import { t } from './text.ts';
 	import { hasHomeWidget, HomeWidget } from './home-widget.ts';
-	import { parseWidgetGoalAction, showsMood, widgetMood, widgetRoute, widgetSnapshot, type WidgetGoalAction } from './widget.ts';
+	import { parseWidgetGoalAction, readWidgetPalette, showsMood, widgetMood, widgetRoute, widgetSnapshot, type WidgetGoalAction } from './widget.ts';
 
 	let pending = $state<Mood>();
 	let destination = $state('');
@@ -21,8 +21,9 @@
 	const ready = $derived(settings.welcomed && !lock.on && !store.restoring && !store.reloadRequired);
 	const canImport = $derived(ready && !store.saveFailed);
 
-	// Runs again when today's mood, daily goals, 28-day history, the day or the privacy choice changes.
-	const snapshot = $derived(widgetSnapshot(store.today, entries, store.blocks, showsMood(settings)));
+	// Runs again when today's mood, daily goals, 28-day history, mood theme, app colour, or privacy choice changes.
+	const palette = $derived(readWidgetPalette(settings.theme, settings.colour));
+	const snapshot = $derived(widgetSnapshot(store.today, entries, store.blocks, showsMood(settings), settings.beans, palette));
 	const snapshotKey = $derived(JSON.stringify(snapshot));
 
 	let syncing = false;
@@ -61,7 +62,7 @@
 					if (key) await HomeWidget.ack({ key, seq: action?.seq });
 				}
 			}
-			const fresh = widgetSnapshot(store.today, entries, store.blocks, showsMood(settings));
+			const fresh = widgetSnapshot(store.today, entries, store.blocks, showsMood(settings), settings.beans, readWidgetPalette(settings.theme, settings.colour));
 			const serialized = JSON.stringify(fresh);
 			if (serialized !== lastSent) {
 				await HomeWidget.sync(fresh);
