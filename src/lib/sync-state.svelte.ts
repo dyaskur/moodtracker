@@ -1,7 +1,7 @@
 import type { CloudAccount, Pending } from './sync-db.ts';
 
-/** Only while cloud sync is paid. Sizes are in bytes, `expires` in seconds. */
-export interface Billing { plan: 'free' | 'lifetime' | 'premium' | 'unknown'; held: boolean; limit: number; used: number; expires: number | null; launch: boolean }
+/** Only while cloud sync is paid. Sizes are in bytes. */
+export interface Billing { plan: 'free' | 'lifetime' | 'unknown'; limit: number; used: number; launch: boolean }
 
 // Keep transactions in plain sync.ts: Svelte's dev await instrumentation can outlive an IDB transaction.
 export const sync = $state({

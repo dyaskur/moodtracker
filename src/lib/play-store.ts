@@ -1,20 +1,18 @@
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import { callApi } from './cloud-api.ts';
 
-export type Product = 'cloud_lifetime' | 'cloud_premium';
+const PRODUCT = 'cloud_lifetime';
 export interface Offer { price: string; launch: boolean }
-interface Receipt { product: Product; token: string; pending: boolean; acknowledged: boolean }
+interface Receipt { product: typeof PRODUCT; token: string; pending: boolean; acknowledged: boolean }
 
 /** Our own Android code. Prices come from Google Play, in the person's currency. */
 const Play = registerPlugin<{
-	offers(options: { product: Product; launch: boolean }): Promise<Offer>;
-	buy(options: { product: Product; launch: boolean; price: string; account: string }): Promise<{ receipts: Receipt[] }>;
+	offers(options: { product: typeof PRODUCT; launch: boolean }): Promise<Offer>;
+	buy(options: { product: typeof PRODUCT; launch: boolean; price: string; account: string }): Promise<{ receipts: Receipt[] }>;
 	restore(): Promise<{ receipts: Receipt[] }>;
-	manage(): Promise<void>;
 }>('PlayStore');
 export const hasPlay = Capacitor.getPlatform() === 'android';
-export const findOffer = (product: Product, launch: boolean) => Play.offers({ product, launch: product === 'cloud_lifetime' && launch });
-export const manageSubscription = () => Play.manage();
+export const findOffer = (launch: boolean) => Play.offers({ product: PRODUCT, launch });
 
 // Google refunds a purchase that our server doesn't confirm within three days, so an unfinished one is tried again at the next start.
 const UNFINISHED = 'play-unfinished';
@@ -48,7 +46,7 @@ async function redeem(receipts: Receipt[], account: string, all: boolean): Promi
 }
 
 let looked = -Infinity;
-/** Finds what was bought in the Play Store itself, such as subscribing again. Google refunds that too if nobody confirms it. */
+/** Finds a purchase made on another phone or confirmed while the app was closed. Google refunds an unacknowledged purchase after three days. */
 export async function findPurchases(account: string, free: boolean) {
 	if (!hasPlay || checkout || Date.now() - looked < 10 * 60_000) return false;
 	looked = Date.now();
@@ -58,7 +56,7 @@ export async function findPurchases(account: string, free: boolean) {
 
 export const restorePurchases = async (account: string) => redeem((await Play.restore()).receipts, account, true);
 
-export async function buy(product: Product, offer: Offer, account: string) {
+export async function buy(offer: Offer, account: string) {
 	if (offer.launch) {
 		const response = await post('reserve', account);
 		if (!response.ok) throw new Error('store_unavailable');
@@ -66,10 +64,10 @@ export async function buy(product: Product, offer: Offer, account: string) {
 	}
 	// An earlier purchase can still be waiting. Only a restore sees them all, so only that settles it.
 	const waiting = unfinished();
-	localStorage.setItem(UNFINISHED, product);
+	localStorage.setItem(UNFINISHED, PRODUCT);
 	let receipts: Receipt[];
 	checkout = true;
-	try { ({ receipts } = await Play.buy({ product, ...offer, account })); }
+	try { ({ receipts } = await Play.buy({ product: PRODUCT, ...offer, account })); }
 	catch (error) {
 		const code = error instanceof Error ? error.message : '';
 		if (!waiting && (code === 'cancelled' || code === 'changed')) localStorage.removeItem(UNFINISHED);

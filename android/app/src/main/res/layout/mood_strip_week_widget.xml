@@ -1,0 +1,51 @@
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/strip_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_card">
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:gravity="center"
+        android:orientation="horizontal"
+        android:paddingLeft="6dp"
+        android:paddingRight="6dp"
+        android:paddingTop="4dp"
+        android:paddingBottom="4dp">
+
+        <LinearLayout android:id="@+id/day_col_0" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:gravity="center" android:orientation="vertical" android:padding="2dp">
+            <TextView android:id="@+id/day_lbl_0" android:layout_width="wrap_content" android:layout_height="wrap_content" android:includeFontPadding="false" android:maxLines="1" android:text="M" android:textColor="#5D628A" android:textSize="10sp" android:textStyle="bold" />
+            <ImageView android:id="@+id/day_img_0" android:layout_width="match_parent" android:layout_height="0dp" android:layout_marginTop="2dp" android:layout_weight="1" android:contentDescription="@string/widget_name_strip" android:scaleType="fitCenter" android:src="@drawable/bean4" />
+        </LinearLayout>
+
+        <LinearLayout android:id="@+id/day_col_1" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:gravity="center" android:orientation="vertical" android:padding="2dp">
+            <TextView android:id="@+id/day_lbl_1" android:layout_width="wrap_content" android:layout_height="wrap_content" android:includeFontPadding="false" android:maxLines="1" android:text="T" android:textColor="#5D628A" android:textSize="10sp" android:textStyle="bold" />
+            <ImageView android:id="@+id/day_img_1" android:layout_width="match_parent" android:layout_height="0dp" android:layout_marginTop="2dp" android:layout_weight="1" android:contentDescription="@string/widget_name_strip" android:scaleType="fitCenter" android:src="@drawable/bean5" />
+        </LinearLayout>
+
+        <LinearLayout android:id="@+id/day_col_2" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:gravity="center" android:orientation="vertical" android:padding="2dp">
+            <TextView android:id="@+id/day_lbl_2" android:layout_width="wrap_content" android:layout_height="wrap_content" android:includeFontPadding="false" android:maxLines="1" android:text="W" android:textColor="#5D628A" android:textSize="10sp" android:textStyle="bold" />
+            <ImageView android:id="@+id/day_img_2" android:layout_width="match_parent" android:layout_height="0dp" android:layout_marginTop="2dp" android:layout_weight="1" android:contentDescription="@string/widget_name_strip" android:scaleType="fitCenter" android:src="@drawable/bean3" />
+        </LinearLayout>
+
+        <LinearLayout android:id="@+id/day_col_3" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:gravity="center" android:orientation="vertical" android:padding="2dp">
+            <TextView android:id="@+id/day_lbl_3" android:layout_width="wrap_content" android:layout_height="wrap_content" android:includeFontPadding="false" android:maxLines="1" android:text="T" android:textColor="#5D628A" android:textSize="10sp" android:textStyle="bold" />
+            <ImageView android:id="@+id/day_img_3" android:layout_width="match_parent" android:layout_height="0dp" android:layout_marginTop="2dp" android:layout_weight="1" android:contentDescription="@string/widget_name_strip" android:scaleType="fitCenter" android:src="@drawable/bean4" />
+        </LinearLayout>
+
+        <LinearLayout android:id="@+id/day_col_4" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:gravity="center" android:orientation="vertical" android:padding="2dp">
+            <TextView android:id="@+id/day_lbl_4" android:layout_width="wrap_content" android:layout_height="wrap_content" android:includeFontPadding="false" android:maxLines="1" android:text="F" android:textColor="#5D628A" android:textSize="10sp" android:textStyle="bold" />
+            <ImageView android:id="@+id/day_img_4" android:layout_width="match_parent" android:layout_height="0dp" android:layout_marginTop="2dp" android:layout_weight="1" android:contentDescription="@string/widget_name_strip" android:scaleType="fitCenter" android:src="@drawable/bean2" />
+        </LinearLayout>
+
+        <LinearLayout android:id="@+id/day_col_5" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:gravity="center" android:orientation="vertical" android:padding="2dp">
+            <TextView android:id="@+id/day_lbl_5" android:layout_width="wrap_content" android:layout_height="wrap_content" android:includeFontPadding="false" android:maxLines="1" android:text="S" android:textColor="#5D628A" android:textSize="10sp" android:textStyle="bold" />
+            <ImageView android:id="@+id/day_img_5" android:layout_width="match_parent" android:layout_height="0dp" android:layout_marginTop="2dp" android:layout_weight="1" android:contentDescription="@string/widget_name_strip" android:scaleType="fitCenter" android:src="@drawable/bean5" />
+        </LinearLayout>
+
+        <LinearLayout android:id="@+id/day_col_6" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@drawable/widget_today_pill" android:gravity="center" android:orientation="vertical" android:padding="2dp">
+            <TextView android:id="@+id/day_lbl_6" android:layout_width="wrap_content" android:layout_height="wrap_content" android:includeFontPadding="false" android:maxLines="1" android:text="S" android:textColor="#2C2F63" android:textSize="10sp" android:textStyle="bold" />
+            <ImageView android:id="@+id/day_img_6" android:layout_width="match_parent" android:layout_height="0dp" android:layout_marginTop="2dp" android:layout_weight="1" android:contentDescription="@string/widget_name_strip" android:scaleType="fitCenter" android:src="@drawable/ic_widget_empty_dot" />
+        </LinearLayout>
+    </LinearLayout>
+</FrameLayout>

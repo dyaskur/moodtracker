@@ -1,0 +1,9 @@
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:description="@string/widget_desc_badge"
+    android:initialLayout="@layout/mood_badge_widget"
+    android:previewLayout="@layout/mood_badge_widget"
+    android:previewImage="@drawable/widget_badge_preview"
+    android:minWidth="40dp" android:minHeight="40dp"
+    android:targetCellWidth="1" android:targetCellHeight="1"
+    android:resizeMode="horizontal|vertical" android:updatePeriodMillis="10800000"
+    android:widgetCategory="home_screen" />

@@ -1,0 +1,10 @@
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:description="@string/widget_desc_goals"
+    android:initialLayout="@layout/daily_goals_widget"
+    android:previewLayout="@layout/daily_goals_widget"
+    android:previewImage="@drawable/widget_goals_preview"
+    android:minWidth="250dp" android:minHeight="110dp"
+    android:minResizeWidth="180dp" android:minResizeHeight="96dp"
+    android:targetCellWidth="4" android:targetCellHeight="2"
+    android:resizeMode="horizontal|vertical" android:updatePeriodMillis="10800000"
+    android:widgetCategory="home_screen" />

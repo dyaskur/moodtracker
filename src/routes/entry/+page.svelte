@@ -71,7 +71,7 @@
 
 	$effect(() => {
 		const hash = page.url.hash;
-		if (!['#block-note', '#block-meds', '#block-dailyGoals'].includes(hash)) return;
+		if (!['#block-note', '#block-meds', '#block-sleep', '#block-dailyGoals'].includes(hash)) return;
 		const target = untrack(() => store.blocks.find(b => !b.hidden && '#block-' + b.id === hash));
 		if (target) untrack(() => { void show(target); });
 	});

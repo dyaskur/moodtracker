@@ -1075,7 +1075,7 @@ test('two local devices sync through Workers, D1 and R2 without losing offline e
 		assert.equal((await stored()).note, 'Only the note changed');
 		assert.deepEqual(uploads, ['webp-photo']); // not sent again with the note
 
-		let billing = { plan: 'free', limit: 0, used: 0, expires: null, launch: true };
+		let billing = { plan: 'free', limit: 0, used: 0, launch: true };
 		const session = async (route) => { const response = await route.fetch(); await route.fulfill({ response, json: { ...await response.json(), billing } }); };
 		await b.context.route('**/api/session', session);
 		await save('Written after the plan ended');
@@ -1085,7 +1085,7 @@ test('two local devices sync through Workers, D1 and R2 without losing offline e
 		await expect(b.page.locator('.cloud')).toContainText('This account no longer has cloud sync');
 		await expect(b.page.locator('.cloud')).toContainText('StarMood app for Android');
 
-		billing = { plan: 'lifetime', limit: 500_000_000, used: 499_900_000, expires: null, launch: false };
+		billing = { plan: 'lifetime', limit: 500_000_000, used: 499_900_000, launch: false };
 		await b.context.route('**/api/photos/**', (route) => route.request().method() === 'PUT' ? route.fulfill({ status: 413, json: { error: 'photo_storage_limit' } }) : route.fallback());
 		await run(b.page, 'synchronize');
 		assert.equal((await stored()).note, 'Written after the plan ended');
@@ -1119,6 +1119,34 @@ test('two local devices sync through Workers, D1 and R2 without losing offline e
 		await b.context.unroute('**/api/photos/**');
 		await b.context.unroute('**/api/changes**');
 		await b.context.unroute('**/api/session');
+	});
+	await t.test('signing in with Google on a free account prompts for Premium Lifetime and allows skipping to offline', async () => {
+		const fresh = await device('bob');
+		await fresh.context.route('**/api/session', async (route) => {
+			const response = await route.fetch();
+			await route.fulfill({ response, json: { ...await response.json(), billing: { plan: 'free', limit: 0, used: 0, launch: true } } });
+		});
+		await fresh.context.route('**/api/auth/google', (route) => route.fulfill({ contentType: 'text/html', body: '<script>location.replace("/settings?sync=connected")</script>' }));
+		await fresh.page.goto(`${origin}/settings`);
+		await fresh.page.evaluate(async () => { (await import('/src/lib/settings.svelte.ts')).settings.welcomed = false; });
+		await fresh.page.goto(`${origin}/welcome`);
+		await fresh.page.getByRole('link', { name: 'Continue with Google' }).click();
+		await expect(fresh.page).toHaveURL(`${origin}/settings?sync=connected`);
+		const dialog = fresh.page.getByRole('dialog', { name: 'Upgrade to Premium Lifetime' });
+		await expect(dialog).toBeVisible();
+		await expect(dialog).toContainText('bob@example.test');
+		await dialog.getByRole('button', { name: 'Skip for now, use offline only (no cloud sync)' }).click();
+		await expect(fresh.page).toHaveURL(`${origin}/welcome?offline=1`);
+		await expect(fresh.page.getByRole('heading', { name: 'What would you like to keep an eye on?' })).toBeVisible();
+		await fresh.page.getByRole('button', { name: 'Start' }).click();
+		await expect(fresh.page).toHaveURL(`${origin}/?log`);
+		// Returning from Google sign-in after already being welcomed closes the sheet and stays in Settings.
+		await fresh.page.goto(`${origin}/settings?sync=connected`);
+		await expect(dialog).toBeVisible();
+		await dialog.getByRole('button', { name: 'Skip for now, use offline only (no cloud sync)' }).click();
+		await expect(dialog).toBeHidden();
+		await expect(fresh.page).toHaveURL(`${origin}/settings`);
+		await fresh.context.close();
 	});
 	await t.test('a journal moves to another account after the person confirms it, and the old account keeps its copy', async () => {
 		const mover = await device('alice-b');

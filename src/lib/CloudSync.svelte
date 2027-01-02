@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import DeleteAccount from './DeleteAccount.svelte';
 	import PrivacyLink from './PrivacyLink.svelte';
@@ -25,6 +26,8 @@
 	let deleted = $state(false);
 	let undoing = $state(false);
 	let undone = $state(false);
+	let askingUpgrade = $state(false);
+	let prompted = $state(false);
 	async function act(action: () => Promise<unknown>) {
 		working = true;
 		error = '';
@@ -32,7 +35,23 @@
 		finally { working = false; }
 	}
 	onMount(() => { void act(checkSession); });
-	const problem = $derived(sync.account && sync.session && mismatched(sync.account, sync.session) ? 'account_mismatch' : error || sync.error);
+	const mismatch = $derived(!!sync.account && !!sync.session && mismatched(sync.account, sync.session));
+	const problem = $derived(mismatch ? 'account_mismatch' : error || sync.error);
+	$effect(() => {
+		if (page.url.searchParams.get('sync') !== 'connected') { prompted = false; return; }
+		if (!prompted && sync.session?.billing?.plan === 'free' && !mismatch) {
+			prompted = true;
+			askingUpgrade = true;
+		}
+	});
+	$effect(() => {
+		if (askingUpgrade && sync.session?.billing?.plan !== 'free') askingUpgrade = false;
+	});
+	function skipUpgrade() {
+		askingUpgrade = false;
+		if (!settings.welcomed) void goto('/welcome?offline=1', { replace: true });
+		else if (page.url.searchParams.has('sync')) void goto('/settings', { replace: true });
+	}
 	const message = (code: string) => t(code === 'account_mismatch'
 		? 'This journal belongs to another account. Sign in with that account to continue, or move the journal to this one.'
 		: code === 'account_replaced' ? 'Your earlier account was deleted. Connect this journal again to sync it with your new one.'
@@ -81,11 +100,12 @@
 	{#if undone && !sync.account}<p role="status">{t('This device is back as it was before you connected it.')}</p>{/if}
 	{#if problem}<p class="problem" role="alert">{message(problem)}</p>{/if}
 	{#if page.url.searchParams.get('sync') === 'login_failed'}<p class="problem" role="alert">{t('Google sign-in was cancelled or could not finish. Try again.')}</p>{/if}
-	{#if sync.session?.billing}<CloudPlan />{/if}
+	{#if sync.session?.billing && !askingUpgrade}<CloudPlan />{/if}
 	<div class="actions">
 		{#if !sync.session}
 			<GoogleButton look="soft" />
-		{:else if sync.session.billing?.plan === 'free'}<!-- the plans are above -->
+		{:else if sync.session.billing?.plan === 'free'}<!-- the plan is above -->
+			{#if !settings.welcomed}<button class="quiet" disabled={working} onclick={skipUpgrade}>{t('Skip for now, use offline only (no cloud sync)')}</button>{/if}
 		{:else if !sync.account?.enabled || sync.session.id !== sync.account.accountId}
 			<button class="soft" disabled={working || sync.busy} onclick={() => openConnect(sync.session!)}>{t(sync.account && mismatched(sync.account, sync.session) ? 'Move to this account' : 'Connect this journal')}</button>
 		{:else}
@@ -128,6 +148,14 @@
 		{/each}
 	{/if}
 </section>
+
+<Sheet bind:open={askingUpgrade} title={t('Upgrade to Premium Lifetime')}>
+	{#if sync.session?.billing}
+		<p class="account">{sync.session.email}</p>
+		<CloudPlan primary onactivated={() => (askingUpgrade = false)} />
+	{/if}
+	<button class="quiet" onclick={skipUpgrade}>{t('Skip for now, use offline only (no cloud sync)')}</button>
+</Sheet>
 
 <Sheet bind:open={confirming} title={t(moving ? 'Move this journal to another account?' : 'Connect this journal')}>
 	{#if moving}

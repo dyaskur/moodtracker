@@ -1,7 +1,5 @@
 package com.yaskur.moodtracker;
 
-import android.content.Intent;
-import android.net.Uri;
 import com.android.billingclient.api.*;
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
@@ -18,9 +16,7 @@ import java.util.function.Consumer;
 @CapacitorPlugin(name = "PlayStore")
 public final class PlayStorePlugin extends Plugin {
     private static final String LIFE = "cloud_lifetime";
-    private static final String YEAR = "cloud_premium";
     private static final String INAPP = BillingClient.ProductType.INAPP;
-    private static final String SUBS = BillingClient.ProductType.SUBS;
     private BillingClient client;
     private PluginCall checkout;
     private final List<Consumer<BillingResult>> waiting = new ArrayList<>(); // for the connection, on the main thread only
@@ -71,7 +67,7 @@ public final class PlayStorePlugin extends Plugin {
     private static void collect(JSArray receipts, List<Purchase> purchases) {
         for (Purchase purchase : purchases) {
             for (String product : purchase.getProducts()) {
-                if (!LIFE.equals(product) && !YEAR.equals(product)) continue;
+                if (!LIFE.equals(product)) continue;
                 receipts.put(new JSObject().put("product", product).put("token", purchase.getPurchaseToken())
                         .put("pending", purchase.getPurchaseState() != Purchase.PurchaseState.PURCHASED)
                         .put("acknowledged", purchase.isAcknowledged()));
@@ -80,16 +76,12 @@ public final class PlayStorePlugin extends Plugin {
     }
 
     @PluginMethod public void restore(PluginCall call) {
-        ready(call, () -> owned(call, INAPP, new JSArray()));
-    }
-
-    private void owned(PluginCall call, String type, JSArray receipts) {
-        client.queryPurchasesAsync(QueryPurchasesParams.newBuilder().setProductType(type).build(), (result, purchases) -> {
+        ready(call, () -> client.queryPurchasesAsync(QueryPurchasesParams.newBuilder().setProductType(INAPP).build(), (result, purchases) -> {
             if (!ok(result)) { call.reject("unavailable"); return; }
+            JSArray receipts = new JSArray();
             collect(receipts, purchases);
-            if (INAPP.equals(type)) owned(call, SUBS, receipts);
-            else call.resolve(new JSObject().put("receipts", receipts));
-        });
+            call.resolve(new JSObject().put("receipts", receipts));
+        }));
     }
 
     @PluginMethod public void offers(PluginCall call) { ready(call, () -> query(call, false)); }
@@ -97,37 +89,26 @@ public final class PlayStorePlugin extends Plugin {
 
     private void query(PluginCall call, boolean buying) {
         String product = call.getString("product", "");
-        if (!LIFE.equals(product) && !YEAR.equals(product)) { call.reject("invalid"); return; }
-        var item = QueryProductDetailsParams.Product.newBuilder().setProductId(product)
-                .setProductType(LIFE.equals(product) ? INAPP : SUBS).build();
+        if (!LIFE.equals(product)) { call.reject("invalid"); return; }
+        var item = QueryProductDetailsParams.Product.newBuilder().setProductId(LIFE).setProductType(INAPP).build();
         var params = QueryProductDetailsParams.newBuilder().setProductList(Collections.singletonList(item)).build();
         client.queryProductDetailsAsync(params, (result, response) -> {
             if (!ok(result)) { call.reject("unavailable"); return; }
             for (ProductDetails details : response.getProductDetailsList()) {
-                if (LIFE.equals(product) && details.getOneTimePurchaseOfferDetailsList() != null) {
-                    var options = details.getOneTimePurchaseOfferDetailsList();
-                    ProductDetails.OneTimePurchaseOfferDetails selected = null;
-                    for (var option : options) {
-                        if (!"buy".equals(option.getPurchaseOptionId())) continue;
-                        if (option.getOfferId() == null) selected = option;
-                        if (call.getBoolean("launch", false) && "launch".equals(option.getOfferId())) {
-                            selected = option;
-                            break;
-                        }
-                    }
-                    if (selected != null) {
-                        offer(call, buying, details, selected.getOfferToken(), selected.getFormattedPrice(), selected.getOfferId() != null);
-                        return;
+                if (details.getOneTimePurchaseOfferDetailsList() == null) continue;
+                var options = details.getOneTimePurchaseOfferDetailsList();
+                ProductDetails.OneTimePurchaseOfferDetails selected = null;
+                for (var option : options) {
+                    if (!"buy".equals(option.getPurchaseOptionId())) continue;
+                    if (option.getOfferId() == null) selected = option;
+                    if (call.getBoolean("launch", false) && "launch".equals(option.getOfferId())) {
+                        selected = option;
+                        break;
                     }
                 }
-                if (YEAR.equals(product) && details.getSubscriptionOfferDetails() != null) {
-                    for (var option : details.getSubscriptionOfferDetails()) {
-                        if (!"annual".equals(option.getBasePlanId()) || option.getOfferId() != null) continue;
-                        var phases = option.getPricingPhases().getPricingPhaseList();
-                        if (phases.size() != 1 || !"P1Y".equals(phases.get(0).getBillingPeriod())) continue;
-                        offer(call, buying, details, option.getOfferToken(), phases.get(0).getFormattedPrice(), false);
-                        return;
-                    }
+                if (selected != null) {
+                    offer(call, buying, details, selected.getOfferToken(), selected.getFormattedPrice(), selected.getOfferId() != null);
+                    return;
                 }
             }
             call.reject("unavailable");
@@ -151,14 +132,6 @@ public final class PlayStorePlugin extends Plugin {
             BillingResult result = client.launchBillingFlow(getActivity(), flow);
             if (!ok(result) && checkout != null) updated(result, null);
         });
-    }
-
-    @PluginMethod public void manage(PluginCall call) {
-        try {
-            getActivity().startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(
-                    "https://play.google.com/store/account/subscriptions?sku=" + YEAR + "&package=" + getContext().getPackageName())));
-            call.resolve();
-        } catch (RuntimeException e) { call.reject("unavailable"); }
     }
 
     @Override protected void handleOnDestroy() {

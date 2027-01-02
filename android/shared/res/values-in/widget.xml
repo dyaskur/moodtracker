@@ -11,4 +11,27 @@
     <string name="widget_today_3">Hari ini: biasa saja</string>
     <string name="widget_today_4">Hari ini: baik</string>
     <string name="widget_today_5">Hari ini: sangat baik</string>
+
+    <string name="widget_name_checkin">Catat mood</string>
+    <string name="widget_desc_checkin">Catat mood hari ini dalam satu ketukan.</string>
+    <string name="widget_name_badge">Lencana mood</string>
+    <string name="widget_desc_badge">Ubin ringkas mood hari ini (1×1 atau 2×1).</string>
+    <string name="widget_name_goals">Target harian</string>
+    <string name="widget_desc_goals">Centang target harian hari ini.</string>
+    <string name="widget_name_strip">Riwayat mood</string>
+    <string name="widget_desc_strip">7 hari terakhir, atau perbesar untuk 28 hari.</string>
+    <string name="widget_name_quick">Catat cepat</string>
+    <string name="widget_desc_quick">Langsung ke mood, obat, tidur, atau catatan.</string>
+
+    <string name="widget_checkin_short">Catat</string>
+    <string name="widget_today_short">Hari ini</string>
+    <string name="widget_logged_short">Tercatat ✓</string>
+    <string name="widget_goals_empty">Belum ada target · Ketuk untuk tambah</string>
+    <string name="widget_goals_more">+%1$d lagi</string>
+    <string name="widget_strip_week">7 hari terakhir</string>
+    <string name="widget_strip_month">28 hari terakhir</string>
+    <string name="widget_action_mood">Mood</string>
+    <string name="widget_action_meds">Obat</string>
+    <string name="widget_action_sleep">Tidur</string>
+    <string name="widget_action_note">Catatan</string>
 </resources>

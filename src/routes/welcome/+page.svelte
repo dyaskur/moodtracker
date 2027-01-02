@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
+	import { page } from '$app/state';
 	import Bean from '#lib/Bean.svelte';
 	import Conditions from '#lib/Conditions.svelte';
 	import GoogleButton from '#lib/GoogleButton.svelte';
@@ -14,7 +15,7 @@
 	import { t } from '#lib/text.ts';
 
 	let picked = $state<string[]>([]);
-	let choosing = $state(false);
+	let choosing = $state(page.url.searchParams.has('offline'));
 
 	async function start() {
 		if (!settings.welcomed && !entries.size) { // or another window was first, and this would undo its choices

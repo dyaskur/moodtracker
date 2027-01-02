@@ -1,8 +1,16 @@
 # Home Screen check-in
 
-Install the native app and open it once. On Android, open Settings in the app, then Home Screen widget, then Add widget. Or hold an empty area of the Home screen, choose Widgets, then StarMood. On iPhone, edit the Home Screen and add the medium StarMood widget.
+Install the native app and open it once. On Android, open Settings in the app, then Home Screen widget, and choose Add next to any widget. Or hold an empty area of the Home screen, choose Widgets, then StarMood. Five Android widgets are available:
 
-Tap a bean to review today's mood. Unlock the app if prompted. Save opens today's entry and keeps the rest of the day intact. Cancel makes no changes. On Android, the widget shows when today is logged. Settings → Home Screen widget → Show today's mood chooses whether it also shows which mood; until someone chooses, it does so only without a PIN. The app gives the widget today's date and that mood, nothing else, and the choice stays on the phone. On iPhone the widget always asks. It uses the classic beans and the device language (English or Indonesian). The confirmation uses the app language.
+- **Mood check-in (4×1)** — tap any of the five mood beans to check in (resizable vertically).
+- **Mood badge (1×1 or 2×1)** — compact tile showing today's mood bean or a prompt to check in.
+- **Daily goals (4×2)** — view and check off today's daily goals directly on the Home Screen; pending toggles sync into the journal once the app is opened and unlocked.
+- **Mood history (4×1 or 4×2+)** — shows the last 7 days in one row, or expands to a 28-day grid when resized taller; tap any day to open it.
+- **Quick log (4×1 or 2×2)** — jump straight to logging mood, meds, sleep, or today's note.
+
+On iPhone, edit the Home Screen and add the medium StarMood widget.
+
+Tap a bean to review today's mood. Unlock the app if prompted. Save opens today's entry and keeps the rest of the day intact. Cancel makes no changes. On Android, the app shares today's logged status, today's scheduled daily goals (names, emojis, completion), and 28 days of history locally with the widgets; Settings → Home Screen widget → Show today's mood controls whether mood values are included (until someone chooses, they are shown only without a PIN). Turning mood visibility off hides mood values, while daily goals and which days were logged remain visible on widgets that show them. The choice stays on the phone. On iPhone the widget always asks. It uses the classic beans and the device language (English or Indonesian). The confirmation uses the app language.
 
 ## Build
 
