@@ -26,7 +26,8 @@ export function bothMeds(mine: Med[], theirs: Med[]) {
 		const other = mine.includes(med) && theirs.find(({ id }) => id === med.id);
 		if (!other) return med;
 		const pauses = [...(med.pauses ?? []), ...(other.pauses ?? []).filter(({ from }) => !med.pauses?.some((pause) => pause.from === from))];
-		return { ...med, until: stopped(med, other) ?? stopped(other, med), pauses: pauses.length ? pauses : undefined };
+		const joined = union(med.joined, other.joined);
+		return { ...med, until: stopped(med, other) ?? stopped(other, med), pauses: pauses.length ? pauses : undefined, ...(joined.length && { joined }) };
 	});
 }
 
@@ -48,9 +49,9 @@ const bothTexts = (first: string, second: string) => {
 };
 
 /** One day from two devices. Whatever can stand next to each other stays; of a mood or another single value, the day that was changed last counts.
- * Nothing if the photos of both don't fit on one day: then the person has to choose. */
-export function bothDays(mine: Entry, theirs: Entry): Entry | undefined {
-	const photos = union(theirs.photos, mine.photos);
+ * Nothing if the photos of both don't fit on one day: then the person has to choose which ones to `keep`. */
+export function bothDays(mine: Entry, theirs: Entry, keep?: string[]): Entry | undefined {
+	const photos = union(theirs.photos, mine.photos).filter((id) => !keep || keep.includes(id));
 	if (photos.length > MAX_PHOTOS) return;
 	const [older, newer] = mine.updatedAt > theirs.updatedAt ? [theirs, mine] : [mine, theirs];
 	const day: Entry = {
@@ -89,7 +90,7 @@ const OURS = new Set(seedBlocks.flatMap((block) => block.icons.map(({ id }) => i
 
 /** Joins one record of this device with its version in the cloud. A deleted one gives way to the other, except a block that only has what came with the app. Undefined if only the person can choose.
  * `days` are those of this device and `cloud` has every record of the account. Not async: it runs inside a transaction, which would end while it waits. */
-export function combine(kind: Kind, id: string, mine: Data, theirs: Data, days: Entry[], cloud: CloudRecord[]): Data | undefined {
+export function combine(kind: Kind, id: string, mine: Data, theirs: Data, days: Entry[], cloud: CloudRecord[], keep?: string[]): Data | undefined {
 	if (kind === 'blocks' && mine) {
 		const local = mine as Block;
 		const used = new Set(days.flatMap((day) => day.icons));
@@ -107,7 +108,7 @@ export function combine(kind: Kind, id: string, mine: Data, theirs: Data, days: 
 		return bothBlocks([theirs as Block, ...others], [{ ...local, icons }], [...days, ...theirDays])[0];
 	}
 	if (!mine || !theirs) return mine ?? theirs;
-	if (kind === 'entries') return bothDays(mine as Entry, theirs as Entry);
+	if (kind === 'entries') return bothDays(mine as Entry, theirs as Entry, keep);
 	if (kind === 'meds') return bothMeds([theirs as Med], [mine as Med])[0];
 	if (kind === 'plan') return { ...(theirs as PlanStep), value: bothTexts((theirs as PlanStep).value, (mine as PlanStep).value) };
 	return theirs; // the settings and goals of the account

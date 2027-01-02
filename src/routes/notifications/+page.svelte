@@ -2,7 +2,7 @@
 	import { onMount } from 'svelte';
 	import Header from '#lib/Header.svelte';
 	import { weekdays } from '#lib/dates.ts';
-	import { Alerts, androidAlerts, doseTimes, validTimes, type Access } from '#lib/notifications.ts';
+	import { Alerts, androidAlerts, doseTimes, setDoseTimes, validTimes, type Access } from '#lib/notifications.ts';
 	import { settings } from '#lib/settings.svelte.ts';
 	import { store } from '#lib/store.svelte.ts';
 	import { t } from '#lib/text.ts';
@@ -53,12 +53,12 @@
 				{#each meds as med (med.id)}
 					{const times = $derived(doseTimes(med))}
 					<label>{t('Medication {n}', { n: med.order + 1 })} · {med.name}<input type="checkbox" role="switch" checked={!!times}
-						onchange={e => { if (e.currentTarget.checked) n.doses[med.id] = Array(med.perDay).fill(''); else delete n.doses[med.id]; }} /></label>
+						onchange={e => { setDoseTimes(med, e.currentTarget.checked ? Array(med.perDay).fill('') : undefined); }} /></label>
 					{#if times}
 						{#each { length: med.perDay } as _, i}
 							<label>{t('Dose {n} of {of}', { n: i + 1, of: med.perDay })}
 								<input type="time" value={times[i] ?? ''} onchange={e => {
-									n.doses[med.id] = Array.from({ length: med.perDay }, (_, j) => i === j ? e.currentTarget.value : times[j] ?? '');
+									setDoseTimes(med, Array.from({ length: med.perDay }, (_, j) => i === j ? e.currentTarget.value : times[j] ?? ''));
 								}} /></label>
 						{/each}
 						{#if !validTimes(times, med.perDay)}<p role="status">{t('Reminders paused. Enter all times in increasing order.')}</p>{/if}

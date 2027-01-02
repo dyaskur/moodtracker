@@ -22,14 +22,23 @@ export const validTimes = (times: string[], count: number) =>
 	times.length === count && times.every((time, i) => validTime(time) && (!i || time > times[i - 1]));
 
 /** A dose that a medication no longer has can leave a time behind. */
-export const doseTimes = (med: { id: string; perDay: number }) => {
-	const times = settings.notifications.doses[med.id];
+export const doseTimes = (med: { id: string; perDay: number; joined?: string[] }) => {
+	// Times are only on this device, so after another device joined two medications they can still be under the one that went.
+	const times = [med.id, ...(med.joined ?? [])].map((id) => settings.notifications.doses[id]).find(Array.isArray);
 	return Array.isArray(times) ? times.slice(0, med.perDay) : undefined;
 };
 
 interface Rule {
 	id: string; kind: string; time: string; body: string; done?: boolean; from?: string; until?: string;
 	med?: string; slot?: number; count?: number; weekday?: number;
+}
+
+/** Replaces the times of a medication. Without times its reminders are off. */
+export function setDoseTimes(med: { id: string; joined?: string[] }, times?: string[]) {
+	const { doses } = settings.notifications;
+	for (const id of med.joined ?? []) delete doses[id]; // or those would come back
+	if (times) doses[med.id] = times;
+	else delete doses[med.id];
 }
 
 export function reminderPlan() {
@@ -78,7 +87,7 @@ export function reducedPlan(last: Plan, now: Plan): Plan {
 export async function applyResponse(action: Response) {
 	if (store.restoring || store.reloadRequired || store.saveFailed) return false;
 	const { date, slot, decision, count } = action;
-	const med = store.meds.find(m => m.id === action.med);
+	const med = store.meds.find(m => m.id === action.med) ?? store.meds.find(m => m.joined?.includes(action.med));
 	if (!med || !/^\d{4}-\d\d-\d\d$/.test(date) || toKey(fromKey(date)) !== date || !currentOn(med, date)
 		|| !Number.isInteger(slot) || slot < 0 || slot >= count || !['taken', 'skip'].includes(decision)) return true;
 	const row = entries.get(date)?.meds?.[med.id];

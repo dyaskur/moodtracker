@@ -1,4 +1,13 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
+
+/** Waits for a safety-plan text to be on the disk: leaving the page right after typing can stop the write. */
+const planSaved = (page: Page, text: string) => expect.poll(() => page.evaluate(() => new Promise<string[]>((done) => {
+	const open = indexedDB.open('moodtracker');
+	open.onsuccess = () => {
+		const read = open.result.transaction('plan').objectStore('plan').getAll();
+		read.onsuccess = () => { open.result.close(); done(read.result.map(({ value }) => value)); };
+	};
+}))).toContain(text);
 
 test.beforeEach(async ({ page, context }) => {
 	await page.goto('/');
@@ -13,6 +22,7 @@ test('the safety plan persists offline and the breathing guide completes four cy
 	await page.goto('/support');
 	const grounding = page.getByRole('textbox', { name: 'What helps me feel grounded' });
 	await grounding.fill('Sit with a friend and name five things I can see.');
+	await planSaved(page, 'Sit with a friend and name five things I can see.');
 	await page.goto('/settings');
 	await page.getByRole('link', { name: 'Calm & support' }).click();
 	await expect(grounding).toHaveValue('Sit with a friend and name five things I can see.');
@@ -227,6 +237,7 @@ test('a backup brings the days to a device that starts empty', async ({ page, br
 	await page.waitForTimeout(100); // a tap reaches the disk within about 10 ms
 	await page.goto('/support');
 	await page.getByRole('textbox', { name: 'People I can reach out to' }).fill('Call a trusted friend');
+	await planSaved(page, 'Call a trusted friend');
 	await page.goto('/backup');
 	await page.getByRole('button', { name: 'Make a backup' }).click();
 	const download = page.waitForEvent('download');

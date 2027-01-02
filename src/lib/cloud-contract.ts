@@ -42,7 +42,7 @@ const checks: Record<Kind, Check> = {
 		rows: maybe(list(shape({ id: text, name: text, colour: maybe(oneOf(['teal', 'pink', 'olive', 'brown'])), hidden: flag }))),
 		icons: list(shape({ id: text, label: text, image: (v) => typeof v === 'string' && /^[a-z0-9-]+$/.test(v), hidden: flag })) }),
 	meds: shape({ id: text, name: text, order, dose: text, perDay: whole(0, 4),
-		from: maybe((v) => typeof v === 'string' && /^\d{4,6}-\d\d-\d\d$/.test(v)), until: maybe(date), pauses: maybe(list(shape({ from: date, until: date }))) }),
+		from: maybe((v) => typeof v === 'string' && /^\d{4,6}-\d\d-\d\d$/.test(v)), until: maybe(date), pauses: maybe(list(shape({ from: date, until: date }))), joined: maybe(list(text)) }),
 	goals: (v) => ['week', 'month'].some((period) => shape({ id: text, order, period: oneOf([period]), times: whole(1, period === 'week' ? 7 : 28) })(v)),
 	plan: shape({ id: text, value: text }),
 	settings: (v) => shape({ language: oneOf(['en', 'id']), theme: oneOf(['system', 'light', 'dark']), beans: (v) => typeof v === 'string' && /^[a-z]{1,20}$/.test(v), // any name: a version without that theme shows the beans, and its sync goes on
