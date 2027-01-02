@@ -1,0 +1,19 @@
+src/lib/sync.ts
+  s_d190ee92bb5c0a::t_402f9ed8597a3f 234,236,241-242
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "64b13dc64680aa1f92c24f29bd563fc34f4112211e229bdd3e8d50861dd3e477",
+  "prompts": {},
+  "sessions": {
+    "s_d190ee92bb5c0a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ab5fa352-e307-4a7c-ad4f-77e01c331ca0",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Muhammad Dyas Yaskur <dyas@yaskur.com>"
+    }
+  }
+}
