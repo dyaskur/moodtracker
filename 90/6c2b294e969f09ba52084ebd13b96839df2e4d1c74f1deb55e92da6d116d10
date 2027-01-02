@@ -1,0 +1,94 @@
+README.md
+  h_91ef23e9f2fec6 5,28,49,53-55
+android/app/src/main/java/com/yaskur/moodtracker/DailyGoalsWidget.java
+  h_91ef23e9f2fec6 9,21-24,71-78,85,118
+android/app/src/main/java/com/yaskur/moodtracker/HomeWidgetPlugin.java
+  h_91ef23e9f2fec6 60
+android/app/src/main/java/com/yaskur/moodtracker/MoodStripWidget.java
+  h_91ef23e9f2fec6 75,78-79,98,111-118
+android/app/src/main/java/com/yaskur/moodtracker/QuickActionsWidget.java
+  h_91ef23e9f2fec6 33-41
+android/app/src/main/java/com/yaskur/moodtracker/WidgetStore.java
+  h_91ef23e9f2fec6 37,104-120,122,125-133,175,182-189,191-198,200-216,218-229,232,234,244-246,249-250,252-263
+android/app/src/main/res/layout/daily_goals_widget.xml
+  h_91ef23e9f2fec6 12-13,66,80,94,108,123,138
+android/app/src/main/res/layout/quick_actions_compact_widget.xml
+  h_91ef23e9f2fec6 1-80
+android/app/src/main/res/xml/daily_goals_widget.xml
+  h_91ef23e9f2fec6 7
+android/app/src/main/res/xml/quick_actions_widget.xml
+  h_91ef23e9f2fec6 7
+android/app/src/test/java/com/yaskur/moodtracker/WidgetStoreTest.java
+  h_91ef23e9f2fec6 31,49-54,60-73,100-101,107,112,120-124,131-135
+cloud/README.md
+  h_91ef23e9f2fec6 27
+docs/home-widgets.md
+  h_91ef23e9f2fec6 13
+docs/tasks/21-cloud-sync.md
+  h_91ef23e9f2fec6 52-58
+scripts/test-sync.mjs
+  h_91ef23e9f2fec6 93,299-380,430,1151-1180
+src/lib/CloudPlan.svelte
+  h_91ef23e9f2fec6 20,24,38-43
+src/lib/CloudSync.svelte
+  h_91ef23e9f2fec6 8,11,13-18,21,56,65-88,110,124,129,138-140,142-144,160-179,182,185,190-204,229-237
+src/lib/Versions.svelte
+  h_91ef23e9f2fec6 1-58
+src/lib/WidgetCheckin.svelte
+  h_91ef23e9f2fec6 36-37,45,61
+src/lib/WidgetSetup.svelte
+  h_91ef23e9f2fec6 71
+src/lib/backup.ts
+  h_91ef23e9f2fec6 7,125,197
+src/lib/cloud-contract.ts
+  h_91ef23e9f2fec6 45
+src/lib/dates.ts
+  h_91ef23e9f2fec6 40
+src/lib/db.ts
+  h_91ef23e9f2fec6 69
+src/lib/home-widget.ts
+  h_91ef23e9f2fec6 11
+src/lib/join-meds.test.ts
+  h_91ef23e9f2fec6 1-103
+src/lib/join-meds.ts
+  h_91ef23e9f2fec6 1-90
+src/lib/merge.test.ts
+  h_91ef23e9f2fec6 36-37
+src/lib/merge.ts
+  h_91ef23e9f2fec6 29-30,52-54,93,111
+src/lib/notifications.ts
+  h_91ef23e9f2fec6 25-27,36-43,90
+src/lib/sync-db.test.ts
+  h_91ef23e9f2fec6 6,47-61
+src/lib/sync-db.ts
+  h_91ef23e9f2fec6 98-99,102
+src/lib/sync.ts
+  h_91ef23e9f2fec6 7,11,36,76-96,99-100,218,240,245,300-311,320-321
+src/lib/text.id.ts
+  h_91ef23e9f2fec6 102,779,797-829,831,835,837,848
+src/lib/versions.test.ts
+  h_91ef23e9f2fec6 1-30
+src/lib/versions.ts
+  h_91ef23e9f2fec6 1-96
+src/lib/widget.test.ts
+  h_91ef23e9f2fec6 82-83,86-91
+src/lib/widget.ts
+  h_91ef23e9f2fec6 35,96,98
+src/routes/medications/+page.svelte
+  h_91ef23e9f2fec6 6,15-37,80-88,138-145,147-148
+src/routes/notifications/+page.svelte
+  h_91ef23e9f2fec6 5,56,61
+tests/offline.e2e.ts
+  h_91ef23e9f2fec6 1-10,25,240
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "906c2b294e969f09ba52084ebd13b96839df2e4d1c74f1deb55e92da6d116d10",
+  "prompts": {},
+  "humans": {
+    "h_91ef23e9f2fec6": {
+      "author": "Muhammad Dyas Yaskur <dyas@yaskur.com>"
+    }
+  }
+}
